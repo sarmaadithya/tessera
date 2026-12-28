@@ -145,20 +145,22 @@ r.comparisons.forEach((c, i) => {
 
 // ---- part 3: remaining analyses
 {
-  const g = [{ name: 'Control', values: [54, 23, 45, 54, 45, 47] }, { name: 'Treated', values: [87, 98, 64, 77, 89] }, { name: 'Treated+Antagonist', values: [45, 39, 51, 49, 50, 55] }];
-  // Prism 11 output for this sample data set (checked on the user's Mac)
+  const g = [{ name: 'Control', values: [52, 31, 47, 58, 43, 49] }, { name: 'Treated', values: [84, 95, 68, 79, 91] }, { name: 'Treated+Antagonist', values: [47, 41, 53, 46, 52, 57] }];
+  // reference values computed directly in R (aov, bartlett.test, TukeyHSD)
   const r = await engine.call('column_test', { groups: g, test: 'anova1', posthoc: 'tukey' });
-  check('Prism sample: F', r.summary.stat, 22.57, 2e-4);
-  check('Prism sample: Bartlett statistic', r.bartlett.stat, 2.986, 2e-4);
-  check('Prism sample: Tukey Control vs T+A p', r.comparisons[1].p_adj, 0.8274, 1e-4);
+  const gv = (k) => rvec(g[k].values);
+  const aref = rRef(`d<-data.frame(v=c(${gv(0)},${gv(1)},${gv(2)}),g=factor(rep(c("Control","Treated","Treated+Antagonist"),c(6,5,6)),levels=c("Control","Treated","Treated+Antagonist")));f<-aov(v~g,d);tk<-TukeyHSD(f)$g;cat(jsonlite::toJSON(list(F=summary(f)[[1]][1,"F value"],b=unname(bartlett.test(v~g,d)$statistic),p=tk["Treated+Antagonist-Control","p adj"]),digits=NA,auto_unbox=TRUE))`);
+  check('One-way ANOVA: F', r.summary.stat, aref.F);
+  check('One-way ANOVA: Bartlett statistic', r.bartlett.stat, aref.b);
+  check('One-way ANOVA: Tukey Control vs T+A p', r.comparisons[1].p_adj, aref.p);
   const cld = Object.fromEntries(r.cld.map((c) => [c.name, c.letters]));
-  console.log(`      compact letters: ${JSON.stringify(cld)} (Prism: Treated A, T+A B, Control B)`);
+  console.log(`      compact letters: ${JSON.stringify(cld)}`);
   if (!(cld.Treated !== cld.Control && cld.Control === cld['Treated+Antagonist'])) { failures++; console.log('FAIL  compact letter display'); }
   const os = await engine.call('column_test', { groups: g, test: 'one_sample', mu: 50 });
-  const ref = rRef(`cat(jsonlite::toJSON(list(p=t.test(c(54,23,45,54,45,47),mu=50)$p.value),digits=NA,auto_unbox=TRUE))`);
+  const ref = rRef(`cat(jsonlite::toJSON(list(p=t.test(c(52,31,47,58,43,49),mu=50)$p.value),digits=NA,auto_unbox=TRUE))`);
   check('One sample t: p', os.rows[0].p, ref.p);
   const roc = await engine.call('column_test', { groups: g, test: 'roc', columns: [0, 1] });
-  const rr = rRef(`a<-c(54,23,45,54,45,47);b<-c(87,98,64,77,89);cat(jsonlite::toJSON(list(auc=unname(wilcox.test(b,a,exact=FALSE)$statistic)/(length(a)*length(b))),digits=NA,auto_unbox=TRUE))`);
+  const rr = rRef(`a<-c(52,31,47,58,43,49);b<-c(84,95,68,79,91);cat(jsonlite::toJSON(list(auc=unname(wilcox.test(b,a,exact=FALSE)$statistic)/(length(a)*length(b))),digits=NA,auto_unbox=TRUE))`);
   check('ROC: AUC vs Mann-Whitney U', roc.auc, rr.auc);
   const ba = await engine.call('column_test', { groups: [{ name: 'A', values: [10, 12, 14, 9, 11] }, { name: 'B', values: [11, 12, 13, 10, 12] }], test: 'bland_altman', columns: [0, 1] });
   check('Bland-Altman bias', ba.bias, -0.4);

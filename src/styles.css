@@ -175,7 +175,7 @@ td.xcell input.cell { background: transparent; font-weight: 600; }
 .mono { font-family: ui-monospace, Menlo, monospace; }
 input.unit-in { width: 96px; border: 0; background: transparent; font-size: 10.5px; color: var(--muted); text-align: center; }
 
-/* ---- navigator (Prism-style sections) */
+/* ---- navigator (sections) */
 .sidebar { padding: 0; }
 .nav-scroll { flex: 1; overflow-y: auto; padding: 8px 6px; }
 .sidebar .side-head { padding: 10px 8px 4px; font-weight: 600; }
