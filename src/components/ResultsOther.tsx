@@ -28,7 +28,7 @@ export function RCode({ code, sheet, analysis, onChange }: { code: string; sheet
       <CodeBox sheet={sheet} title="R code for this analysis" original={code || '# Tessera ran this analysis without R code\n'} saved={analysis.code}
         onSave={(c) => { if (c !== analysis.code) onChange({ ...analysis, code: c, ...(c ? {} : { codeMarks: undefined }) }); }}
         onRun={(r, c) => { if (r.marks) onChange({ ...analysis, code: c !== code ? c : undefined, codeMarks: marksToComparisons(sheet, r.marks) }); }}
-        help={<>Your table is in <code>d</code>{['column', 'grouped', 'nested'].includes(sheet.data.kind) ? <> (and in long format in <code>long</code>: group, value, row)</> : null}. Change anything and press Run. To change the brackets on Tessera's graph, make a data frame <code>marks</code> with columns <code>group1</code>, <code>group2</code> and <code>p</code> (optional <code>row</code> for grouped tables and <code>label</code> for your own text).</>}
+        help={<>Your table is in <code>d</code>{['column', 'grouped', 'nested'].includes(sheet.data.kind) ? <> (and in long format in <code>long</code>: group, value, row)</> : null}. Change anything and press Run. To change the brackets on Tessera's graph, make a data frame <code>marks</code> with columns <code>group1</code>, <code>group2</code> and <code>p</code> (optional <code>row</code> for Two factors tables and <code>label</code> for your own text).</>}
         extra={analysis.codeMarks ? <button className="link" onClick={() => onChange({ ...analysis, codeMarks: undefined })}>Use Tessera's brackets again</button> : undefined} />
     );
   }

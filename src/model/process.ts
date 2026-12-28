@@ -161,7 +161,7 @@ export type CurveOp = 'smooth' | 'derivative' | 'integral';
 
 /** Each XY data set's mean curve: smoothed (moving average of 2k+1 points), its slope, or its cumulative area (trapezoids). */
 export function curveOp(d: TableData, op: CurveOp, k = 2): TableData {
-  if (d.kind !== 'xy') throw new Error('Smoothing, derivatives and integrals work on XY tables');
+  if (d.kind !== 'xy') throw new Error('Smoothing, derivatives and integrals need X values: use an "Along an axis" table');
   const rows = d.x.map((x, r) => ({ x, r })).filter((p): p is { x: number; r: number } => typeof p.x === 'number' && Number.isFinite(p.x)).sort((a, b) => a.x - b.x);
   const xs = rows.map((p) => p.x);
   const series = d.series.map((_, s) => rows.map((p) => { const vs = (d.values[p.r]?.[s] ?? []).filter((v): v is number => typeof v === 'number' && Number.isFinite(v)); return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : NaN; }));

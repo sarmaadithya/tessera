@@ -608,7 +608,7 @@ export function columnGeometry(raw: Sheet): ColumnGeometry {
   const d = sheet.data;
   const spec = sheet.graph;
   const base = { supported: false } as ColumnGeometry;
-  if (d.kind !== 'column' && d.kind !== 'grouped') return { ...base, why: 'only column and grouped tables' };
+  if (d.kind !== 'column' && d.kind !== 'grouped') return { ...base, why: 'only Groups and Two factors tables' };
   if (d.kind === 'column' && d.summary) return { ...base, why: 'tables entered as mean and error' };
   if (d.kind === 'grouped' && d.summary) return { ...base, why: 'tables entered as mean and error' };
   if (!['bar', 'dot', 'meanerr', 'box'].includes(spec.type)) return { ...base, why: `${spec.type} graphs` };

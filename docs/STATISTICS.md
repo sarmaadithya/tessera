@@ -2,7 +2,7 @@
 
 Every analysis runs in R. Tessera sends the table to a bundled R process, which runs the engine scripts in [`engine/`](../engine), and shows the result with the R code that reproduces it. This page lists what each analysis does and which R functions do the work.
 
-## Comparing groups (column tables, and grouped tables with one row or one column)
+## Comparing groups (Groups tables, and Two factors tables with one row or one column)
 
 | Analysis | R | Notes |
 |---|---|---|
@@ -17,7 +17,7 @@ Every analysis runs in R. Tessera sends the table to a bundled R process, which 
 | Friedman test | `friedman.test()` | Dunn's post tests |
 | Equal variances | Brown-Forsythe, `bartlett.test()` | reported with every one-way ANOVA |
 
-## Grouped tables (two factors)
+## Two factors tables
 
 | Analysis | R | Notes |
 |---|---|---|
@@ -54,9 +54,9 @@ The model builder writes the formula for you (for example `Score ~ Group * Day +
 
 ## Other tables
 
-- Contingency: Fisher's exact test (`fisher.test()`), chi-square (`chisq.test()`), odds ratio and relative risk.
+- Counts: Fisher's exact test (`fisher.test()`), chi-square (`chisq.test()`), odds ratio and relative risk.
 - Survival: Kaplan-Meier (`survival::survfit()`), log-rank and Peto-Peto (`survdiff()`), Cox hazard ratio (`coxph()`), median survival.
-- Multiple variables: multiple linear and logistic regression, correlation matrix, PCA (`prcomp()`), k-means (`kmeans()`) and hierarchical clustering (`hclust()`).
+- Many measures: multiple linear and logistic regression, correlation matrix, PCA (`prcomp()`), k-means (`kmeans()`) and hierarchical clustering (`hclust()`).
 - Also: ROC curves, Bland-Altman, outlier identification (ROUT, Grubbs), descriptive statistics.
 
 ## Simulation and power

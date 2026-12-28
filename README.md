@@ -48,7 +48,7 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 
 ## What it does
 
-**Data tables:** column, grouped, XY, contingency, survival, parts of whole, multiple variables and nested tables. You can paste from Excel (optionally transposed), import CSV/Excel files (including linked files that update when the source changes), and add calculated columns, dates on the X axis, and transforms or normalisation.
+**Data tables:** Groups, Two factors, Along an axis (XY), Counts, Time to event, Shares of a whole, Many measures and Samples per animal. You can paste from Excel (optionally transposed), import CSV/Excel files (including linked files that update when the source changes), and add calculated columns, dates on the X axis, and transforms or normalisation.
 
 **Statistics** (all run in R; each result shows its R code):
 - t tests (unpaired, Welch, paired, one-sample), Mann-Whitney, Wilcoxon

@@ -57,14 +57,14 @@ function withSheets(p: Project, add: Sheet[]): Project {
 }
 
 export const kindInfo: { kind: TableKind; icon: string; title: string }[] = [
-  { kind: 'xy', icon: '⟋', title: 'XY' },
-  { kind: 'column', icon: '▥', title: 'Column' },
-  { kind: 'grouped', icon: '▦', title: 'Grouped' },
-  { kind: 'contingency', icon: '⊞', title: 'Contingency' },
-  { kind: 'survival', icon: '⌐', title: 'Survival' },
-  { kind: 'parts', icon: '◔', title: 'Parts of whole' },
-  { kind: 'multivar', icon: '⋰', title: 'Multiple variables' },
-  { kind: 'nested', icon: '⁂', title: 'Nested' }
+  { kind: 'xy', icon: '⟋', title: 'Along an axis' },
+  { kind: 'column', icon: '▥', title: 'Groups' },
+  { kind: 'grouped', icon: '▦', title: 'Two factors' },
+  { kind: 'contingency', icon: '⊞', title: 'Counts' },
+  { kind: 'survival', icon: '⌐', title: 'Time to event' },
+  { kind: 'parts', icon: '◔', title: 'Shares of a whole' },
+  { kind: 'multivar', icon: '⋰', title: 'Many measures' },
+  { kind: 'nested', icon: '⁂', title: 'Samples per animal' }
 ];
 
 export default function App() {

@@ -2,6 +2,11 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.2]
+
+- New names for the kinds of data table, matching the choices in the New experiment window: **Groups**, **Two factors**, **Along an axis**, **Counts**, **Time to event**, **Shares of a whole**, **Many measures** and **Samples per animal**. Existing projects open as before.
+- The automated tests check the one-way ANOVA against R with Tessera's own example data.
+
 ## [1.0.1]
 
 - A second short video, **Reproducible in R**: how to see the R code behind a graph and an analysis, let R draw the graph, and export a graph together with the R script that rebuilds it. Open it from **Help → Watch the R Code Video**, the ⋯ menu, or the tab at the top of the video window.
@@ -14,9 +19,9 @@ Tessera is now open source under the GPL-3.0-or-later. It is private by design: 
 - Comparisons of groups: t tests (unpaired, Welch, paired, one-sample), Mann-Whitney, Wilcoxon; one-way, two-way and three-way ANOVA; repeated measures with Geisser-Greenhouse correction; Kruskal-Wallis and Friedman with Dunn's test.
 - Aligned rank transform (ART) ANOVA: a nonparametric two-way ANOVA, also with repeated measures. Results match the ARTool package.
 - Normality of the residuals and a QQ plot under every two-way ANOVA. QQ plots for every group in normality results.
-- Grouped tables with one row or one column run column tests: one-sample, paired, repeated-measures ANOVA.
+- Two factors tables with one row or one column run the tests for groups: one-sample, paired, repeated-measures ANOVA.
 - Multiple t tests per row: choose the pairs of data sets (or "pair by name", e.g. Stable vs Moving), with Wilcoxon and Mann-Whitney versions. Each pair is corrected across rows.
-- One-sample t and Wilcoxon tests for every group in every row of a grouped table, and normality tests per cell.
+- One-sample t and Wilcoxon tests for every group in every row of a Two factors table, and normality tests per cell.
 - Repeated-measures post tests that don't assume sphericity (separate paired t tests with Holm or Bonferroni), and a warning when sphericity is badly violated.
 - Linear and generalised linear (mixed) models through a guided model builder; 60 curve-fit equations with global fitting; simulation and Monte Carlo power.
 - Suggested tests for each table, from its layout, names and values. Nothing runs until you choose.

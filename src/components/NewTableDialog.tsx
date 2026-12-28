@@ -16,7 +16,7 @@ const KINDS: { kind: TableKind; title: string; blurb: string; eg: string }[] = [
   { kind: 'nested', title: 'Several samples per animal', blurb: 'Cells, slices or trials inside each animal', eg: 'spines per neuron, neurons per mouse' },
   { kind: 'contingency', title: 'Counts of outcomes', blurb: 'How many in each group had each outcome', eg: 'responders vs non-responders' },
   { kind: 'survival', title: 'Time until an event', blurb: 'When something happened, or follow-up ended', eg: 'survival, latency to seizure' },
-  { kind: 'parts', title: 'Parts of a whole', blurb: 'Shares of one total', eg: 'cell types, time spent per zone' }
+  { kind: 'parts', title: 'Shares of a whole', blurb: 'Shares of one total', eg: 'cell types, time spent per zone' }
 ];
 
 const EX_NAME: Record<TableKind, string> = {

@@ -17,14 +17,14 @@ Tessera keeps each **experiment** together: a data table, its analyses and its g
 
 | Table | Use it for |
 |---|---|
-| Column | groups to compare (one value per subject per group) |
-| Grouped | two factors: rows (e.g. days) × data sets (e.g. genotypes), with replicates (subcolumns) |
-| XY | curves: dose-response, time courses, standard curves |
-| Contingency | counts in categories |
-| Survival | time to event, with censoring |
-| Parts of whole | fractions of a total |
-| Multiple variables | one row per subject, many measured variables (regression, PCA, clustering) |
-| Nested | subjects within groups (e.g. cells within animals) |
+| Groups | groups to compare (one value per subject per group) |
+| Two factors | two factors: rows (e.g. days) × data sets (e.g. genotypes), with replicates (subcolumns) |
+| Along an axis | curves: dose-response, time courses, standard curves |
+| Counts | counts in categories |
+| Time to event | survival or latency, with censoring |
+| Shares of a whole | fractions of a total |
+| Many measures | one row per subject, many measured variables (regression, PCA, clustering) |
+| Samples per animal | subjects within groups (e.g. cells within animals) |
 
 **Entering data**
 - Type values in, or paste them from Excel (⌘V / Ctrl+V in the first cell). Numbers with a decimal comma (4,5 or 1.234,5) are read correctly.
@@ -34,7 +34,7 @@ Tessera keeps each **experiment** together: a data table, its analyses and its g
 - **Import** CSV or Excel files, optionally **linked** so the table updates when the file changes.
 - **Calculated columns** use formulas such as `= B / A * 100`, `= [Weight (g)] / 1000` or `= B - COLMEAN(B)`. Dates work on the X axis.
 
-**Matching.** In grouped tables, the k-th replicate (subcolumn) is the same subject in every row. Repeated-measures and paired tests rely on this, so keep each animal in the same subcolumn.
+**Matching.** In Two factors tables, the k-th replicate (subcolumn) is the same subject in every row. Repeated-measures and paired tests rely on this, so keep each animal in the same subcolumn.
 
 ## 3. Analyses
 
@@ -47,7 +47,7 @@ Each analysis shows:
 
 **A table can have several analyses**, for example a repeated-measures ANOVA plus its nonparametric check (Friedman or ART ANOVA). Each analysis can put its own symbols on the graph, or stay hidden. **Drag** a result card by its ⠿ handle, or right-click it, to change the order, e.g. to show the normality tests before the ANOVA.
 
-**Grouped tables with one row or one column** behave like column tables. A 1-row table with Stable and Moving columns can run a paired t test; a 1-column table with Day 1…5 rows can run a repeated-measures ANOVA or one-sample tests per day.
+**Two factors tables with one row or one column** behave like Groups tables. A 1-row table with Stable and Moving columns can run a paired t test; a 1-column table with Day 1…5 rows can run a repeated-measures ANOVA or one-sample tests per day.
 
 **Multiple t tests per row.** Choose which pairs of data sets to compare, e.g. Stable vs Moving for every group. **Pair by name** finds the pairs automatically.
 

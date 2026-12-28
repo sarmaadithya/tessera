@@ -44,7 +44,7 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
   const runOutliers = async () => {
     setErr(null);
     const d = effectiveData(sheet);
-    if (d.kind !== 'column') { setErr('Outlier identification currently works on column tables.'); return; }
+    if (d.kind !== 'column') { setErr('Outlier identification currently works on Groups tables.'); return; }
     try {
       const r = await rCall<{ groups: OutlierGroup[] }>('outliers', { method, level, groups: d.groups.map((name, i) => ({ name, values: d.values[i] ?? [] })) });
       setFound(r.groups.map((g) => ({ ...g, outliers: [].concat(g.outliers as never), values: [].concat(g.values as never) })));
@@ -80,7 +80,7 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
             {(Object.keys(normalizeLabel) as NormalizeKind[]).map((x) => (
               <label key={x} className="radio"><input type="radio" checked={nk === x} onChange={() => setNk(x)} /> {normalizeLabel[x]}</label>
             ))}
-            <p className="muted small">Each data set (column, or Y data set in XY tables) is normalized separately.</p>
+            <p className="muted small">Each data set (column, or Y data set in an Along an axis table) is normalized separately.</p>
           </>
         )}
         {kind === 'baseline' && (
@@ -93,7 +93,7 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
         )}
         {kind === 'curve' && (
           <>
-            {!isXY && <p className="error-box">This works on XY tables.</p>}
+            {!isXY && <p className="error-box">This works on tables with X values (Along an axis).</p>}
             <label className="radio"><input type="radio" checked={cop === 'smooth'} onChange={() => setCop('smooth')} /> Smooth: average each point with <input type="number" min={1} max={20} value={Math.max(1, Math.round(k))} onChange={(e) => setK(Number(e.target.value))} style={{ width: 52 }} /> neighbours on each side</label>
             <label className="radio"><input type="radio" checked={cop === 'derivative'} onChange={() => setCop('derivative')} /> Derivative (slope between neighbouring points)</label>
             <label className="radio"><input type="radio" checked={cop === 'integral'} onChange={() => setCop('integral')} /> Integral (cumulative area under the curve)</label>

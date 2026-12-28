@@ -233,7 +233,7 @@ contingency_test <- function(args) {
   keep_r <- rowSums(M) > 0; keep_c <- colSums(M) > 0
   M <- M[keep_r, keep_c, drop = FALSE]; rn <- rn[keep_r]; cn <- cn[keep_c]
   if (nrow(M) < 2 || ncol(M) < 2) stop("Contingency tests need at least two rows and two columns with counts")
-  if (any(M != round(M)) || any(M < 0)) stop("Contingency tables need whole-number counts")
+  if (any(M != round(M)) || any(M < 0)) stop("Counts must be whole numbers")
   dimnames(M) <- list(rn, cn)
   test <- args$test %||% (if (all(dim(M) == 2)) "fisher" else "chisq")
   is22 <- all(dim(M) == 2)

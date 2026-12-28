@@ -79,9 +79,9 @@ export default function ImportDialog({ onCreate, onClose }: { onCreate: (name: s
             {path && <label className="radio"><input type="checkbox" checked={linked} onChange={(e) => setLinked(e.target.checked)} /> Keep linked to the file — update the table, graph and analyses whenever the file changes</label>}
             <label className="radio">Make a
               <select value={target} onChange={(e) => setTarget(e.target.value as Target)}>
-                <option value="column">Column table (each column is a group)</option>
-                <option value="multivar">Multiple variables table (each column is a variable)</option>
-                <option value="xy">XY table (first column is X, others are Y data sets)</option>
+                <option value="column">Groups (each column is a group)</option>
+                <option value="multivar">Many measures (each column is a variable)</option>
+                <option value="xy">Along an axis (first column is X, the others are Y data sets)</option>
               </select>
             </label>
             <div className="import-preview">

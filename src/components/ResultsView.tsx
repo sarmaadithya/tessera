@@ -297,10 +297,10 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
               <select value={a && COLUMN_TESTS.includes(a.test) ? a.test : ''} onChange={(e) => pickTest(e.target.value)}>
                 <option value="" disabled>Choose an analysis…</option>
                 {columnTests.map((g) => <optgroup key={g.group} label={g.group}>{g.items.filter((t) => !asCol || t.v !== 'mixed').map((t) => <option key={t.v} value={t.v}>{t.label}</option>)}</optgroup>)}
-                {asCol && <optgroup label="Grouped table"><option value="mixed">Linear / mixed model (LMM, GLM, GLMM)…</option></optgroup>}
+                {asCol && <optgroup label="Two factors table"><option value="mixed">Linear / mixed model (LMM, GLM, GLMM)…</option></optgroup>}
               </select>
             </label>
-            {asCol && <Tip line={asCol.along === 'cols' ? 'Compares the data sets of this one row' : 'Compares the rows of this one data set'}>This grouped table has {asCol.along === 'cols' ? 'one row' : 'one data set (column)'}, so it is analysed like a column table: each {asCol.along === 'cols' ? 'data set' : 'row'} is one group and the k-th subcolumn is the same subject everywhere — that pairing is what paired t tests and repeated-measures ANOVA use.</Tip>}
+            {asCol && <Tip line={asCol.along === 'cols' ? 'Compares the data sets of this one row' : 'Compares the rows of this one data set'}>This Two factors table has {asCol.along === 'cols' ? 'one row' : 'one data set (column)'}, so it is analysed like a Groups table: each {asCol.along === 'cols' ? 'data set' : 'row'} is one group and the k-th subcolumn is the same subject everywhere — that pairing is what paired t tests and repeated-measures ANOVA use.</Tip>}
             {a && twoSample.includes(a.test) && (
               <>
                 <label>Column A<select value={a.columns?.[0] ?? 0} onChange={(e) => setA({ columns: [Number(e.target.value), a.columns?.[1] ?? 1] })}>{names.map((n, i) => <option key={i} value={i}>{n}</option>)}</select></label>
