@@ -1407,3 +1407,6 @@ html[data-theme=dark] .fp-hint { background: rgba(255, 196, 0, 0.14); color: #e8
 /* the home page's short lines: one per line, no separators */
 .home-lines { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
 .seg button { white-space: nowrap; }
+.video-tabs { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(255, 255, 255, 0.08); -webkit-app-region: no-drag; }
+.video-head .video-tabs button { background: transparent; color: #c9c9d2; }
+.video-head .video-tabs button.on { background: rgba(255, 255, 255, 0.18); color: #fff; }

@@ -242,7 +242,8 @@ function buildMenu() {
     { role: 'help', submenu: [
       { label: 'Quick Tour of Tessera', click: send('tour') },
       { label: 'Check for Updates…', click: () => checkForUpdates(true) },
-      { label: 'Watch the Short Video', click: send('video') },
+      { label: 'Watch the Intro Video', click: send('video') },
+      { label: 'Watch the R Code Video', click: send('video-r') },
       { type: 'separator' },
       { label: 'Acknowledgements…', click: send('acknowledgements') }] }
   ];

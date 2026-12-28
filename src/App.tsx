@@ -103,7 +103,7 @@ export default function App() {
   const [tool, setTool] = useState<null | 'power' | 'adjust' | 'methods'>(null);
   const [ackOpen, setAckOpen] = useState(false);
   const [tourOn, setTourOn] = useState(false);
-  const [videoOpen, setVideoOpen] = useState(false);
+  const [videoOpen, setVideoOpen] = useState<false | 'intro' | 'r'>(false);
   const [autoUpdates, setAutoUpdates] = useState(true);
   useEffect(() => { desktop()?.updateState?.().then((u) => setAutoUpdates(u.auto)).catch(() => {}); }, []);
   // the tour starts by itself the first time an experiment is on screen (once per computer)
@@ -539,7 +539,8 @@ export default function App() {
       case 'view-stack': setPaneExact('stack'); setLayoutId(null); break;
       case 'paste-transposed': pasteAt(null, true).then((ok) => { if (!ok) { if (inField) document.execCommand('paste'); else notify('Click the cell where the pasted block should start, then choose Paste Transposed (⇧⌘V)'); } }); break;
       case 'tour': setTourOn(true); break;
-      case 'video': setVideoOpen(true); break;
+      case 'video': setVideoOpen('intro'); break;
+      case 'video-r': setVideoOpen('r'); break;
       case 'open': doOpen(); break;
       case 'save': doSave(); break;
       case 'import': setImportOpen(true); break;
@@ -653,7 +654,8 @@ export default function App() {
     { id: 'v-split', group: 'View', title: 'Show data and graph side by side', keywords: 'layout pane beside', run: () => { setPaneExact('split'); setLayoutId(null); } },
     { id: 'v-stack', group: 'View', title: 'Show the graph below the table', keywords: 'layout pane under stacked vertical', run: () => { setPaneExact('stack'); setLayoutId(null); } },
     { id: 'tour', group: 'Help', title: 'Quick tour of Tessera', keywords: 'help intro tutorial how guide onboarding', run: () => setTourOn(true) },
-    { id: 'video', group: 'Help', title: 'Watch the intro video', keywords: 'help intro tutorial video how paste transpose', run: () => setVideoOpen(true) },
+    { id: 'video', group: 'Help', title: 'Watch the intro video', keywords: 'help intro tutorial video how paste transpose', run: () => setVideoOpen('intro') },
+    { id: 'video-r', group: 'Help', title: 'Watch the R code video', keywords: 'help video r code reproduce script export reproducible', run: () => setVideoOpen('r') },
     { id: 'paste-t', group: 'Data', title: 'Paste transposed (⇧⌘V)', keywords: 'paste transpose rows columns excel', run: () => notify('Click the cell where the block should start and press ⇧⌘V') },
     { id: 'v-data', group: 'View', title: 'Show data only', keywords: 'table', run: () => { setPane('data'); setLayoutId(null); } },
     { id: 'v-graph', group: 'View', title: 'Show graph and results only', keywords: 'results', run: () => { setPane('graph'); setLayoutId(null); } },
@@ -680,7 +682,7 @@ export default function App() {
       {screen === 'home' ? (
         <>
           <div className="home-drag" />
-          <Home onAcknowledgements={() => setAckOpen(true)} onVideo={() => setVideoOpen(true)} onTemplate={(s) => startTemplate(s, true)} onBlank={() => { freshNext.current = true; setNewOpen(true); }}
+          <Home onAcknowledgements={() => setAckOpen(true)} onVideo={() => setVideoOpen('intro')} onTemplate={(s) => startTemplate(s, true)} onBlank={() => { freshNext.current = true; setNewOpen(true); }}
             onImport={() => { freshNext.current = true; setImportOpen(true); }} onTracking={() => { freshNext.current = true; setTracking('new'); }} onOpen={doOpen} onOpenRecent={openRecent} onDropFile={openDropped}
             onExample={() => { past.current = []; future.current = []; lastRun.current = {}; const p = blankProject(); setProject(p); setCurrentId(p.sheets[0].id); setFileName('Example.tessera'); setDirty(false); setScreen('project'); }}
             recovery={recovery} onRecover={() => { if (recovery) { loadProject(recovery.project, 'Recovered.tessera'); setDirty(true); setRecovery(null); } }}
@@ -731,7 +733,8 @@ export default function App() {
                   <button onClick={() => { setMore(false); addLayout(); }}>New figure</button>
                   <div className="dm-sec">About</div>
                   <button onClick={() => { setMore(false); setTourOn(true); }}>Quick tour</button>
-                  <button onClick={() => { setMore(false); setVideoOpen(true); }}>Intro video</button>
+                  <button onClick={() => { setMore(false); setVideoOpen('intro'); }}>Intro video</button>
+                  <button onClick={() => { setMore(false); setVideoOpen('r'); }}>R code video</button>
                   <button onClick={() => { setMore(false); setAckOpen(true); }}>Acknowledgements</button>
                   {desktop()?.updateCheck && <>
                     <div className="dm-sec">Updates</div>
@@ -863,8 +866,8 @@ export default function App() {
 
       <ContextMenuHost />
       <UpdateBanner notify={notify} />
-      {tourOn && <Tour onClose={() => { setTourOn(false); markTourSeen(); }} onVideo={() => setVideoOpen(true)} />}
-      {videoOpen && <VideoDialog onClose={() => setVideoOpen(false)} />}
+      {tourOn && <Tour onClose={() => { setTourOn(false); markTourSeen(); }} onVideo={() => setVideoOpen('intro')} />}
+      {videoOpen && <VideoDialog which={videoOpen} onClose={() => setVideoOpen(false)} />}
       <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)} commands={commands} dynamic={dynamic} />
       {tplOpen && (
         <div className="modal-bg" onClick={() => setTplOpen(false)}>

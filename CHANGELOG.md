@@ -2,6 +2,10 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1]
+
+- A second short video, **Reproducible in R**: how to see the R code behind a graph and an analysis, let R draw the graph, and export a graph together with the R script that rebuilds it. Open it from **Help → Watch the R Code Video**, the ⋯ menu, or the tab at the top of the video window.
+
 ## [1.0.0] – first public release
 
 Tessera is now open source under the GPL-3.0-or-later. It is private by design: no AI, no accounts and no data collection, and your data never leaves your computer (see PRIVACY.md).

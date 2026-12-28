@@ -11,7 +11,7 @@ import { allSlots } from './slots';
 import { viewList } from './views';
 import { plainSummary } from './plain';
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const q = (s: string) => JSON.stringify(s ?? '');
 const rNum = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? 'NA' : String(v));
 const wrap = (items: string[], indent = '    ') => {
