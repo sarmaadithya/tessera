@@ -12,10 +12,12 @@ const engine = new REngine({ engineDir, bundledRDirs: app.isPackaged ? [path.joi
 
 // Automated smoke test: TESSERA_SMOKE_OUT=/some/dir writes exports there without dialogs, then quits.
 const smokeOut = process.env.TESSERA_SMOKE_OUT;
+// For filming demos: TESSERA_SAVE_DIR=/some/dir answers save dialogs with that folder (nothing else changes).
+const saveDir = smokeOut || process.env.TESSERA_SAVE_DIR;
 // files the user chose in a save dialog: R scripts may be written next to these, and nowhere else
 const chosenPaths = new Set();
 async function askSavePath(opts) {
-  const r = smokeOut ? { canceled: false, filePath: path.join(smokeOut, path.basename(opts.defaultPath)) } : await dialog.showSaveDialog(win, opts);
+  const r = saveDir ? { canceled: false, filePath: path.join(saveDir, path.basename(opts.defaultPath)) } : await dialog.showSaveDialog(win, opts);
   if (!r.canceled && r.filePath) chosenPaths.add(r.filePath);
   return r;
 }
