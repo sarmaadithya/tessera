@@ -4,7 +4,7 @@ Tessera keeps each **experiment** together: a data table, its analyses and its g
 
 ![An experiment: data table, graph and results](images/experiment.png)
 
-**New to Tessera?** Take the **Quick Tour** (it starts the first time you open an experiment, and is under **Help** any time) or watch the [short intro video](https://github.com/sarmaadithya/tessera/releases/download/v1.0.0/tessera-intro.mp4) and the [R code video](https://github.com/sarmaadithya/tessera/releases/download/v1.0.1/tessera-r-code.mp4).
+**New to Tessera?** Take the **Quick Tour** (it starts the first time you open an experiment, and is under **Help** any time) or watch the [short intro video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4) and the [R code video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4).
 
 ## 1. Start
 

@@ -2,6 +2,12 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.3]
+
+- The Quick Tour has new steps for styling the significance brackets and for Code mode (the R behind every graph and result). It also points to both videos and says that the command bar works offline, without AI.
+- Both videos are re-recorded with the new table names. Help has **Watch the Intro Video** and **Watch the R Code Video**.
+- The home page link now reads "Watch the intro video".
+
 ## [1.0.2]
 
 - New names for the kinds of data table, matching the choices in the New experiment window: **Groups**, **Two factors**, **Along an axis**, **Counts**, **Time to event**, **Shares of a whole**, **Many measures** and **Samples per animal**. Existing projects open as before.

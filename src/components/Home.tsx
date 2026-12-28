@@ -50,7 +50,7 @@ export default function Home({ onImport, onTracking, onTemplate, onBlank, onOpen
           <div className="hero-logo"><svg width="54" height="54" viewBox="0 0 18 18"><defs><linearGradient id="hl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8fb5ff" /><stop offset="1" stopColor="#7b5cff" /></linearGradient></defs><path d="M9 1.5l6.5 3.75v7.5L9 16.5l-6.5-3.75v-7.5z" fill="url(#hl)" /><path d="M9 1.5v15M2.5 5.25l13 7.5M15.5 5.25l-13 7.5" stroke="#fff" strokeOpacity=".5" strokeWidth=".6" /></svg></div>
           <div>
             <h1>Tessera</h1>
-            <p className="home-lines"><span>Made by Adithya Sarma. Free and open source.</span><span>Private: your data never leaves your computer. No AI, no accounts, no tracking.</span>{onAcknowledgements && <a href="#" className="home-ack" onClick={(e) => { e.preventDefault(); onAcknowledgements(); }}>Built with R and other open-source software</a>}{onVideo && <a href="#" className="home-ack" onClick={(e) => { e.preventDefault(); onVideo(); }}>Watch the short video</a>}</p>
+            <p className="home-lines"><span>Made by Adithya Sarma. Free and open source.</span><span>Private: your data never leaves your computer. No AI, no accounts, no tracking.</span>{onAcknowledgements && <a href="#" className="home-ack" onClick={(e) => { e.preventDefault(); onAcknowledgements(); }}>Built with R and other open-source software</a>}{onVideo && <a href="#" className="home-ack" onClick={(e) => { e.preventDefault(); onVideo(); }}>Watch the intro video</a>}</p>
           </div>
           <span style={{ flex: 1 }} />
           {hasProject && <button className="ghost" onClick={onBack}>Back to the open project →</button>}

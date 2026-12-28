@@ -746,7 +746,7 @@ export default function App() {
                 </div>
               )}
             </div>
-            <button className={`code-toggle${codeMode.on ? ' on' : ''}`} onClick={() => codeMode.set(!codeMode.on)} title={codeMode.on ? 'Code mode is on: every result and graph shows the R code behind it, which you can edit and run. Click to turn off.' : 'Code mode: see and edit the R code behind every result and graph'}>{'</>'} Code</button>
+            <button data-tour="code" className={`code-toggle${codeMode.on ? ' on' : ''}`} onClick={() => codeMode.set(!codeMode.on)} title={codeMode.on ? 'Code mode is on: every result and graph shows the R code behind it, which you can edit and run. Click to turn off.' : 'Code mode: see and edit the R code behind every result and graph'}>{'</>'} Code</button>
             <div className={`rstatus ${rInfo?.ready ? 'ok' : rInfo ? 'bad' : ''}`} title={rInfo?.error ?? rInfo?.r_version ?? 'Starting R…'}><i />R</div>
           </header>
 

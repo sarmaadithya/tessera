@@ -52,18 +52,20 @@ const Demo = {
 };
 
 const STEPS: Step[] = [
-  { title: 'Welcome to Tessera', body: <>A one-minute tour of the parts you will use most. Use the arrow keys or the buttons; press Esc to stop. You can see it again any time from <b>Help → Quick Tour</b>.</> },
+  { title: 'Welcome to Tessera', body: <>A quick tour of the parts you will use most. Use the arrow keys or the buttons; press Esc to stop. You can see it again any time from <b>Help → Quick Tour</b>.</> },
   { target: '[data-tour="experiments"]', place: 'right', title: 'Your experiments', body: <>Each experiment is a table with its graph and its analyses. <b>＋</b> starts a new one; drag them to change the order.</> },
   { target: '[data-tour="table"]', place: 'right', title: 'Type or paste your data', body: <>Copy cells in Excel and press <b>{key('⌘V')}</b> in the first cell. Numbers with a decimal comma (4,5) are read correctly.</>, demo: Demo.paste },
   { target: '[data-tour="table"]', place: 'right', title: 'Paste transposed', body: <>If your columns should be rows, press <b>{key('⇧⌘V')}</b> instead, or right-click a cell → <b>Paste transposed</b>. Right-click a value to exclude it without deleting it.</>, demo: Demo.transpose },
   { target: '[data-tour="graph"]', place: 'left', title: 'Format anything by clicking it', body: <>Click a bar to select its data set, click it again to format just that bar. Click axes, titles, the legend or the stars to change them; drag text and brackets to move them.</>, demo: Demo.bar },
   { target: '[data-tour="graph"]', place: 'left', title: 'Right-click for more', body: <>Right-click (two-finger click) any part of the graph for its options: colours, patterns, <b>Add text here</b>, export, copy as a picture.</>, demo: Demo.right },
+  { target: '[data-tour="graph"]', place: 'left', title: 'Style the significance brackets', body: <>Click a bracket or its stars to open their settings: tip length, line weight, spacing between brackets and label size. Show <b>P values</b> instead of stars, tick <b>Show ns</b> to draw every comparison, or drag a bracket to exactly where you want it.</> },
   { target: '[data-tour="graph-tools"]', place: 'below', title: 'Graph type, text and export', body: <>Change the kind of graph, add text, and export a PDF, SVG, PNG or TIFF. Exports also save an <b>R script</b> that rebuilds the graph and its statistics in R.</> },
   { target: '[data-tour="results"]', place: 'left', title: 'Results in plain words', body: <>Tessera suggests tests that fit your table and runs them in R. Open <b>Details & settings</b> to change the test, see the full tables, the assumptions and the R code. The <b>*</b> button sets how stars are drawn.</>, demo: Demo.results },
+  { target: '[data-tour="code"]', place: 'below', title: 'See the R behind everything', body: <>Switch on <b>Code</b> to see the R code behind every graph and every result. You can copy it, edit and run it, or tick <b>Use R’s version of this graph</b> to let R draw the same picture.</> },
   { target: '[data-tour="layout"]', place: 'below', title: 'Arrange the window', body: <>Show the table beside the graph, the graph <b>below</b> the table, or either one alone ({key('⌘1')}–{key('⌘4')}).</> },
   { target: '[data-tour="figure"]', place: 'below', title: 'Build a figure', body: <>Put graphs side by side in a multi-panel figure with panel letters, at journal sizes. You choose which figure each graph goes into.</> },
-  { target: '[data-tour="command"]', place: 'below', title: 'Or just ask', body: <>Type what you want — “log scale”, “paired t test”, “make it horizontal” — and Tessera does it ({key('⌘K')}).</> },
-  { title: 'That’s it', body: <>There is a short video showing the same steps with real data under <b>Help → Watch the Short Video</b>. Hover over any <b>?</b> for help where you are.</> }
+  { target: '[data-tour="command"]', place: 'below', title: 'Or just ask', body: <>Type what you want, such as “log scale”, “paired t test” or “bar graph with SEM”, and Tessera does it ({key('⌘K')}). It works with built-in rules on your computer: no AI and nothing sent anywhere.</> },
+  { title: 'That’s it', body: <>Two short videos show these steps with real data: <b>Help → Watch the Intro Video</b>, and <b>Help → Watch the R Code Video</b> for the R code and reproducible exports. Hover over any <b>?</b> for help where you are.</> }
 ];
 
 export default function Tour({ onClose, onVideo }: { onClose: () => void; onVideo?: () => void }) {
