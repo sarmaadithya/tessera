@@ -39,10 +39,10 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 
 | Platform | File | Notes |
 |---|---|---|
-| macOS (Apple silicon, macOS 11+) | `Tessera-<version>-arm64.dmg` | Drag Tessera to Applications. The app is not notarised by Apple yet, so the first time macOS blocks it: open **System Settings → Privacy & Security** and click **Open Anyway** (on older macOS, Control-click the app and choose **Open**). |
+| macOS (Apple silicon, macOS 11+) | `Tessera-<version>-arm64.dmg` | Drag Tessera to Applications and open it. It's signed with a Developer ID and notarised by Apple, so it opens like any other app. |
 | Windows 10/11 (64-bit) | `Tessera-Setup-<version>.exe` | Windows SmartScreen may warn about an unknown publisher: choose **More info → Run anyway**. |
 
-**Updates.** Tessera checks this page for a new version when it starts and once a day. On Windows the update downloads in the background and installs when you restart. On a Mac, Tessera tells you a new version is out and opens the download page. The check sends nothing about you or your data, and you can switch it off (⋯ menu → Updates).
+**Updates.** Tessera checks this page for a new version when it starts and once a day. The update downloads in the background and installs when you restart Tessera, on both Mac and Windows. The check sends nothing about you or your data, and you can switch it off (⋯ menu → Updates).
 
 **New to Tessera?** The Quick Tour starts the first time you open an experiment, and the [intro video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4) and the [R code video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4) show the main steps. Both are also in the app under **Help**.
 

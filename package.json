@@ -117,7 +117,11 @@
         }
       ],
       "icon": "build/icon.png",
-      "identity": null
+      "identity": null,
+      "signIgnore": [
+        "Contents/Resources/R/(share|doc|include)/",
+        "Contents/Resources/R/library/[^/]+/(?!libs/)"
+      ]
     },
     "dmg": {
       "title": "Tessera ${version}",

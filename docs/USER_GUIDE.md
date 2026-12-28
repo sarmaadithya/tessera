@@ -97,7 +97,7 @@ Type in **Tell Tessera what to do…** (⌘K): “bar graph”, “show individu
 
 ## 8. Updates
 
-Tessera checks for a new version once a day (⋯ menu → Updates to switch this off or check now). On Windows it installs on restart; on a Mac it opens the download page.
+Tessera checks for a new version once a day (⋯ menu → Updates to switch this off or check now). The update downloads in the background and installs the next time you restart Tessera.
 
 ## 9. Dark mode
 

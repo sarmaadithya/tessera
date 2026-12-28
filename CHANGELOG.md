@@ -2,6 +2,11 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.4]
+
+- The Mac app is signed with a Developer ID and notarised by Apple: it opens with a double-click, without the "unidentified developer" step.
+- Macs now update by themselves, like Windows: a new version downloads in the background and installs when you restart Tessera.
+
 ## [1.0.3]
 
 - The Quick Tour has new steps for styling the significance brackets and for Code mode (the R behind every graph and result). It also points to both videos and says that the command bar works offline, without AI.

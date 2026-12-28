@@ -321,8 +321,7 @@ async function runSmoke() {
 // ---------------------------------------------------------------- updates
 // Tessera looks for a newer release on GitHub when it starts and once a day (it sends nothing about the user or their
 // data; it can be switched off). On Windows the new version downloads in the background and installs on restart.
-// On a Mac, replacing the app needs an Apple Developer ID signature, so Tessera shows that an update is available
-// and opens the download page instead.
+// An unsigned Mac build can't replace itself, so it shows that an update is available and opens the download page.
 const REPO = 'sarmaadithya/tessera';
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const readSettings = () => { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; } };

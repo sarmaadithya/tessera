@@ -1,5 +1,5 @@
 // Tells the user about a new version of Tessera (desktop app only). Windows: the update is already downloaded and
-// installs on restart. Mac: a link to the download page (replacing a Mac app needs an Apple Developer ID signature).
+// installs on restart (Windows, and Macs with the Developer ID signed build). Unsigned Mac builds: a link to the download page.
 import { useEffect, useState } from 'react';
 
 export interface UpdateInfo { state: 'idle' | 'downloading' | 'ready' | 'available' | 'none' | 'error'; version?: string; url?: string; error?: string; manual?: boolean; dev?: boolean }

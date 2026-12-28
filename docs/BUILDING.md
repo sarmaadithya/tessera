@@ -46,7 +46,7 @@ npm run dist:mac:nor    # the same, reusing an existing build/R
 
 `scripts/bundle-r.sh` copies the R installed from CRAN (`/Library/Frameworks/R.framework`) together with the packages above and everything they import, makes it relocatable, and writes `build/R/R-PACKAGE-LICENSES.txt`.
 
-**Signing.** Without an Apple Developer ID the app is signed ad hoc after packing (`scripts/after-pack.cjs`), so other Macs accept it after **Open Anyway**. With a certificate, set `CSC_LINK`/`CSC_NAME` (and the notarisation variables of electron-builder) and the app is signed and can be notarised normally.
+**Signing.** Release builds use `npm run dist:mac:signed`: they are signed with the Developer ID Application certificate in the login keychain and notarised by Apple with the `notarytool` keychain profile `tessera-notary` (create it once with `xcrun notarytool store-credentials`). Signed builds also make the `.zip` and `latest-mac.yml` that the Mac updater uses. Builds without a certificate (`dist:mac`, `dist:mac:nor`) are signed ad hoc after packing (`scripts/after-pack.cjs`); other Macs then open them only after **Open Anyway**, and they show an update notice instead of updating themselves.
 
 ### Windows (x64)
 
