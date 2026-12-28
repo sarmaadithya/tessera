@@ -374,8 +374,6 @@ export interface Sheet {
   viewIndex?: number;
   /** one of Tessera's example experiments, untouched (removed when the user adds their own) */
   example?: boolean;
-  /** made from a set of tracking files (object exploration); part says which table of the set */
-  tracking?: { setId: string; part: string };
   /** a CSV/Excel file this table is read from and kept up to date with */
   link?: import('./components/ImportDialog').FileLink;
 }
@@ -389,8 +387,6 @@ export interface Project {
   starScale?: import('./model/starScale').StarScale;
   /** colour palettes made by the user that this project uses */
   palettes?: import('./palettes').Palette[];
-  /** object-exploration tracking files: exploration per frame (run-length coded) and the settings used */
-  tracking?: import('./model/tracking').TrackingSet[];
 }
 
 export type View = 'data' | 'results' | 'graph' | 'layout';

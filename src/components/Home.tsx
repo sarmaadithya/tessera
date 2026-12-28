@@ -12,7 +12,6 @@ interface Props {
   onVideo?: () => void;
   onTemplate: (s: Sheet) => void;
   onImport: () => void;
-  onTracking: () => void;
   onBlank: () => void;
   onOpen: () => void;
   onOpenRecent: (path: string) => void;
@@ -35,7 +34,7 @@ const ago = (ms: number) => {
   const d = Math.round(h / 24); return d < 30 ? `${d} day${d === 1 ? '' : 's'} ago` : new Date(ms).toLocaleDateString();
 };
 
-export default function Home({ onImport, onTracking, onTemplate, onBlank, onOpen, onOpenRecent, onExample, onDropFile, recovery, onRecover, hasProject, onBack, onAcknowledgements, onVideo }: Props) {
+export default function Home({ onImport, onTemplate, onBlank, onOpen, onOpenRecent, onExample, onDropFile, recovery, onRecover, hasProject, onBack, onAcknowledgements, onVideo }: Props) {
   const [recent, setRecent] = useState<{ path: string; name: string; modified: number }[]>([]);
   const [withData, setWithData] = useState(true);
   const [drag, setDrag] = useState(false);
@@ -80,7 +79,6 @@ export default function Home({ onImport, onTracking, onTemplate, onBlank, onOpen
             <div className="home-actions">
               <button className="big" onClick={onOpen}><Icon name="open" size={18} /><div><b>Open…</b><span>A Tessera project (.tessera)</span></div></button>
               <button className="big" onClick={onImport}><Icon name="import" size={18} /><div><b>Import a spreadsheet…</b><span>CSV or Excel, into a new project</span></div></button>
-              <button className="big" onClick={onTracking}><Icon name="sparkle" size={18} /><div><b>Object exploration…</b><span>Tracking files (one per animal) into a new project</span></div></button>
               <button className="big" onClick={onExample}><Icon name="sparkle" size={18} /><div><b>Explore the example project</b><span>Nine experiments with every kind of graph</span></div></button>
             </div>
             {recovery && (

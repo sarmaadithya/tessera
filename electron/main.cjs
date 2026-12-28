@@ -188,7 +188,6 @@ function buildMenu() {
       { type: 'separator' },
       { label: 'Save', accelerator: 'CmdOrCtrl+S', click: send('save') },
       { label: 'Import CSV or Excel…', accelerator: 'CmdOrCtrl+I', click: send('import') },
-      { label: 'Object Exploration from Tracking Files…', click: send('tracking') },
       { label: 'Share as Read-Only Web Page…', click: send('share') },
       { type: 'separator' },
       { label: 'Copy Graph as Picture', accelerator: 'CmdOrCtrl+Shift+C', click: send('copy-graph') },

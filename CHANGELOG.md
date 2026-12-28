@@ -6,6 +6,7 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 
 - The Mac app is signed with a Developer ID and notarised by Apple: it opens with a double-click, without the "unidentified developer" step.
 - Macs now update by themselves, like Windows: a new version downloads in the background and installs when you restart Tessera.
+- Removed the object exploration import from tracking files. Projects that used it still open; their tables, graphs and analyses stay as they are.
 
 ## [1.0.3]
 

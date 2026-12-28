@@ -20,8 +20,6 @@ import { Splitter, resizer, useStoredSize } from './components/Splitter';
 import { AdjustDialog, MethodsDialog, PowerDialog, RConsole } from './components/Tools';
 import { shareHTML } from './model/share';
 import { tableFromLinked } from './components/ImportDialog';
-import TrackingDialog from './components/TrackingDialog';
-import { buildSheets, rebuildInto, type TrackingSet } from './model/tracking';
 import { parseIntents } from './model/intent';
 import { templates } from './model/templates';
 import { allPalettes } from './palettes';
@@ -113,7 +111,6 @@ export default function App() {
     return () => clearTimeout(t);
   });
   const [rconsole, setRconsole] = useState(false);
-  const [tracking, setTracking] = useState<null | 'new' | string>(null);
   /** set when something is started from the home screen: the result becomes a new project of its own */
   const freshNext = useRef(false);
   const startFresh = (list: Sheet[], extra: Partial<Project> = {}) => {
@@ -121,24 +118,6 @@ export default function App() {
     setProject({ format: 'tessera', version: 1, sheets: list, layouts: [], ...extra }); setFileName('Untitled.tessera'); setDirty(true);
     setLayoutId(null); setScreen('project'); setCardOpen(null);
     freshNext.current = false;
-  };
-  const saveTracking = (set: TrackingSet) => {
-    const isNew = !(project.tracking ?? []).some((t) => t.id === set.id);
-    const fresh = isNew ? buildSheets(set) : [];
-    const first = (fresh.find((x) => x.tracking?.part === 'di') ?? fresh[0])?.id ?? null;
-    if (isNew && freshNext.current) {
-      startFresh(fresh, { tracking: [set] });
-      if (first) setCurrentId(first);
-      notify(`Made ${fresh.length} experiments from ${set.animals.length} tracking files`);
-      return;
-    }
-    commit((p) => {
-      const sets = isNew ? [...(p.tracking ?? []), set] : (p.tracking ?? []).map((t) => (t.id === set.id ? set : t));
-      if (isNew) return { ...withSheets(p, fresh), tracking: sets };
-      return { ...p, tracking: sets, sheets: rebuildInto(p.sheets, set) };
-    });
-    setTimeout(() => { if (first) { setCurrentId(first); setLayoutId(null); setScreen('project'); } }, 0);
-    notify(isNew ? `Made ${Object.values(set.settings.outputs).filter(Boolean).length} experiments from ${set.animals.length} tracking files` : 'Exploration experiments updated');
   };
   const [notesOpen, setNotesOpen] = useState(false);
   const codeMode = useCodeModeState();
@@ -551,7 +530,6 @@ export default function App() {
       case 'transform': case 'normalize': case 'outliers': case 'baseline': case 'curve': case 'transpose': setProcess(a); break;
       case 'layout': addLayout(); break;
       case 'power': setTool('power'); break;
-      case 'tracking': setTracking('new'); break;
       case 'adjust': setTool('adjust'); break;
       case 'methods': setTool('methods'); break;
       case 'acknowledgements': setAckOpen(true); break;
@@ -622,7 +600,6 @@ export default function App() {
     { id: 'curveop', group: 'Analyze', title: 'Smooth, differentiate or integrate a curve…', keywords: 'smooth moving average derivative slope integral cumulative area', run: () => setProcess('curve') },
     { id: 'transpose', group: 'Analyze', title: 'Transpose (swap rows and columns)…', keywords: 'swap rows columns flip', run: () => setProcess('transpose') },
     { id: 'outliers', group: 'Analyze', title: 'Identify outliers…', keywords: 'grubbs rout exclude', run: () => setProcess('outliers') },
-    { id: 'tracking', group: 'File', title: 'Object exploration from tracking files…', keywords: 'novel object recognition location displacement deeplabcut simba csv nose zone fps discrimination index', run: () => setTracking('new') },
     { id: 'power', group: 'Analyze', title: 'Power and sample size…', keywords: 'how many animals n sample size power calculation', run: () => setTool('power') },
     { id: 'adjust', group: 'Analyze', title: 'Correct P values across analyses…', keywords: 'holm bonferroni benjamini fdr multiple family', run: () => setTool('adjust') },
     { id: 'acknowledgements', group: 'Help', title: 'Acknowledgements', keywords: 'credits licences open source packages thanks about', run: () => setAckOpen(true) },
@@ -683,7 +660,7 @@ export default function App() {
         <>
           <div className="home-drag" />
           <Home onAcknowledgements={() => setAckOpen(true)} onVideo={() => setVideoOpen('intro')} onTemplate={(s) => startTemplate(s, true)} onBlank={() => { freshNext.current = true; setNewOpen(true); }}
-            onImport={() => { freshNext.current = true; setImportOpen(true); }} onTracking={() => { freshNext.current = true; setTracking('new'); }} onOpen={doOpen} onOpenRecent={openRecent} onDropFile={openDropped}
+            onImport={() => { freshNext.current = true; setImportOpen(true); }} onOpen={doOpen} onOpenRecent={openRecent} onDropFile={openDropped}
             onExample={() => { past.current = []; future.current = []; lastRun.current = {}; const p = blankProject(); setProject(p); setCurrentId(p.sheets[0].id); setFileName('Example.tessera'); setDirty(false); setScreen('project'); }}
             recovery={recovery} onRecover={() => { if (recovery) { loadProject(recovery.project, 'Recovered.tessera'); setDirty(true); setRecovery(null); } }}
             hasProject={dirty || fileName !== 'Untitled.tessera'} onBack={() => setScreen('project')} />
@@ -713,7 +690,6 @@ export default function App() {
                   <button onClick={() => { setMore(false); doOpen(); }}>Open… <kbd>⌘O</kbd></button>
                   <button onClick={() => { setMore(false); doSave(); }}>Save <kbd>⌘S</kbd></button>
                   <button onClick={() => { setMore(false); setImportOpen(true); }}>Import CSV or Excel… <kbd>⌘I</kbd></button>
-                  <button onClick={() => { setMore(false); setTracking('new'); }}>Object exploration from tracking files…</button>
                   <button onClick={() => { setMore(false); doShare(); }}>Share as a read-only web page…</button>
                   <div className="dm-sec">Analyze</div>
                   <button onClick={() => { setMore(false); addSlot(); }}>Add an analysis…</button>
@@ -819,7 +795,6 @@ export default function App() {
                     {renamingTitle
                       ? <input className="exp-title-in" autoFocus defaultValue={sheet.name} onBlur={(e) => { updateSheet(sheet.id, { name: e.target.value || sheet.name }); setRenamingTitle(false); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRenamingTitle(false); }} />
                       : <h2 onDoubleClick={() => setRenamingTitle(true)} title="Double-click to rename">{sheet.name}</h2>}
-                    {sheet.tracking && (project.tracking ?? []).some((t) => t.id === sheet.tracking!.setId) && <button className="ghost" onClick={() => setTracking(sheet.tracking!.setId)} title="Change fps, bins, columns or groups for all experiments made from these files">Exploration settings…</button>}
                     {sheet.link && <span className="link-badge" title={sheet.link.path}>⟲ Linked to {sheet.link.path.split(/[\\/]/).pop()}<button className="link" onClick={() => updateSheet(sheet.id, { link: undefined })}>Unlink</button></span>}
                     <span style={{ flex: 1 }} />
                     <button className={`ghost${notesOpen ? ' on' : ''}`} onClick={() => setNotesOpen((v) => !v)} title="Notes for this experiment">Notes{sheet.notes?.trim() ? ' •' : ''}</button>
@@ -883,7 +858,6 @@ export default function App() {
       )}
       {importOpen && <ImportDialog onCreate={(name, data, link) => { const s = newSheet(name, data, data.kind === 'multivar' ? undefined : 'Y axis title'); if (link) { s.link = link; (desktop() as any)?.linkWatch?.(link.path); } if (freshNext.current) { startFresh([s]); setCurrentId(s.id); notify(`Imported “${name}”`); return; } commit((p) => withSheets(p, [s])); go(s.id, 'data'); notify(`Imported “${name}”`); }} onClose={() => { setImportOpen(false); setTimeout(() => { freshNext.current = false; }, 0); }} />}
       {newOpen && <NewTableDialog onCreate={addSheet} onClose={() => { setNewOpen(false); freshNext.current = false; }} />}
-      {tracking && <TrackingDialog existing={tracking === 'new' ? undefined : (project.tracking ?? []).find((t) => t.id === tracking)} onCreate={saveTracking} onClose={() => { setTracking(null); setTimeout(() => { freshNext.current = false; }, 0); }} />}
       {tool === 'power' && <PowerDialog onClose={() => setTool(null)} />}
       {tool === 'adjust' && <AdjustDialog project={project} onClose={() => setTool(null)} />}
       {tool === 'methods' && <MethodsDialog project={project} rVersion={rInfo?.r_version} onClose={() => setTool(null)} />}

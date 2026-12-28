@@ -33,7 +33,6 @@ npx tsc --noEmit         # type check
 Optional extra checks:
 
 - `TESSERA_SAMPLES=/path/to/folder npx vitest run tests/render-gallery.test.tsx` renders every graph in your own `.tessera` projects to `GALLERY_OUT` (default `/tmp/gallery.html`).
-- `TESSERA_TRACKING_SAMPLES=/path/to/folder` runs the tracking-import tests on real exports.
 
 ## Installers
 

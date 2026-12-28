@@ -56,4 +56,4 @@ Results are stored so a file opens instantly, and they are recomputed when anyth
 | Where | What it checks |
 |---|---|
 | `tests/engine.test.mjs` | runs the R engine directly against reference values |
-| `tests/*.test.ts(x)` | vitest: model logic, formulas, dates, tracking import, rendering every graph type for every table type, figure letters |
+| `tests/*.test.ts(x)` | vitest: model logic, formulas, dates, rendering every graph type for every table type, figure letters |
