@@ -22,6 +22,10 @@ https://github.com/user-attachments/assets/fa320788-6cd8-490d-bccf-9196aa671c13
 
 The 80-second intro video shows pasting data from Excel, formatting the graph, styling the significance brackets, the command bar, exporting with R code, building a figure and reading the full analysis. The same video is in the app under **Help**, and you can [download it](https://github.com/sarmaadithya/tessera/releases/download/v1.0.0/tessera-intro.mp4) from the release.
 
+**Reproducible in R.** A second, one-minute video shows the R code behind a graph and an analysis, R drawing the same graph, and exporting a graph together with the R script that rebuilds it ([download](https://github.com/sarmaadithya/tessera/releases/download/v1.0.1/tessera-r-code.mp4)).
+
+https://github.com/user-attachments/assets/a0e4bf01-38b2-4545-8bf7-9094076fd677
+
 | | |
 |---|---|
 | ![Clicking a bracket opens its settings: tip length, line weight, spacing and label size](docs/images/brackets.png) | ![The full analysis: ANOVA table, multiple comparisons, descriptive statistics, normality tests and the R code](docs/images/analysis.png) |
