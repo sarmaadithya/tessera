@@ -18,9 +18,9 @@ Tessera is made by Adithya Sarma.
 
 ## See it in action
 
-![Tessera in action: pasting data, styling the brackets, the command bar and the results](docs/images/preview.gif)
+https://github.com/user-attachments/assets/fa320788-6cd8-490d-bccf-9196aa671c13
 
-A 17-second preview. **[Watch the full 80-second video](https://github.com/sarmaadithya/tessera/releases/download/v1.0.0/tessera-intro.mp4)** (MP4, 6 MB). It shows pasting data from Excel, formatting the graph, styling the significance brackets, the command bar, exporting with R code, building a figure and reading the full analysis. The same video is in the app under **Help**.
+The 80-second intro video shows pasting data from Excel, formatting the graph, styling the significance brackets, the command bar, exporting with R code, building a figure and reading the full analysis. The same video is in the app under **Help**, and you can [download it](https://github.com/sarmaadithya/tessera/releases/download/v1.0.0/tessera-intro.mp4) from the release.
 
 | | |
 |---|---|
