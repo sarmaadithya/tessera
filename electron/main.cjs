@@ -331,23 +331,36 @@ const updatesOn = () => readSettings().checkUpdates !== false;
 let update = { state: 'idle' };
 const tellUpdate = (u) => { update = u; win && !win.isDestroyed() && win.webContents.send('update', u); };
 const newer = (a, b) => { const pa = String(a).replace(/^v/, '').split(/[.-]/).map(Number), pb = String(b).replace(/^v/, '').split(/[.-]/).map(Number); for (let i = 0; i < 3; i++) { if ((pa[i] || 0) > (pb[i] || 0)) return true; if ((pa[i] || 0) < (pb[i] || 0)) return false; } return false; };
-let winUpdater = null;
-function getWinUpdater() {
-  if (winUpdater || process.platform !== 'win32') return winUpdater;
+// Full automatic updates (download in the background, install on restart) need a properly signed app:
+// on Windows always, on a Mac only when it is signed with a Developer ID (ad hoc builds get the notice instead).
+let autoUpd = null;
+let macSigned = null;
+function macDeveloperSigned() {
+  if (macSigned !== null) return macSigned;
   try {
-    winUpdater = require('electron-updater').autoUpdater;
-    winUpdater.autoDownload = true; winUpdater.autoInstallOnAppQuit = true;
-    winUpdater.on('update-available', (i) => tellUpdate({ state: 'downloading', version: i.version }));
-    winUpdater.on('update-downloaded', (i) => tellUpdate({ state: 'ready', version: i.version }));
-    winUpdater.on('update-not-available', () => { if (update.manual) tellUpdate({ state: 'none', version: app.getVersion() }); });
-    winUpdater.on('error', (e) => { if (update.manual) tellUpdate({ state: 'error', error: String(e && e.message || e) }); });
-  } catch { winUpdater = null; }
-  return winUpdater;
+    const appPath = path.resolve(process.execPath, '..', '..', '..');
+    const out = require('child_process').spawnSync('codesign', ['-dv', '--verbose=2', appPath], { encoding: 'utf8' });
+    macSigned = /Authority=Developer ID Application/.test(String(out.stderr || '') + String(out.stdout || ''));
+  } catch { macSigned = false; }
+  return macSigned;
+}
+function getAutoUpdater() {
+  if (autoUpd) return autoUpd;
+  if (process.platform !== 'win32' && !(process.platform === 'darwin' && macDeveloperSigned())) return null;
+  try {
+    autoUpd = require('electron-updater').autoUpdater;
+    autoUpd.autoDownload = true; autoUpd.autoInstallOnAppQuit = true;
+    autoUpd.on('update-available', (i) => tellUpdate({ state: 'downloading', version: i.version }));
+    autoUpd.on('update-downloaded', (i) => tellUpdate({ state: 'ready', version: i.version }));
+    autoUpd.on('update-not-available', () => { if (update.manual) tellUpdate({ state: 'none', version: app.getVersion() }); });
+    autoUpd.on('error', (e) => { if (update.manual) tellUpdate({ state: 'error', error: String(e && e.message || e) }); });
+  } catch { autoUpd = null; }
+  return autoUpd;
 }
 async function checkForUpdates(manual = false) {
   if (!app.isPackaged || smokeOut) { if (manual) tellUpdate({ state: 'none', version: app.getVersion(), dev: true }); return; }
   update = { ...update, manual };
-  const u = getWinUpdater();
+  const u = getAutoUpdater();
   if (u) { try { await u.checkForUpdates(); } catch (e) { if (manual) tellUpdate({ state: 'error', error: String(e.message || e) }); } return; }
   try {
     const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'Tessera', Accept: 'application/vnd.github+json' } });
@@ -363,9 +376,9 @@ function startUpdateChecks() {
   setInterval(() => { if (updatesOn()) checkForUpdates(false); }, 24 * 3600 * 1000);
 }
 ipcMain.handle('update:check', () => checkForUpdates(true));
-ipcMain.handle('update:state', () => ({ ...update, auto: updatesOn(), version: app.getVersion(), platform: process.platform }));
+ipcMain.handle('update:state', () => ({ ...update, auto: updatesOn(), version: app.getVersion(), platform: process.platform, full: !!getAutoUpdater() }));
 ipcMain.handle('update:set-auto', (_e, on) => { writeSettings({ checkUpdates: !!on }); if (on) checkForUpdates(false); return true; });
-ipcMain.handle('update:install', () => { const u = getWinUpdater(); if (u && update.state === 'ready') { setImmediate(() => u.quitAndInstall()); return true; } return false; });
+ipcMain.handle('update:install', () => { const u = getAutoUpdater(); if (u && update.state === 'ready') { setImmediate(() => u.quitAndInstall()); return true; } return false; });
 ipcMain.handle('update:open', () => { const url = update.url && update.url.startsWith(`https://github.com/${REPO}/`) ? update.url : `https://github.com/${REPO}/releases/latest`; shell.openExternal(url); return true; });
 
 app.whenReady().then(() => {
