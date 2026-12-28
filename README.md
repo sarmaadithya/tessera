@@ -18,9 +18,9 @@ Tessera is made by Adithya Sarma.
 
 ## See it in action
 
-[![Watch the 80-second intro video](docs/images/video-poster.jpg)](docs/video/tessera-intro.mp4)
+![Tessera in action: pasting data, styling the brackets, the command bar and the results](docs/images/preview.gif)
 
-The [intro video](docs/video/tessera-intro.mp4) (80 seconds) shows pasting data from Excel, formatting the graph, styling the significance brackets, the command bar, exporting with R code, building a figure and reading the full analysis. It is also in the app under **Help**.
+A 17-second preview. **[Watch the full 80-second video](https://github.com/sarmaadithya/tessera/releases/download/v1.0.0/tessera-intro.mp4)** (MP4, 6 MB). It shows pasting data from Excel, formatting the graph, styling the significance brackets, the command bar, exporting with R code, building a figure and reading the full analysis. The same video is in the app under **Help**.
 
 | | |
 |---|---|
@@ -40,7 +40,7 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 
 **Updates.** Tessera checks this page for a new version when it starts and once a day. On Windows the update downloads in the background and installs when you restart. On a Mac, Tessera tells you a new version is out and opens the download page. The check sends nothing about you or your data, and you can switch it off (⋯ menu → Updates).
 
-**New to Tessera?** The Quick Tour starts the first time you open an experiment, and the [intro video](docs/video/tessera-intro.mp4) shows the main steps.
+**New to Tessera?** The Quick Tour starts the first time you open an experiment, and the [intro video](https://github.com/sarmaadithya/tessera/releases/download/v1.0.0/tessera-intro.mp4) shows the main steps.
 
 ## What it does
 
