@@ -1,1 +1,111 @@
-# tessera
+# Tessera
+
+**Point-and-click statistics and publication-ready graphs, with R underneath. Free, open source and private.**
+
+![An experiment in Tessera: the data table, the graph below it with significance brackets, and the results](docs/images/experiment.png)
+
+Tessera is a free desktop app for scientists who want to analyse data and make figures without writing code, and without giving up the rigour of R. You paste your data into a table, Tessera suggests a test and runs it, and you get a graph you can style by clicking on it. Every result comes with the R code that reproduces it, so nothing is a black box.
+
+- **Statistics in R.** Every test runs in a copy of R bundled inside the app, from t tests and ANOVA to mixed models and curve fitting.
+- **Graphs you edit directly.** Click any part of a graph to change it, and drag labels, brackets and legends.
+- **Figures in the same app.** Combine graphs, microscopy images, text and shapes into multi-panel figures, then export them as vector PDF, SVG, PNG, TIFF or editable PowerPoint.
+- **Nothing to install.** R and every package Tessera uses ship inside the app.
+- **Private.** Your data never leaves your computer. No AI, no accounts, no tracking ([more below](#privacy)).
+
+Tessera is made by Adithya Sarma.
+
+> Tessera is in active development. Results are checked against R and published reference values (see [docs/STATISTICS.md](docs/STATISTICS.md)), but please report anything that looks wrong.
+
+## See it in action
+
+[![Watch the 80-second intro video](docs/images/video-poster.jpg)](docs/video/tessera-intro.mp4)
+
+The [intro video](docs/video/tessera-intro.mp4) (80 seconds) shows pasting data from Excel, formatting the graph, styling the significance brackets, the command bar, exporting with R code, building a figure and reading the full analysis. It is also in the app under **Help**.
+
+| | |
+|---|---|
+| ![Clicking a bracket opens its settings: tip length, line weight, spacing and label size](docs/images/brackets.png) | ![The full analysis: ANOVA table, multiple comparisons, descriptive statistics, normality tests and the R code](docs/images/analysis.png) |
+| **Style anything by clicking it.** Here, the significance brackets. | **See exactly how the analysis was done**, with the R code to rerun it. |
+| ![The command bar turning “bar graph with SEM” into graph settings](docs/images/command-bar.png) | ![A multi-panel figure at journal size with panel letters and print checks](docs/images/figure.png) |
+| **Type what you want** in plain words. | **Build the figure** for your paper in the same app. |
+
+## Download
+
+Get the latest installers from the [**Releases** page](https://github.com/sarmaadithya/tessera/releases):
+
+| Platform | File | Notes |
+|---|---|---|
+| macOS (Apple silicon, macOS 11+) | `Tessera-<version>-arm64.dmg` | Drag Tessera to Applications. The app is not notarised by Apple yet, so the first time macOS blocks it: open **System Settings → Privacy & Security** and click **Open Anyway** (on older macOS, Control-click the app and choose **Open**). |
+| Windows 10/11 (64-bit) | `Tessera-Setup-<version>.exe` | Windows SmartScreen may warn about an unknown publisher: choose **More info → Run anyway**. |
+
+**Updates.** Tessera checks this page for a new version when it starts and once a day. On Windows the update downloads in the background and installs when you restart. On a Mac, Tessera tells you a new version is out and opens the download page. The check sends nothing about you or your data, and you can switch it off (⋯ menu → Updates).
+
+**New to Tessera?** The Quick Tour starts the first time you open an experiment, and the [intro video](docs/video/tessera-intro.mp4) shows the main steps.
+
+## What it does
+
+**Data tables:** column, grouped, XY, contingency, survival, parts of whole, multiple variables and nested tables. You can paste from Excel (optionally transposed), import CSV/Excel files (including linked files that update when the source changes), and add calculated columns, dates on the X axis, and transforms or normalisation.
+
+**Statistics** (all run in R; each result shows its R code):
+- t tests (unpaired, Welch, paired, one-sample), Mann-Whitney, Wilcoxon
+- one-way, two-way and three-way ANOVA, repeated measures (Geisser-Greenhouse), mixed-design ANOVA, with Tukey, Šídák, Holm-Šídák, Bonferroni, Dunnett and Fisher LSD post tests
+- nonparametric alternatives: Kruskal-Wallis, Friedman, Dunn's test, and the aligned rank transform ANOVA for two-way designs
+- multiple t tests per row (paired or unpaired, with your choice of column pairs) with Holm-Šídák or FDR correction
+- linear and generalised linear mixed models through a guided model builder (lme4, lmerTest, emmeans)
+- normality tests per group and on ANOVA residuals, with QQ plots
+- regression, correlation, 60 nonlinear curve-fit equations with global fitting and model comparison
+- survival analysis (Kaplan-Meier, log-rank, Cox), contingency tests, ROC curves, Bland-Altman, PCA and clustering
+- simulation and Monte Carlo power analysis
+- a suggested test for each table, worked out from its layout and names (you always choose)
+
+**Graphs:** scatter dot plots, bars, box and violin plots, grouped and stacked bars, XY curves, survival curves, heat maps, histograms and QQ plots. Significance brackets and symbols come straight from the results; you set what each symbol means (by default * P ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001, **** ≤ 0.0001), and tests against a value can use a different symbol (#) from comparisons between groups.
+
+**Figures:** multi-panel layouts with automatic panel letters on graphs and images, journal presets, smart guides, image cropping and calibrated scale bars, preflight checks for small text and red-green colours, and export of the source data behind each panel.
+
+**Code mode:** see and edit the R code behind every analysis and graph, or run your own R code on the current table.
+
+**Desktop app details:** light and dark mode, autosave and crash recovery, undo and redo, and reordering of experiments by drag and drop.
+
+## Privacy
+
+Tessera is private by design.
+
+- **Your data stays on your computer.** Tables, graphs, figures and notes are never uploaded anywhere.
+- **No AI.** Tessera doesn't use AI or machine learning, and it doesn't send anything to an AI service. The statistics are computed by R inside the app, and the command bar works with written rules that run locally.
+- **No data collection.** No accounts, no analytics, no telemetry, no crash reporting.
+- **Works offline.** The only network request is the optional daily check for a new version on GitHub, which sends nothing about you or your data.
+
+Details are in [PRIVACY.md](PRIVACY.md).
+
+## Building from source
+
+You need **Node.js 20+** and **R 4.3+** (with the packages `jsonlite`, `survival`, `lme4`, `lmerTest` and `emmeans`).
+
+```bash
+npm install
+npm run dev        # run the app in development mode (uses the R on your PATH)
+npm test           # engine checks in R, plus the unit and rendering tests
+```
+
+Building the installers, including the bundled R, is described in [docs/BUILDING.md](docs/BUILDING.md).
+
+## Documentation
+
+- [User guide](docs/USER_GUIDE.md): tables, analyses, graphs and figures
+- [Statistics](docs/STATISTICS.md): every test, the R functions behind it, and how results are validated
+- [Building](docs/BUILDING.md): installers for macOS and Windows, and bundling R
+- [Architecture](docs/ARCHITECTURE.md): how the app is put together
+- [Privacy](PRIVACY.md): what stays on your computer (everything)
+- [Changelog](CHANGELOG.md)
+
+## Contributing
+
+Bug reports, feature requests and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md) first. Security issues: see [SECURITY.md](SECURITY.md).
+
+## License
+
+Tessera is free software, released under the **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)). The installers include R and R packages, each under its own licence (mostly GPL); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Acknowledgements
+
+Tessera is built on [R](https://www.r-project.org) and on the work of many open-source authors. The most visible are lme4, lmerTest, emmeans, survival and ggplot2 in R, and Electron, React, d3, PptxGenJS and SheetJS in the app. **[ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)** lists every R package and JavaScript library Tessera ships, with authors, versions, licences and each project’s preferred citation, plus the colour palettes and statistical methods it uses (full licence texts: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)). The same list is in the app (**⋯ → Acknowledgements**). Thank you to all of them.

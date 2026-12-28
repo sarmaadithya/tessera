@@ -1,0 +1,14 @@
+node_modules/
+dist/
+release/
+.DS_Store
+*.log
+build/R/
+build/R-win/
+coverage/
+.env
+.env.*
+*.tgz
+.vscode/
+.idea/
+.gallery/

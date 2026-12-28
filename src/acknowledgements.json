@@ -1,0 +1,1143 @@
+{
+ "generated": "2026-12-27",
+ "tessera": "1.0.0",
+ "r": {
+  "version": "4.6.2",
+  "license": "GPL-2 | GPL-3",
+  "authors": "R Core Team",
+  "url": "https://www.r-project.org",
+  "cite": "R Core Team (2026). R: A Language and Environment for Statistical Computing. R Foundation for Statistical Computing, Vienna, Austria. https://www.R-project.org/"
+ },
+ "rPackages": [
+  {
+   "name": "boot",
+   "version": "1.3-32",
+   "license": "Unlimited",
+   "authors": "Angelo Canty, Brian Ripley, Alessandra R. Brazzale",
+   "title": "Bootstrap Functions",
+   "url": "https://cran.r-project.org/package=boot",
+   "recommended": true,
+   "cite": [
+    "Canty A, Ripley B (2025). boot: Bootstrap Functions. R package version 1.3-32, <https://CRAN.R-project.org/package=boot>.",
+    "Davison A, Hinkley D (1997). Bootstrap Methods and Their Applications. Cambridge University Press, Cambridge. ISBN 0-521-57391-2, doi:10.1017/CBO9780511802843 <https://doi.org/10.1017/CBO9780511802843>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "class",
+   "version": "7.3-24",
+   "license": "GPL-2 | GPL-3",
+   "authors": "Brian Ripley, William Venables",
+   "title": "Functions for Classification",
+   "url": "http://www.stats.ox.ac.uk/pub/MASS4/",
+   "recommended": true,
+   "cite": [
+    "Ripley BD, Venables WN (2002). Modern Applied Statistics with S, Fourth edition. Springer, New York. ISBN 0-387-95457-0, <https://www.stats.ox.ac.uk/pub/MASS4/>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "cli",
+   "version": "3.6.6",
+   "license": "MIT",
+   "authors": "Gábor Csárdi, Hadley Wickham, Kirill Müller, Salim Brüggemann and others",
+   "title": "Helpers for Developing Command Line Interfaces",
+   "url": "https://cli.r-lib.org",
+   "recommended": false,
+   "cite": [
+    "Csárdi G (2026). cli: Helpers for Developing Command Line Interfaces. R package version 3.6.6, <https://CRAN.R-project.org/package=cli>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "cluster",
+   "version": "2.1.8.3",
+   "license": "GPL (>= 2)",
+   "authors": "Martin Maechler, Peter Rousseeuw, Anja Struyf, Mia Hubert and others",
+   "title": "\"Finding Groups in Data\": Cluster Analysis Extended Rousseeuw et al.",
+   "url": "https://svn.r-project.org/R-packages/trunk/cluster/",
+   "recommended": true,
+   "cite": [
+    "Maechler M, Rousseeuw P, Struyf A, Hubert M, Hornik K (2026). cluster: Cluster Analysis Basics and Extensions. R package version 2.1.8.3 - For new features, see the 'NEWS' and the 'Changelog' file in the package source), <https://CRAN.R-project.org/package=cluster>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "codetools",
+   "version": "0.2-20",
+   "license": "GPL",
+   "authors": "Luke Tierney",
+   "title": "Code Analysis Tools for R",
+   "url": "https://gitlab.com/luke-tierney/codetools",
+   "recommended": true,
+   "cite": [
+    "Tierney L (2024). codetools: Code Analysis Tools for R. R package version 0.2-20, <https://CRAN.R-project.org/package=codetools>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "cpp11",
+   "version": "0.5.5",
+   "license": "MIT",
+   "authors": "Davis Vaughan, Jim Hester, Romain François, Benjamin Kietzman and others",
+   "title": "A C++11 Interface for R's C Interface",
+   "url": "https://cpp11.r-lib.org",
+   "recommended": false,
+   "cite": [
+    "Vaughan D, Hester J, François R (2026). cpp11: A C++11 Interface for R's C Interface. R package version 0.5.5, <https://CRAN.R-project.org/package=cpp11>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "emmeans",
+   "version": "2.0.5",
+   "license": "GPL-2 | GPL-3",
+   "authors": "Russell V. Lenth, Julia Piaskowski, Balazs Banfai, Ben Bolker and others",
+   "title": "Estimated Marginal Means, aka Least-Squares Means",
+   "url": "https://rvlenth.github.io/emmeans/",
+   "recommended": false,
+   "cite": [
+    "Lenth R, Piaskowski J (2026). emmeans: Estimated Marginal Means, aka Least-Squares Means. R package version 2.0.5, <https://CRAN.R-project.org/package=emmeans>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "estimability",
+   "version": "2.0.0",
+   "license": "GPL (>= 3)",
+   "authors": "Russell Lenth, Michael Dumelle",
+   "title": "Tools for Assessing Estimability of Linear Predictions",
+   "url": "https://github.com/rvlenth/estimability",
+   "recommended": false,
+   "cite": [
+    "Lenth R, Dumelle M (2026). estimability: Tools for Assessing Estimability of Linear Predictions. R package version 2.0.0, <https://CRAN.R-project.org/package=estimability>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "farver",
+   "version": "2.1.2",
+   "license": "MIT",
+   "authors": "Thomas Lin Pedersen, Berendea Nicolae, Romain François, Posit and others",
+   "title": "High Performance Colour Space Manipulation",
+   "url": "https://farver.data-imaginist.com",
+   "recommended": false,
+   "cite": [
+    "Pedersen T, Nicolae B, François R (2024). farver: High Performance Colour Space Manipulation. R package version 2.1.2, <https://CRAN.R-project.org/package=farver>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "foreign",
+   "version": "0.8-92",
+   "license": "GPL (>= 2)",
+   "authors": "R Core Team, Roger Bivand, Vincent J. Carey, Saikat DebRoy and others",
+   "title": "Read Data Stored by 'Minitab', 'S', 'SAS', 'SPSS', 'Stata', 'Systat', 'Weka', 'dBase', ...",
+   "url": "https://svn.r-project.org/R-packages/trunk/foreign/",
+   "recommended": true,
+   "cite": [
+    "R Core Team (2026). foreign: Read Data Stored by 'Minitab', 'S', 'SAS', 'SPSS', 'Stata', 'Systat', 'Weka', 'dBase', .... R package version 0.8-92, <https://CRAN.R-project.org/package=foreign>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "ggplot2",
+   "version": "4.0.5",
+   "license": "MIT",
+   "authors": "Hadley Wickham, Winston Chang, Lionel Henry, Thomas Lin Pedersen and others",
+   "title": "Create Elegant Data Visualisations Using the Grammar of Graphics",
+   "url": "https://ggplot2.tidyverse.org",
+   "recommended": false,
+   "cite": [
+    "Wickham H (2016). ggplot2: Elegant Graphics for Data Analysis. Springer-Verlag New York. ISBN 978-3-319-24277-4, <https://ggplot2.tidyverse.org>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "glue",
+   "version": "1.8.1",
+   "license": "MIT",
+   "authors": "Jim Hester, Jennifer Bryan, Posit Software, PBC",
+   "title": "Interpreted String Literals",
+   "url": "https://glue.tidyverse.org/",
+   "recommended": false,
+   "cite": [
+    "Hester J, Bryan J (2026). glue: Interpreted String Literals. R package version 1.8.1, <https://CRAN.R-project.org/package=glue>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "gtable",
+   "version": "0.3.6",
+   "license": "MIT",
+   "authors": "Hadley Wickham, Thomas Lin Pedersen, Posit Software, PBC",
+   "title": "Arrange 'Grobs' in Tables",
+   "url": "https://gtable.r-lib.org",
+   "recommended": false,
+   "cite": [
+    "Wickham H, Pedersen T (2024). gtable: Arrange 'Grobs' in Tables. R package version 0.3.6, <https://CRAN.R-project.org/package=gtable>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "isoband",
+   "version": "0.3.0",
+   "license": "MIT",
+   "authors": "Hadley Wickham, Claus O. Wilke, Thomas Lin Pedersen, Posit and others",
+   "title": "Generate Isolines and Isobands from Regularly Spaced Elevation Grids",
+   "url": "https://isoband.r-lib.org",
+   "recommended": false,
+   "cite": [
+    "Wickham H, Wilke C, Pedersen T (2025). isoband: Generate Isolines and Isobands from Regularly Spaced Elevation Grids. R package version 0.3.0, <https://CRAN.R-project.org/package=isoband>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "jsonlite",
+   "version": "2.1.0",
+   "license": "MIT",
+   "authors": "Jeroen Ooms, Duncan Temple Lang, Lloyd Hilaiel",
+   "title": "A Simple and Robust JSON Parser and Generator for R",
+   "url": "https://jeroen.r-universe.dev/jsonlite",
+   "recommended": false,
+   "cite": [
+    "Ooms J (2014). “The jsonlite Package: A Practical and Consistent Mapping Between JSON Data and R Objects.” arXiv:1403.2805 [stat.CO]. <https://arxiv.org/abs/1403.2805>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "KernSmooth",
+   "version": "2.23-27",
+   "license": "Unlimited",
+   "authors": "Matt Wand, Cleve Moler, Brian Ripley",
+   "title": "Functions for Kernel Smoothing Supporting Wand & Jones (1995)",
+   "url": "https://cran.r-project.org/package=KernSmooth",
+   "recommended": true,
+   "cite": [
+    "Wand M (2026). KernSmooth: Functions for Kernel Smoothing Supporting Wand & Jones (1995). R package version 2.23-27, <https://CRAN.R-project.org/package=KernSmooth>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "labeling",
+   "version": "0.4.3",
+   "license": "MIT | Unlimited",
+   "authors": "Justin Talbot",
+   "title": "Axis Labeling",
+   "url": "https://cran.r-project.org/package=labeling",
+   "recommended": false,
+   "cite": [
+    "Talbot, J (2023). labeling: Axis Labeling. R package version 0.4.3, <https://CRAN.R-project.org/package=labeling>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "lattice",
+   "version": "0.23-1",
+   "license": "GPL (>= 2)",
+   "authors": "Deepayan Sarkar, Felix Andrews, Kevin Wright, Neil Klepeis and others",
+   "title": "Trellis Graphics for R",
+   "url": "https://lattice.r-forge.r-project.org/",
+   "recommended": true,
+   "cite": [
+    "Sarkar D (2008). Lattice: Multivariate Data Visualization with R. Springer, New York. ISBN 978-0-387-75968-5, <http://lmdvr.r-forge.r-project.org>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "lifecycle",
+   "version": "1.0.5",
+   "license": "MIT",
+   "authors": "Lionel Henry, Hadley Wickham, Posit Software, PBC",
+   "title": "Manage the Life Cycle of your Package Functions",
+   "url": "https://lifecycle.r-lib.org/",
+   "recommended": false,
+   "cite": [
+    "Henry L, Wickham H (2026). lifecycle: Manage the Life Cycle of your Package Functions. R package version 1.0.5, <https://CRAN.R-project.org/package=lifecycle>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "lme4",
+   "version": "2.1-0",
+   "license": "GPL (>= 2)",
+   "authors": "Douglas Bates, Martin Maechler, Ben Bolker, Steven Walker and others",
+   "title": "Linear Mixed-Effects Models using 'Eigen' and S4",
+   "url": "https://github.com/lme4/lme4/",
+   "recommended": false,
+   "cite": [
+    "Bates D, Mächler M, Bolker B, Walker S (2015). “Fitting Linear Mixed-Effects Models Using lme4.” Journal of Statistical Software, 67(1), 1-48. doi:10.18637/jss.v067.i01 <https://doi.org/10.18637/jss.v067.i01>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "lmerTest",
+   "version": "3.2-1",
+   "license": "GPL (>= 2)",
+   "authors": "Alexandra Kuznetsova, Per Bruun Brockhoff, Rune Haubo Bojesen Christensen, Sofie Pødenphant Jensen",
+   "title": "Tests in Linear Mixed Effects Models",
+   "url": "https://github.com/runehaubo/lmerTestR",
+   "recommended": false,
+   "cite": [
+    "Kuznetsova A, Brockhoff PB, Christensen RHB (2017). “lmerTest Package: Tests in Linear Mixed Effects Models.” Journal of Statistical Software, 82(13), 1-26. doi:10.18637/jss.v082.i13 <https://doi.org/10.18637/jss.v082.i13>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "MASS",
+   "version": "7.3-66",
+   "license": "GPL-2 | GPL-3",
+   "authors": "Brian Ripley, Bill Venables, Douglas M. Bates, Kurt Hornik and others",
+   "title": "Support Functions and Datasets for Venables and Ripley's MASS",
+   "url": "http://www.stats.ox.ac.uk/pub/MASS4/",
+   "recommended": true,
+   "cite": [
+    "Ripley BD, Venables WN (2002). Modern Applied Statistics with S, Fourth edition. Springer, New York. ISBN 0-387-95457-0, <https://www.stats.ox.ac.uk/pub/MASS4/>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "Matrix",
+   "version": "1.7-6",
+   "license": "GPL (>= 2)",
+   "authors": "Douglas Bates, Martin Maechler, Mikael Jagan, Timothy A. Davis and others",
+   "title": "Sparse and Dense Matrix Classes and Methods",
+   "url": "https://codeberg.org/jaganmn/Matrix",
+   "recommended": true,
+   "cite": [
+    "Bates D, Maechler M, Jagan M (2026). Matrix: Sparse and Dense Matrix Classes and Methods. R package version 1.7-6, <https://CRAN.R-project.org/package=Matrix>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "mgcv",
+   "version": "1.9-4",
+   "license": "GPL (>= 2)",
+   "authors": "Simon Wood",
+   "title": "Mixed GAM Computation Vehicle with Automatic Smoothness Estimation",
+   "url": "https://cran.r-project.org/package=mgcv",
+   "recommended": true,
+   "cite": [
+    "Wood SN (2011). “Fast stable restricted maximum likelihood and marginal likelihood estimation of semiparametric generalized linear models.” Journal of the Royal Statistical Society (B), 73(1), 3-36. doi:10.1111/j.1467-9868.2010.00749.x <https://doi.org/10.1111/j.1467-9868.2010.00749.x>.",
+    "Wood SN, Pya N, Säfken B (2016). “Smoothing parameter and model selection for general smooth models (with discussion).” Journal of the American Statistical Association, 111, 1548-1575. doi:10.1080/01621459.2016.1180986 <https://doi.org/10.1080/01621459.2016.1180986>.",
+    "Wood SN (2004). “Stable and efficient multiple smoothing parameter estimation for generalized additive models.” Journal of the American Statistical Association, 99(467), 673-686. doi:10.1198/016214504000000980 <https://doi.org/10.1198/016214504000000980>.",
+    "Wood SN (2017). Generalized Additive Models: An Introduction with R, 2 edition. Chapman and Hall/CRC.",
+    "Wood SN (2003). “Thin-plate regression splines.” Journal of the Royal Statistical Society (B), 65(1), 95-114. doi:10.1111/1467-9868.00374 <https://doi.org/10.1111/1467-9868.00374>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "minqa",
+   "version": "1.2.8",
+   "license": "GPL-2",
+   "authors": "Douglas Bates, Katharine M. Mullen, John C. Nash, Ravi Varadhan",
+   "title": "Derivative-Free Optimization Algorithms by Quadratic Approximation",
+   "url": "http://optimizer.r-forge.r-project.org",
+   "recommended": false,
+   "cite": [
+    "Bates D, Mullen KM, Nash JC, Varadhan R (2024). minqa: Derivative-Free Optimization Algorithms by Quadratic Approximation. R package version 1.2.8, <https://CRAN.R-project.org/package=minqa>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "mvtnorm",
+   "version": "1.5-0",
+   "license": "GPL-2",
+   "authors": "Alan Genz, Frank Bretz, Tetsuhisa Miwa, Xuefei Mi and others",
+   "title": "Multivariate Normal and t Distributions",
+   "url": "https://codeberg.org/thothorn/mvtnorm",
+   "recommended": false,
+   "cite": [
+    "Genz A, Bretz F (2009). Computation of Multivariate Normal and t Probabilities, series Lecture Notes in Statistics. Springer-Verlag, Heidelberg. ISBN 978-3-642-01688-2."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "nlme",
+   "version": "3.1-171",
+   "license": "GPL (>= 2)",
+   "authors": "José Pinheiro, Douglas Bates, Saikat DebRoy, Deepayan Sarkar and others",
+   "title": "Linear and Nonlinear Mixed Effects Models",
+   "url": "https://svn.r-project.org/R-packages/trunk/nlme/",
+   "recommended": true,
+   "cite": [
+    "Pinheiro J, Bates D, R Core Team (2026). nlme: Linear and Nonlinear Mixed Effects Models. R package version 3.1-171, <https://CRAN.R-project.org/package=nlme>.",
+    "Pinheiro JC, Bates DM (2000). Mixed-Effects Models in S and S-PLUS. Springer, New York. doi:10.1007/b98882 <https://doi.org/10.1007/b98882>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "nloptr",
+   "version": "2.2.1",
+   "license": "LGPL (>= 3)",
+   "authors": "Jelmer Ypma, Steven G. Johnson, Aymeric Stamm, Hans W. Borchers and others",
+   "title": "R Interface to NLopt",
+   "url": "https://github.com/astamm/nloptr",
+   "recommended": false,
+   "cite": [
+    "Johnson S (2008). The NLopt nonlinear-optimization package. <https://github.com/stevengj/nlopt>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "nnet",
+   "version": "7.3-21",
+   "license": "GPL-2 | GPL-3",
+   "authors": "Brian Ripley, William Venables",
+   "title": "Feed-Forward Neural Networks and Multinomial Log-Linear Models",
+   "url": "http://www.stats.ox.ac.uk/pub/MASS4/",
+   "recommended": true,
+   "cite": [
+    "Ripley BD, Venables WN (2002). Modern Applied Statistics with S, Fourth edition. Springer, New York. ISBN 0-387-95457-0, <https://www.stats.ox.ac.uk/pub/MASS4/>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "numDeriv",
+   "version": "2016.8-1.1",
+   "license": "GPL-2",
+   "authors": "Paul Gilbert, Ravi Varadhan",
+   "title": "Accurate Numerical Derivatives",
+   "url": "http://optimizer.r-forge.r-project.org/",
+   "recommended": false,
+   "cite": [
+    "Gilbert P, Varadhan R (2019). numDeriv: Accurate Numerical Derivatives. R package version 2016.8-1.1, <https://CRAN.R-project.org/package=numDeriv>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "R6",
+   "version": "2.6.1",
+   "license": "MIT",
+   "authors": "Winston Chang, Posit Software, PBC",
+   "title": "Encapsulated Classes with Reference Semantics",
+   "url": "https://r6.r-lib.org",
+   "recommended": false,
+   "cite": [
+    "Chang W (2025). R6: Encapsulated Classes with Reference Semantics. R package version 2.6.1, <https://CRAN.R-project.org/package=R6>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "rbibutils",
+   "version": "2.4.1",
+   "license": "GPL-2",
+   "authors": "Georgi N. Boshnakov, Chris Putman, Richard Mathar, Johannes Wilm and others",
+   "title": "Read 'Bibtex' Files and Convert Between Bibliography Formats",
+   "url": "https://geobosh.github.io/rbibutils/",
+   "recommended": false,
+   "cite": [
+    "Boshnakov GN, Putman C (2026). rbibutils: Read 'Bibtex' Files and Convert Between Bibliography Formats. R package version 2.4.1, <https://CRAN.R-project.org/package=rbibutils>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "RColorBrewer",
+   "version": "1.1-3",
+   "license": "Apache License 2.0",
+   "authors": "Erich Neuwirth",
+   "title": "ColorBrewer Palettes",
+   "url": "https://cran.r-project.org/package=RColorBrewer",
+   "recommended": false,
+   "cite": [
+    "Neuwirth E (2022). RColorBrewer: ColorBrewer Palettes. R package version 1.1-3, <https://CRAN.R-project.org/package=RColorBrewer>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "Rcpp",
+   "version": "1.1.2",
+   "license": "GPL (>= 2)",
+   "authors": "Dirk Eddelbuettel, Romain Francois, JJ Allaire, Kevin Ushey and others",
+   "title": "Seamless R and C++ Integration",
+   "url": "https://www.rcpp.org",
+   "recommended": false,
+   "cite": [
+    "Eddelbuettel D, Francois R, Allaire J, Ushey K, Kou Q, Russell N, Ucar I, Bates D, Chambers J (2026). Rcpp: Seamless R and C++ Integration. R package version 1.1.2, <https://CRAN.R-project.org/package=Rcpp>.",
+    "Eddelbuettel D, François R (2011). “Rcpp: Seamless R and C++ Integration.” Journal of Statistical Software, 40(8), 1-18. doi:10.18637/jss.v040.i08 <https://doi.org/10.18637/jss.v040.i08>.",
+    "Eddelbuettel D (2013). Seamless R and C++ Integration with Rcpp. Springer, New York. doi:10.1007/978-1-4614-6868-4 <https://doi.org/10.1007/978-1-4614-6868-4>, ISBN 978-1-4614-6867-7.",
+    "Eddelbuettel D, Balamuta J (2018). “Extending R with C++: A Brief Introduction to Rcpp.” The American Statistician, 72(1), 28-36. doi:10.1080/00031305.2017.1375990 <https://doi.org/10.1080/00031305.2017.1375990>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "RcppEigen",
+   "version": "0.5.0.1-1",
+   "license": "GPL (>= 2)",
+   "authors": "Doug Bates, Dirk Eddelbuettel, Romain Francois, Yixuan Qiu and others",
+   "title": "'Rcpp' Integration for the 'Eigen' Templated Linear Algebra Library",
+   "url": "https://github.com/RcppCore/RcppEigen",
+   "recommended": false,
+   "cite": [
+    "Bates D, Eddelbuettel D (2013). “Fast and Elegant Numerical Linear Algebra Using the RcppEigen Package.” Journal of Statistical Software, 52(5), 1-24. doi:10.18637/jss.v052.i05 <https://doi.org/10.18637/jss.v052.i05>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "Rdpack",
+   "version": "2.6.6",
+   "license": "GPL (>= 2)",
+   "authors": "Georgi N. Boshnakov, Duncan Murdoch",
+   "title": "Update and Manipulate Rd Documentation Objects",
+   "url": "https://geobosh.github.io/Rdpack/",
+   "recommended": false,
+   "cite": [
+    "Boshnakov GN (2026). Rdpack: Update and Manipulate Rd Documentation Objects. R package version 2.6.6, <https://CRAN.R-project.org/package=Rdpack>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "reformulas",
+   "version": "0.4.4",
+   "license": "GPL-3",
+   "authors": "Ben Bolker, Anna Ly",
+   "title": "Machinery for Processing Random Effect Formulas",
+   "url": "https://github.com/bbolker/reformulas",
+   "recommended": false,
+   "cite": [
+    "Bolker B (2026). reformulas: Machinery for Processing Random Effect Formulas. R package version 0.4.4, <https://CRAN.R-project.org/package=reformulas>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "rlang",
+   "version": "1.3.0",
+   "license": "MIT",
+   "authors": "Lionel Henry, Hadley Wickham, mikefc, Yann Collet and others",
+   "title": "Functions for Base Types and Core R and 'Tidyverse' Features",
+   "url": "https://rlang.r-lib.org",
+   "recommended": false,
+   "cite": [
+    "Henry L, Wickham H (2026). rlang: Functions for Base Types and Core R and 'Tidyverse' Features. R package version 1.3.0, <https://CRAN.R-project.org/package=rlang>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "rpart",
+   "version": "4.1.27",
+   "license": "GPL-2 | GPL-3",
+   "authors": "Terry Therneau, Beth Atkinson, Brian Ripley",
+   "title": "Recursive Partitioning and Regression Trees",
+   "url": "https://github.com/bethatkinson/rpart",
+   "recommended": true,
+   "cite": [
+    "Therneau T, Atkinson B (2026). rpart: Recursive Partitioning and Regression Trees. R package version 4.1.27, <https://CRAN.R-project.org/package=rpart>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "S7",
+   "version": "1.0.1",
+   "license": "MIT",
+   "authors": "Object-Oriented Programming Working Group, Davis Vaughan, Jim Hester, Tomasz Kalinowski and others",
+   "title": "An Object Oriented System Meant to Become a Successor to S3 and S4",
+   "url": "https://rconsortium.github.io/S7/",
+   "recommended": false,
+   "cite": [
+    "Vaughan D, Hester J, Kalinowski T, Landau W, Lawrence M, Maechler M, Tierney L, Wickham H (2026). S7: An Object Oriented System Meant to Become a Successor to S3 and S4. R package version 1.0.1, <https://CRAN.R-project.org/package=S7>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "scales",
+   "version": "1.4.0",
+   "license": "MIT",
+   "authors": "Hadley Wickham, Thomas Lin Pedersen, Dana Seidel, Posit Software and others",
+   "title": "Scale Functions for Visualization",
+   "url": "https://scales.r-lib.org",
+   "recommended": false,
+   "cite": [
+    "Wickham H, Pedersen T, Seidel D (2025). scales: Scale Functions for Visualization. R package version 1.4.0, <https://CRAN.R-project.org/package=scales>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "spatial",
+   "version": "7.3-19",
+   "license": "GPL-2 | GPL-3",
+   "authors": "Brian Ripley, Roger Bivand, William Venables",
+   "title": "Functions for Kriging and Point Pattern Analysis",
+   "url": "http://www.stats.ox.ac.uk/pub/MASS4/",
+   "recommended": true,
+   "cite": [
+    "Ripley BD, Venables WN (2002). Modern Applied Statistics with S, Fourth edition. Springer, New York. ISBN 0-387-95457-0, <https://www.stats.ox.ac.uk/pub/MASS4/>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "survival",
+   "version": "3.8-12",
+   "license": "LGPL (>= 2)",
+   "authors": "Terry M Therneau, Thomas Lumley, Atkinson Elizabeth, Crowson Cynthia",
+   "title": "Survival Analysis",
+   "url": "https://github.com/therneau/survival",
+   "recommended": true,
+   "cite": [
+    "Therneau T (2026). A Package for Survival Analysis in R. R package version 3.8-12, <https://CRAN.R-project.org/package=survival>.",
+    "Terry M. Therneau, Patricia M. Grambsch (2000). Modeling Survival Data: Extending the Cox Model. Springer, New York. ISBN 0-387-98784-3."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "translations",
+   "version": "4.6.2",
+   "license": "Part of R 4.6.2",
+   "authors": "R Core Team, contributors worldwide",
+   "title": "The R Translations Package",
+   "url": "https://cran.r-project.org/package=translations",
+   "recommended": false,
+   "cite": [
+    "Team RC, worldwide c (????). translations: The R Translations Package. R package version 4.6.2."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "vctrs",
+   "version": "0.7.4",
+   "license": "MIT",
+   "authors": "Hadley Wickham, Lionel Henry, Davis Vaughan, data.table team and others",
+   "title": "Vector Helpers",
+   "url": "https://vctrs.r-lib.org/",
+   "recommended": false,
+   "cite": [
+    "Wickham H, Henry L, Vaughan D (2026). vctrs: Vector Helpers. R package version 0.7.4, <https://CRAN.R-project.org/package=vctrs>."
+   ],
+   "ownCitation": false
+  },
+  {
+   "name": "viridisLite",
+   "version": "0.4.3",
+   "license": "MIT",
+   "authors": "Simon Garnier, Noam Ross, Bob Rudis, Marco Sciaini and others",
+   "title": "Colorblind-Friendly Color Maps (Lite Version)",
+   "url": "https://sjmgarnier.github.io/viridisLite/",
+   "recommended": false,
+   "cite": [
+    "Garnier, Simon, Ross, Noam, Rudis, Robert, Camargo, Pedro A, Sciaini, Marco, Scherer, Cédric (2026). viridis(Lite) - Colorblind-Friendly Color Maps for R. doi:10.5281/zenodo.4678326 <https://doi.org/10.5281/zenodo.4678326>, viridisLite package version 0.4.3, <https://sjmgarnier.github.io/viridis/>."
+   ],
+   "ownCitation": true
+  },
+  {
+   "name": "withr",
+   "version": "3.0.3",
+   "license": "MIT",
+   "authors": "Jim Hester, Lionel Henry, Kirill Müller, Kevin Ushey and others",
+   "title": "Run Code 'With' Temporarily Modified Global State",
+   "url": "https://withr.r-lib.org",
+   "recommended": false,
+   "cite": [
+    "Hester J, Henry L, Müller K, Ushey K, Wickham H, Chang W (2026). withr: Run Code 'With' Temporarily Modified Global State. R package version 3.0.3, <https://CRAN.R-project.org/package=withr>."
+   ],
+   "ownCitation": false
+  }
+ ],
+ "electron": {
+  "version": "33.4.11",
+  "license": "MIT",
+  "note": "includes Chromium and Node.js; their licences ship with the app (LICENSES.chromium.html)"
+ },
+ "js": [
+  {
+   "name": "d3-scale",
+   "version": "4.0.3",
+   "license": "ISC",
+   "authors": "Mike Bostock",
+   "copyright": "Copyright 2010-2026 Mike Bostock",
+   "url": "https://d3js.org/d3-scale/",
+   "direct": true
+  },
+  {
+   "name": "electron-updater",
+   "version": "6.8.11",
+   "license": "MIT",
+   "authors": "Vladimir Krivosheev",
+   "copyright": "Copyright (c) 2015 Loopline Systems",
+   "url": "https://github.com/electron-userland/electron-builder",
+   "direct": true
+  },
+  {
+   "name": "fflate",
+   "version": "0.8.4",
+   "license": "MIT",
+   "authors": "Arjun Barrett",
+   "copyright": "Copyright (c) 2026 Arjun Barrett",
+   "url": "https://101arrowz.github.io/fflate",
+   "direct": true
+  },
+  {
+   "name": "pptxgenjs",
+   "version": "3.12.0",
+   "license": "MIT",
+   "authors": "Brent Ely",
+   "copyright": "Copyright (c) 2015-2022 Brent Ely",
+   "url": "https://gitbrent.github.io/PptxGenJS/",
+   "direct": true
+  },
+  {
+   "name": "react",
+   "version": "18.3.1",
+   "license": "MIT",
+   "authors": "",
+   "copyright": "Copyright (c) Facebook, Inc. and its affiliates.",
+   "url": "https://reactjs.org/",
+   "direct": true
+  },
+  {
+   "name": "react-dom",
+   "version": "18.3.1",
+   "license": "MIT",
+   "authors": "",
+   "copyright": "Copyright (c) Facebook, Inc. and its affiliates.",
+   "url": "https://reactjs.org/",
+   "direct": true
+  },
+  {
+   "name": "xlsx",
+   "version": "0.20.3",
+   "license": "Apache-2.0",
+   "authors": "sheetjs",
+   "copyright": "Copyright (C) 2012-present SheetJS LLC",
+   "url": "https://sheetjs.com/",
+   "direct": true
+  },
+  {
+   "name": "@types/node",
+   "version": "18.19.130",
+   "license": "MIT",
+   "authors": "Microsoft TypeScript, Alberto Schiabel, Andrew Makarov",
+   "copyright": "Copyright (c) Microsoft Corporation.",
+   "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node",
+   "direct": false
+  },
+  {
+   "name": "argparse",
+   "version": "2.0.1",
+   "license": "Python-2.0",
+   "authors": "",
+   "copyright": "i.e., \"Copyright (c) 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010,",
+   "url": "https://github.com/nodeca/argparse",
+   "direct": false
+  },
+  {
+   "name": "builder-util-runtime",
+   "version": "9.7.0",
+   "license": "MIT",
+   "authors": "Vladimir Krivosheev",
+   "copyright": "Copyright (c) 2015 Loopline Systems",
+   "url": "https://github.com/electron-userland/electron-builder",
+   "direct": false
+  },
+  {
+   "name": "core-util-is",
+   "version": "1.0.2",
+   "license": "MIT",
+   "authors": "Isaac Z. Schlueter",
+   "copyright": null,
+   "url": "https://github.com/isaacs/core-util-is",
+   "direct": false
+  },
+  {
+   "name": "d3-array",
+   "version": "3.2.5",
+   "license": "ISC",
+   "authors": "Mike Bostock",
+   "copyright": "Copyright 2010-2026 Mike Bostock",
+   "url": "https://d3js.org/d3-array/",
+   "direct": false
+  },
+  {
+   "name": "d3-color",
+   "version": "3.1.1",
+   "license": "ISC",
+   "authors": "Mike Bostock",
+   "copyright": "Copyright 2010-2026 Mike Bostock",
+   "url": "https://d3js.org/d3-color/",
+   "direct": false
+  },
+  {
+   "name": "d3-format",
+   "version": "3.1.3",
+   "license": "ISC",
+   "authors": "Mike Bostock",
+   "copyright": "Copyright 2010-2026 Mike Bostock",
+   "url": "https://d3js.org/d3-format/",
+   "direct": false
+  },
+  {
+   "name": "d3-interpolate",
+   "version": "3.0.2",
+   "license": "ISC",
+   "authors": "Mike Bostock",
+   "copyright": "Copyright 2010-2026 Mike Bostock",
+   "url": "https://d3js.org/d3-interpolate/",
+   "direct": false
+  },
+  {
+   "name": "d3-time",
+   "version": "3.1.1",
+   "license": "ISC",
+   "authors": "Mike Bostock",
+   "copyright": "Copyright 2010-2026 Mike Bostock",
+   "url": "https://d3js.org/d3-time/",
+   "direct": false
+  },
+  {
+   "name": "d3-time-format",
+   "version": "4.1.1",
+   "license": "ISC",
+   "authors": "Mike Bostock",
+   "copyright": "Copyright 2010-2026 Mike Bostock",
+   "url": "https://d3js.org/d3-time-format/",
+   "direct": false
+  },
+  {
+   "name": "debug",
+   "version": "4.4.3",
+   "license": "MIT",
+   "authors": "Josh Junon",
+   "copyright": "Copyright (c) 2014-2017 TJ Holowaychuk",
+   "url": "https://github.com/debug-js/debug",
+   "direct": false
+  },
+  {
+   "name": "fs-extra",
+   "version": "10.1.0",
+   "license": "MIT",
+   "authors": "JP Richardson",
+   "copyright": "Copyright (c) 2011-2017 JP Richardson",
+   "url": "https://github.com/jprichardson/node-fs-extra",
+   "direct": false
+  },
+  {
+   "name": "graceful-fs",
+   "version": "4.2.12",
+   "license": "BlueOak-1.0.0",
+   "authors": "",
+   "copyright": null,
+   "url": "https://github.com/isaacs/node-graceful-fs",
+   "direct": false
+  },
+  {
+   "name": "https",
+   "version": "1.0.0",
+   "license": "ISC",
+   "authors": "hardus van der berg",
+   "copyright": null,
+   "url": null,
+   "direct": false
+  },
+  {
+   "name": "image-size",
+   "version": "2.4.0",
+   "license": "MIT",
+   "authors": "netroy",
+   "copyright": "Copyright © 2013-Present Aditya Yadav, http://netroy.in",
+   "url": "https://codeberg.org/image-size/image-size",
+   "direct": false
+  },
+  {
+   "name": "immediate",
+   "version": "3.0.6",
+   "license": "MIT",
+   "authors": "Domenic Denicola, Donavon West, Yaffle",
+   "copyright": "Copyright (c) 2012 Barnesandnoble.com, llc, Donavon West, Domenic Denicola, Brian Cavalier",
+   "url": "https://github.com/calvinmetcalf/immediate",
+   "direct": false
+  },
+  {
+   "name": "inherits",
+   "version": "2.0.4",
+   "license": "ISC",
+   "authors": "",
+   "copyright": "Copyright (c) Isaac Z. Schlueter",
+   "url": "https://github.com/isaacs/inherits",
+   "direct": false
+  },
+  {
+   "name": "internmap",
+   "version": "2.0.3",
+   "license": "ISC",
+   "authors": "Mike Bostock",
+   "copyright": "Copyright 2021 Mike Bostock",
+   "url": "https://github.com/mbostock/internmap/",
+   "direct": false
+  },
+  {
+   "name": "isarray",
+   "version": "1.0.0",
+   "license": "MIT",
+   "authors": "Julian Gruber",
+   "copyright": null,
+   "url": "https://github.com/juliangruber/isarray",
+   "direct": false
+  },
+  {
+   "name": "js-tokens",
+   "version": "4.0.0",
+   "license": "MIT",
+   "authors": "Simon Lydell",
+   "copyright": "Copyright (c) 2014, 2015, 2016, 2017, 2018 Simon Lydell",
+   "url": "https://github.com/lydell/js-tokens",
+   "direct": false
+  },
+  {
+   "name": "js-yaml",
+   "version": "4.3.2",
+   "license": "MIT",
+   "authors": "Vladimir Zapparov",
+   "copyright": "Copyright (C) 2011-2015 by Vitaly Puzrin",
+   "url": "https://github.com/nodeca/js-yaml",
+   "direct": false
+  },
+  {
+   "name": "jsonfile",
+   "version": "6.2.1",
+   "license": "MIT",
+   "authors": "JP Richardson",
+   "copyright": "Copyright (c) 2012-2015, JP Richardson",
+   "url": "git@github.com:jprichardson/node-jsonfile",
+   "direct": false
+  },
+  {
+   "name": "jszip",
+   "version": "3.10.2",
+   "license": "(MIT OR GPL-3.0-or-later)",
+   "authors": "Stuart Knightley",
+   "copyright": null,
+   "url": "https://github.com/Stuk/jszip",
+   "direct": false
+  },
+  {
+   "name": "lazy-val",
+   "version": "1.0.5",
+   "license": "MIT",
+   "authors": "Vladimir Krivosheev",
+   "copyright": null,
+   "url": "https://github.com/develar/lazy-val",
+   "direct": false
+  },
+  {
+   "name": "lie",
+   "version": "3.3.0",
+   "license": "MIT",
+   "authors": "",
+   "copyright": "Copyright (c) 2014-2018 Calvin Metcalf, Jordan Harband",
+   "url": "https://github.com/calvinmetcalf/lie",
+   "direct": false
+  },
+  {
+   "name": "lodash.escaperegexp",
+   "version": "4.1.2",
+   "license": "MIT",
+   "authors": "John-David Dalton",
+   "copyright": null,
+   "url": "https://lodash.com/",
+   "direct": false
+  },
+  {
+   "name": "lodash.isequal",
+   "version": "4.5.0",
+   "license": "MIT",
+   "authors": "John-David Dalton",
+   "copyright": null,
+   "url": "https://lodash.com/",
+   "direct": false
+  },
+  {
+   "name": "loose-envify",
+   "version": "1.4.0",
+   "license": "MIT",
+   "authors": "Andres Suarez",
+   "copyright": "Copyright (c) 2015 Andres Suarez",
+   "url": "https://github.com/zertosh/loose-envify",
+   "direct": false
+  },
+  {
+   "name": "ms",
+   "version": "2.1.3",
+   "license": "MIT",
+   "authors": "",
+   "copyright": "Copyright (c) 2020 Vercel, Inc.",
+   "url": "https://github.com/vercel/ms",
+   "direct": false
+  },
+  {
+   "name": "pako",
+   "version": "1.0.11",
+   "license": "(MIT AND Zlib)",
+   "authors": "Andrei Tuputcyn, Vitaly Puzrin, Friedel Ziegelmayer",
+   "copyright": "Copyright (C) 2014-2017 by Vitaly Puzrin and Andrei Tuputcyn",
+   "url": "https://github.com/nodeca/pako",
+   "direct": false
+  },
+  {
+   "name": "process-nextick-args",
+   "version": "2.0.1",
+   "license": "MIT",
+   "authors": "",
+   "copyright": "Copyright (c) 2015 Calvin Metcalf",
+   "url": "https://github.com/calvinmetcalf/process-nextick-args",
+   "direct": false
+  },
+  {
+   "name": "readable-stream",
+   "version": "2.3.8",
+   "license": "MIT",
+   "authors": "",
+   "copyright": null,
+   "url": "https://github.com/nodejs/readable-stream",
+   "direct": false
+  },
+  {
+   "name": "safe-buffer",
+   "version": "5.1.2",
+   "license": "MIT",
+   "authors": "Feross Aboukhadijeh",
+   "copyright": "Copyright (c) Feross Aboukhadijeh",
+   "url": "https://github.com/feross/safe-buffer",
+   "direct": false
+  },
+  {
+   "name": "sax",
+   "version": "1.6.1",
+   "license": "BlueOak-1.0.0",
+   "authors": "Isaac Z. Schlueter",
+   "copyright": null,
+   "url": "ssh://git@github.com/isaacs/sax-js",
+   "direct": false
+  },
+  {
+   "name": "scheduler",
+   "version": "0.23.2",
+   "license": "MIT",
+   "authors": "",
+   "copyright": "Copyright (c) Facebook, Inc. and its affiliates.",
+   "url": "https://reactjs.org/",
+   "direct": false
+  },
+  {
+   "name": "semver",
+   "version": "7.8.6",
+   "license": "ISC",
+   "authors": "GitHub Inc.",
+   "copyright": "Copyright (c) Isaac Z. Schlueter and Contributors",
+   "url": "https://github.com/npm/node-semver",
+   "direct": false
+  },
+  {
+   "name": "setimmediate",
+   "version": "1.0.5",
+   "license": "MIT",
+   "authors": "YuzuJS",
+   "copyright": "Copyright (c) 2012 Barnesandnoble.com, llc, Donavon West, and Domenic Denicola",
+   "url": "https://github.com/YuzuJS/setImmediate",
+   "direct": false
+  },
+  {
+   "name": "string_decoder",
+   "version": "1.1.1",
+   "license": "MIT",
+   "authors": "",
+   "copyright": null,
+   "url": "https://github.com/nodejs/string_decoder",
+   "direct": false
+  },
+  {
+   "name": "tiny-typed-emitter",
+   "version": "2.1.0",
+   "license": "MIT",
+   "authors": "Zurab Benashvili",
+   "copyright": "Copyright (c) 2020 Zurab Benashvili (binier)",
+   "url": "https://github.com/binier/tiny-typed-emitter",
+   "direct": false
+  },
+  {
+   "name": "undici-types",
+   "version": "5.26.5",
+   "license": "MIT",
+   "authors": "Daniele Belardi, Ethan Arrowood, Matteo Collina",
+   "copyright": null,
+   "url": "https://undici.nodejs.org",
+   "direct": false
+  },
+  {
+   "name": "universalify",
+   "version": "2.0.1",
+   "license": "MIT",
+   "authors": "Ryan Zimmerman",
+   "copyright": "Copyright (c) 2017, Ryan Zimmerman",
+   "url": "https://github.com/RyanZim/universalify#readme",
+   "direct": false
+  },
+  {
+   "name": "util-deprecate",
+   "version": "1.0.2",
+   "license": "MIT",
+   "authors": "Nathan Rajlich",
+   "copyright": "Copyright (c) 2014 Nathan Rajlich",
+   "url": "https://github.com/TooTallNate/util-deprecate",
+   "direct": false
+  }
+ ],
+ "palettes": [
+  {
+   "name": "Blues, Reds, Greens, Purples, Pastel",
+   "credit": "This product includes color specifications and designs developed by Cynthia Brewer (http://colorbrewer.org/).",
+   "required": true,
+   "url": "https://colorbrewer2.org"
+  },
+  {
+   "name": "Okabe–Ito colour-blind-safe palette",
+   "credit": "Masataka Okabe and Kei Ito, Color Universal Design (CUD): how to make figures and presentations that are friendly to colorblind people (2002, revised 2008)",
+   "url": "https://jfly.uni-koeln.de/color/"
+  },
+  {
+   "name": "Viridis, Magma, Plasma",
+   "credit": "Stéfan van der Walt and Nathaniel Smith, designed for matplotlib (CC0)",
+   "url": "https://bids.github.io/colormap/"
+  },
+  {
+   "name": "Cividis",
+   "credit": "Nuñez JR, Anderton CR, Renslow RS (2018). Optimizing colormaps with consideration for color vision deficiency to enable accurate interpretation of scientific data. PLOS ONE 13(7): e0199239. doi:10.1371/journal.pone.0199239",
+   "url": "https://doi.org/10.1371/journal.pone.0199239"
+  },
+  {
+   "name": "Tol bright, muted and vibrant",
+   "credit": "Paul Tol, Colour Schemes, SRON Netherlands Institute for Space Research technical note",
+   "url": "https://personal.sron.nl/~pault/"
+  },
+  {
+   "name": "Ten distinct",
+   "credit": "Tableau 10 palette, Tableau Software (colours designed by Maureen Stone)",
+   "url": "https://www.tableau.com/blog/colors-upgrade-tableau-10-56782"
+  },
+  {
+   "name": "Sunset",
+   "credit": "IBM Design Library colour-blind-safe palette",
+   "url": "https://www.ibm.com/design/language/color/"
+  },
+  {
+   "name": "Journal",
+   "credit": "Colours from the ggsci R package: Xiao N. ggsci: Scientific Journal and Sci-Fi Themed Color Palettes for ggplot2 (GPL-3)",
+   "url": "https://nanx.me/ggsci/"
+  },
+  {
+   "name": "Vivid",
+   "credit": "Sasha Trubetskoy, List of 20 Simple, Distinct Colors",
+   "url": "https://sashamaps.net/docs/resources/20-colors/"
+  },
+  {
+   "name": "ggprism palettes (only if the ggprism R package is installed on your computer)",
+   "credit": "Dawson C. ggprism: A ggplot2 extension inspired by GraphPad Prism (GPL-3)",
+   "url": "https://csdaw.github.io/ggprism/"
+  }
+ ],
+ "methods": [
+  "Aligned rank transform ANOVA: Wobbrock JO, Findlater L, Gergle D, Higgins JJ (2011). The Aligned Rank Transform for Nonparametric Factorial Analyses Using Only ANOVA Procedures. Proceedings of CHI 2011, 143–146. doi:10.1145/1978942.1978963. Results checked against Kay M, Wobbrock JO. ARTool: Aligned Rank Transform for Nonparametric Factorial ANOVAs. R package. doi:10.5281/zenodo.594511",
+  "Mixed models, estimated marginal means and survival analysis use lme4, lmerTest, emmeans and survival: see the R packages for their citations.",
+  "Outliers (ROUT): Motulsky HJ, Brown RE (2006). Detecting outliers when fitting data with nonlinear regression: a new method based on robust nonlinear regression and the false discovery rate. BMC Bioinformatics 7:123. doi:10.1186/1471-2105-7-123",
+  "Sphericity correction: Greenhouse SW, Geisser S (1959). On methods in the analysis of profile data. Psychometrika 24:95–112.",
+  "Multiple comparisons: Tukey JW (1949); Šidák Z (1967); Holm S (1979); Dunnett CW (1955); Dunn OJ (1964); Games PA, Howell JF (1976); Benjamini Y, Hochberg Y (1995).",
+  "Normality: D'Agostino RB, Belanger A, D'Agostino RB Jr (1990); Anderson TW, Darling DA (1952); Shapiro SS, Wilk MB (1965). QQ plot positions: Blom G (1958)."
+ ]
+}

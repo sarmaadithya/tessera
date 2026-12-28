@@ -1,0 +1,195 @@
+{
+  "name": "tessera",
+  "productName": "Tessera",
+  "version": "1.0.0",
+  "description": "Open-source, point-and-click scientific graphing and statistics, powered by R",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n vite,app \"vite\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "web": "vite",
+    "build": "node scripts/check-node.cjs && tsc --noEmit && vite build",
+    "start": "npm run build && electron .",
+    "bundle-r": "bash scripts/bundle-r.sh",
+    "dist:mac": "npm run build && bash scripts/bundle-r.sh && electron-builder --mac dmg --arm64 --publish never",
+    "dist:mac:nor": "npm run build && electron-builder --mac dmg --arm64 --publish never",
+    "test:engine": "node tests/engine.test.mjs",
+    "test": "npm run test:engine && vitest run",
+    "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never",
+    "bundle-r-win": "bash scripts/bundle-r-win.sh",
+    "acknowledgements": "node scripts/acknowledgements.mjs"
+  },
+  "dependencies": {
+    "d3-scale": "^4.0.2",
+    "electron-updater": "^6.8.11",
+    "fflate": "^0.8.2",
+    "pptxgenjs": "^3.12.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@types/d3-scale": "^4.0.8",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "org.tessera.app",
+    "productName": "Tessera",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "engine",
+        "to": "engine",
+        "filter": [
+          "*.R",
+          "*.cjs"
+        ]
+      },
+      {
+        "from": "THIRD_PARTY_LICENSES.txt",
+        "to": "THIRD_PARTY_LICENSES.txt"
+      },
+      {
+        "from": "ACKNOWLEDGEMENTS.md",
+        "to": "ACKNOWLEDGEMENTS.md"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "tessera",
+        "name": "Tessera project",
+        "role": "Editor"
+      }
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.education",
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extraResources": [
+        {
+          "from": "build/R",
+          "to": "R"
+        },
+        {
+          "from": "node_modules/electron/dist/LICENSE",
+          "to": "LICENSE.electron.txt"
+        },
+        {
+          "from": "node_modules/electron/dist/LICENSES.chromium.html",
+          "to": "LICENSES.chromium.html"
+        }
+      ],
+      "icon": "build/icon.png",
+      "identity": null
+    },
+    "dmg": {
+      "title": "Tessera ${version}",
+      "contents": [
+        {
+          "x": 150,
+          "y": 190,
+          "type": "file"
+        },
+        {
+          "x": 450,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        },
+        {
+          "x": 300,
+          "y": 360,
+          "type": "file",
+          "path": "build/READ ME FIRST (Mac).txt"
+        }
+      ],
+      "window": {
+        "width": 600,
+        "height": 480
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "extraResources": [
+        {
+          "from": "build/R-win",
+          "to": "R"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Tessera",
+      "artifactName": "Tessera-Setup-${version}.exe",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "license": "build/license.txt"
+    },
+    "afterPack": "scripts/after-pack.cjs",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "sarmaadithya",
+        "repo": "tessera",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "overrides": {
+    "image-size": "^2.0.3",
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
+  },
+  "author": "Adithya Sarma",
+  "homepage": "https://github.com/sarmaadithya/tessera",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sarmaadithya/tessera.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sarmaadithya/tessera/issues"
+  }
+}

@@ -1,0 +1,54 @@
+// Talks to R: through Electron IPC in the desktop app, or through the dev server in a browser.
+
+interface DesktopApi {
+  isDesktop: true;
+  platform?: string;
+  rStatus: () => Promise<{ ready: boolean; error?: string; r_version?: string; rscript?: string }>;
+  rCall: (cmd: string, args: unknown) => Promise<{ ok: boolean; result?: unknown; error?: string }>;
+  saveFile: (o: { defaultName: string; content: string; encoding?: 'utf8' | 'base64'; filters: { name: string; extensions: string[] }[] }) => Promise<string | null>;
+  openFile: (o: { filters: { name: string; extensions: string[] }[] }) => Promise<{ path: string; name: string; content: string } | null>;
+  exportPdf: (o: { svg: string; widthPx: number; heightPx: number; defaultName: string }) => Promise<string | null>;
+  copyImage?: (base64png: string) => Promise<boolean>;
+  onMenu?: (cb: (action: string) => void) => void;
+  onOpenContent?: (cb: (f: { path: string; name: string; content?: string; base64?: string }) => void) => void;
+  setDirty?: (dirty: boolean) => void;
+  readFile?: (o: { filters: { name: string; extensions: string[] }[] }) => Promise<{ name: string; base64: string } | null>;
+  recentList?: () => Promise<{ path: string; name: string; time: number; modified: number }[]>;
+  recentOpen?: (p: string) => Promise<{ name: string; base64: string } | null>;
+  recentRemove?: (p: string) => Promise<boolean>;
+  writeBeside?: (o: { basePath: string; folder?: string; files: { name: string; content: string }[] }) => Promise<{ dir?: string; written?: string[]; error?: string }>;
+  readClipboard?: () => Promise<string>;
+  updateCheck?: () => Promise<void>;
+  updateState?: () => Promise<{ state: string; auto: boolean; version: string; platform: string }>;
+  updateSetAuto?: (on: boolean) => Promise<boolean>;
+  writeClipboard?: (t: string) => Promise<boolean>;
+}
+
+declare global {
+  interface Window { tessera?: DesktopApi }
+}
+
+export const desktop = (): DesktopApi | undefined => window.tessera;
+
+async function viaHttp(cmd: string, args: unknown) {
+  const res = await fetch('/api/r', { method: 'POST', body: JSON.stringify({ cmd, args }) });
+  return (await res.json()) as { ok: boolean; result?: unknown; error?: string };
+}
+
+export async function rCall<T = unknown>(cmd: string, args: unknown = {}): Promise<T> {
+  const d = desktop();
+  const r = d ? await d.rCall(cmd, args) : await viaHttp(cmd, args);
+  if (!r.ok) throw new Error(r.error || 'R error');
+  return r.result as T;
+}
+
+export async function rStatus(): Promise<{ ready: boolean; error?: string; r_version?: string }> {
+  const d = desktop();
+  try {
+    if (d) return await d.rStatus();
+    const r = await viaHttp('__status', {});
+    return r.ok ? (r.result as { ready: boolean; r_version?: string }) : { ready: false, error: r.error };
+  } catch (e) {
+    return { ready: false, error: (e as Error).message };
+  }
+}

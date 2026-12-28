@@ -1,0 +1,895 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { AnalysisRequest, GraphMark, GraphSpec, Project, Sheet, TableData, TableKind, View } from './types';
+import { emptyTable, newSheet, sampleProject, sampleTable, uid } from './model/defaults';
+import { renameSeries, seriesNames } from './model/extract';
+import { desktop, rCall, rStatus } from './engine';
+import ImportDialog from './components/ImportDialog';
+import { parseProject, serializeProject, copyGraph, openBytes } from './export';
+import { loadUserPalettes, registerPalettes, userPalettes } from './palettes';
+import { allSlots, defaultSymbol, MAIN, newSlot, patchSlot, slotSheet } from './model/slots';
+import Home from './components/Home';
+import ResultCards from './components/ResultCards';
+import { graphSize } from './graph/GraphSVG';
+import { ContextMenuHost, openContextMenu } from './components/ContextMenu';
+import { pasteAt } from './components/DataGrid';
+import Tour, { markTourSeen, tourSeen } from './components/Tour';
+import VideoDialog from './components/VideoDialog';
+import UpdateBanner from './components/UpdateBanner';
+import CommandBar, { type Command } from './components/CommandBar';
+import { Splitter, resizer, useStoredSize } from './components/Splitter';
+import { AdjustDialog, MethodsDialog, PowerDialog, RConsole } from './components/Tools';
+import { shareHTML } from './model/share';
+import { tableFromLinked } from './components/ImportDialog';
+import TrackingDialog from './components/TrackingDialog';
+import { buildSheets, rebuildInto, type TrackingSet } from './model/tracking';
+import { parseIntents } from './model/intent';
+import { templates } from './model/templates';
+import { allPalettes } from './palettes';
+import { exportPDF, exportPNG, exportSheetTIFF, exportSVG } from './export';
+import { journalStyle, undoJournalStyle } from './components/FormatPanel';
+import GraphSVG from './graph/GraphSVG';
+import { defaultAnalysis } from './model/defaults';
+import { suggestTests } from './model/suggest';
+import Acknowledgements from './components/Acknowledgements';
+import { onStarScale, setStarScale } from './model/starScale';
+import DataGrid from './components/DataGrid';
+import GraphView from './components/GraphView';
+import NewTableDialog, { type NewTableChoice } from './components/NewTableDialog';
+import SimulateDialog from './components/SimulateDialog';
+import ProcessDialog, { type ProcessKind } from './components/ProcessDialog';
+import LayoutView from './components/LayoutView';
+import Icon from './components/Icon';
+import { analysisArgs, analysisKey } from './model/analysisArgs';
+import { partsResult } from './components/ResultsMore';
+import { openProject, saveProject } from './export';
+import type { FigureLayout } from './model/layout';
+import { newItem, newLayout } from './model/layout';
+import { CodeModeContext, useCodeModeState } from './components/CodeBox';
+
+const blankProject = (): Project => ({ format: 'tessera', version: 1, sheets: sampleProject().map((x) => ({ ...x, example: true })), layouts: [] });
+
+/** Adds experiments to a project. Example experiments nobody has touched are taken out first, so imports and new
+ *  experiments don't sit between Tessera's samples. */
+function withSheets(p: Project, add: Sheet[]): Project {
+  const drop = new Set(p.sheets.filter((x) => x.example).map((x) => x.id));
+  return { ...p, sheets: [...p.sheets.filter((x) => !drop.has(x.id)), ...add],
+    layouts: drop.size ? (p.layouts ?? []).map((l) => ({ ...l, items: l.items.filter((it) => !it.sheetId || !drop.has(it.sheetId)) })) : p.layouts };
+}
+
+export const kindInfo: { kind: TableKind; icon: string; title: string }[] = [
+  { kind: 'xy', icon: '⟋', title: 'XY' },
+  { kind: 'column', icon: '▥', title: 'Column' },
+  { kind: 'grouped', icon: '▦', title: 'Grouped' },
+  { kind: 'contingency', icon: '⊞', title: 'Contingency' },
+  { kind: 'survival', icon: '⌐', title: 'Survival' },
+  { kind: 'parts', icon: '◔', title: 'Parts of whole' },
+  { kind: 'multivar', icon: '⋰', title: 'Multiple variables' },
+  { kind: 'nested', icon: '⁂', title: 'Nested' }
+];
+
+export default function App() {
+  const [project, setProject] = useState<Project>(blankProject);
+  const [currentId, setCurrentId] = useState(project.sheets[0].id);
+  const [, setSlotId] = useState<string>(MAIN);
+  const [, setView] = useState<View>('graph');
+  const [layoutId, setLayoutId] = useState<string | null>(null);
+  const [fileName, setFileName] = useState('Untitled.tessera');
+  const [dirty, setDirty] = useState(false);
+  const [rInfo, setRInfo] = useState<{ ready: boolean; error?: string; r_version?: string } | null>(null);
+  const [running, setRunning] = useState<Record<string, boolean>>({});
+  const [toast, setToast] = useState<string | null>(null);
+  const [newOpen, setNewOpen] = useState(false);
+  const [process, setProcess] = useState<ProcessKind | null>(null);
+  const [simOpen, setSimOpen] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [recovery, setRecovery] = useState<{ time: string; project: Project } | null>(null);
+  const [screen, setScreen] = useState<'home' | 'project'>('home');
+  // the graph below the table is the default (easiest to follow); side by side is one click away and remembered
+  const [pane, setPaneRaw] = useState<'split' | 'stack' | 'data' | 'graph'>(() => { try { return localStorage.getItem('tessera.pane') === 'split' ? 'split' : 'stack'; } catch { return 'stack'; } });
+  // "split" means data and graph together: beside each other, or the graph below the table if the user chose that
+  const setPane = (p: 'split' | 'stack' | 'data' | 'graph') => setPaneRaw((cur) => {
+    let next = p;
+    if (p === 'split') { try { next = localStorage.getItem('tessera.pane') === 'split' ? 'split' : 'stack'; } catch { next = 'stack'; } }
+    if (p === 'split' && cur === 'stack') next = 'stack';
+    if (next === 'split' || next === 'stack') { try { localStorage.setItem('tessera.pane', next); } catch { /* ignore */ } }
+    return next;
+  });
+  const setPaneExact = (p: 'split' | 'stack') => { try { localStorage.setItem('tessera.pane', p); } catch { /* ignore */ } setPaneRaw(p); };
+  const [cardOpen, setCardOpen] = useState<string | null>(null);
+  const [sidebar, setSidebar] = useState(true);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  const [tool, setTool] = useState<null | 'power' | 'adjust' | 'methods'>(null);
+  const [ackOpen, setAckOpen] = useState(false);
+  const [tourOn, setTourOn] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
+  const [autoUpdates, setAutoUpdates] = useState(true);
+  useEffect(() => { desktop()?.updateState?.().then((u) => setAutoUpdates(u.auto)).catch(() => {}); }, []);
+  // the tour starts by itself the first time an experiment is on screen (once per computer)
+  useEffect(() => {
+    if (tourSeen() || tourOn) return;
+    const t = setTimeout(() => { if (document.querySelector('[data-tour="table"]') || document.querySelector('[data-tour="graph"]')) setTourOn(true); }, 1500);
+    return () => clearTimeout(t);
+  });
+  const [rconsole, setRconsole] = useState(false);
+  const [tracking, setTracking] = useState<null | 'new' | string>(null);
+  /** set when something is started from the home screen: the result becomes a new project of its own */
+  const freshNext = useRef(false);
+  const startFresh = (list: Sheet[], extra: Partial<Project> = {}) => {
+    past.current = []; future.current = []; lastRun.current = {};
+    setProject({ format: 'tessera', version: 1, sheets: list, layouts: [], ...extra }); setFileName('Untitled.tessera'); setDirty(true);
+    setLayoutId(null); setScreen('project'); setCardOpen(null);
+    freshNext.current = false;
+  };
+  const saveTracking = (set: TrackingSet) => {
+    const isNew = !(project.tracking ?? []).some((t) => t.id === set.id);
+    const fresh = isNew ? buildSheets(set) : [];
+    const first = (fresh.find((x) => x.tracking?.part === 'di') ?? fresh[0])?.id ?? null;
+    if (isNew && freshNext.current) {
+      startFresh(fresh, { tracking: [set] });
+      if (first) setCurrentId(first);
+      notify(`Made ${fresh.length} experiments from ${set.animals.length} tracking files`);
+      return;
+    }
+    commit((p) => {
+      const sets = isNew ? [...(p.tracking ?? []), set] : (p.tracking ?? []).map((t) => (t.id === set.id ? set : t));
+      if (isNew) return { ...withSheets(p, fresh), tracking: sets };
+      return { ...p, tracking: sets, sheets: rebuildInto(p.sheets, set) };
+    });
+    setTimeout(() => { if (first) { setCurrentId(first); setLayoutId(null); setScreen('project'); } }, 0);
+    notify(isNew ? `Made ${Object.values(set.settings.outputs).filter(Boolean).length} experiments from ${set.animals.length} tracking files` : 'Exploration experiments updated');
+  };
+  const [notesOpen, setNotesOpen] = useState(false);
+  const codeMode = useCodeModeState();
+  const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>(() => { try { return (localStorage.getItem('tessera.theme') as 'dark') || 'auto'; } catch { return 'auto'; } });
+  useEffect(() => {
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    };
+    apply();
+    try { localStorage.setItem('tessera.theme', theme); } catch { /* ignore */ }
+    (desktop() as any)?.setTheme?.(theme);
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    mq?.addEventListener?.('change', apply);
+    return () => mq?.removeEventListener?.('change', apply);
+  }, [theme]);
+  const [tplOpen, setTplOpen] = useState(false);
+  const [inspectorSig, setInspectorSig] = useState(0);
+  const [gallerySig, setGallerySig] = useState(0);
+  const [textSig, setTextSig] = useState(0);
+  const [renamingTitle, setRenamingTitle] = useState(false);
+
+  // ---- undo / redo
+  const past = useRef<Project[]>([]);
+  const future = useRef<Project[]>([]);
+  const lastPush = useRef(0);
+  const commit = useCallback((next: Project | ((p: Project) => Project), history = true) => {
+    setProject((prev) => {
+      const value = typeof next === 'function' ? next(prev) : next;
+      if (history) {
+        const now = Date.now();
+        if (now - lastPush.current > 700) { past.current.push(prev); if (past.current.length > 150) past.current.shift(); }
+        lastPush.current = now;
+        future.current = [];
+        setDirty(true);
+      }
+      return value;
+    });
+  }, []);
+  const undo = () => { const p = past.current.pop(); if (!p) return; future.current.push(project); lastPush.current = 0; setProject(p); };
+  const redo = () => { const p = future.current.pop(); if (!p) return; past.current.push(project); lastPush.current = 0; setProject(p); };
+
+  const notify = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2600); };
+  // what the significance symbols mean is a project setting; edits in the format panel are saved with the project (and undoable)
+  setStarScale(project.starScale, false);
+  useEffect(() => onStarScale((s) => commit((p) => ({ ...p, starScale: s }))), [commit]);
+  const sheet = project.sheets.find((s) => s.id === currentId) ?? project.sheets[0];
+  const layouts = project.layouts ?? [];
+  const layout = layouts.find((l) => l.id === layoutId) ?? null;
+
+  const updateSheet = useCallback((id: string, patch: Partial<Sheet> | ((s: Sheet) => Partial<Sheet>), history = true) => {
+    commit((p) => {
+      const old = p.sheets.find((s) => s.id === id);
+      const sheets = p.sheets.map((s) => (s.id === id ? { ...s, ...(typeof patch === 'function' ? patch(s) : patch), ...(history && s.example ? { example: false } : {}) } : s));
+      const nu = sheets.find((s) => s.id === id);
+      // figure panels keep their print scale: if the graph grows or shrinks (axis length, fonts, legend…), so does its panel
+      let layouts = p.layouts;
+      if (old && nu && old.graph !== nu.graph && (p.layouts ?? []).some((l) => l.items.some((i) => i.sheetId === id))) {
+        try {
+          const a = graphSize(old).width, b = graphSize(nu).width;
+          if (a > 0 && b > 0 && Math.abs(a - b) > 0.5) layouts = (p.layouts ?? []).map((l) => ({ ...l, items: l.items.map((i) => (i.type === 'graph' && i.sheetId === id ? { ...i, w: Math.round(i.w * (b / a) * 10) / 10 } : i)) }));
+        } catch { /* graph could not be measured; leave panels as they are */ }
+      }
+      return { ...p, sheets, layouts };
+    }, history);
+  }, [commit]);
+  const updateLayout = (l: FigureLayout) => commit((p) => ({ ...p, layouts: (p.layouts ?? []).map((x) => (x.id === l.id ? l : x)) }));
+
+  // ---- autosave every 20 s while there are unsaved changes; offer recovery at start-up
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('tessera-autosave');
+      if (raw) { const a = JSON.parse(raw); setRecovery({ time: a.time, project: parseProject(a.project) }); }
+    } catch { /* ignore */ }
+  }, []);
+  useEffect(() => {
+    desktop()?.setDirty?.(dirty);
+    if (!dirty) { try { localStorage.removeItem('tessera-autosave'); } catch { /* ignore */ } return; }
+    const t = window.setTimeout(() => {
+      try { localStorage.setItem('tessera-autosave', JSON.stringify({ time: new Date().toLocaleString(), name: fileName, project: serializeProject(project) })); } catch { /* storage full or unavailable */ }
+    }, 20000);
+    return () => clearTimeout(t);
+  }, [project, dirty, fileName]);
+
+  useEffect(() => { loadUserPalettes(); setProject((p) => ({ ...p })); }, []);
+
+  // ---- R engine status and optional palettes
+  useEffect(() => {
+    rStatus().then(async (st) => {
+      setRInfo(st);
+      if (st.ready) {
+        try {
+          const pal = await rCall<{ available: boolean; palettes?: Record<string, string[]> }>('palettes');
+          if (pal.available && pal.palettes) {
+            registerPalettes(Object.entries(pal.palettes).map(([name, colors]) => ({ name: `ggprism_${name}`, label: `ggprism ${name.replace(/_/g, ' ')}`, colors, source: 'ggprism' })));
+            setProject((p) => ({ ...p }));
+          }
+        } catch { /* optional */ }
+      }
+    });
+  }, []);
+
+  // ---- run analyses automatically whenever their data or settings change. A table can have several analyses
+  // (slots); each runs on its own and its result is stored with it.
+  const lastRun = useRef<Record<string, string>>({});
+  const timers = useRef<Record<string, number>>({});
+  const runSlot = useCallback(async (s: Sheet, id: string) => {
+    const view = slotSheet(s, id);
+    if (!view.analysis) return;
+    const k = `${s.id}:${id}`;
+    const key = analysisKey(view);
+    lastRun.current[k] = key;
+    const job = analysisArgs(view);
+    const store = (patch: { result: Sheet['result']; resultError: string | null }) => updateSheet(s.id, (cur) => patchSlot(cur, id, patch), false);
+    if (!job) { store({ result: partsResult(view), resultError: null }); return; }
+    setRunning((r) => ({ ...r, [k]: true }));
+    try {
+      const result = await rCall(job.cmd, job.args);
+      if (lastRun.current[k] === key) store({ result, resultError: null });
+    } catch (e) {
+      if (lastRun.current[k] === key) store({ result: null, resultError: (e as Error).message });
+    } finally {
+      setRunning((r) => ({ ...r, [k]: false }));
+    }
+  }, [updateSheet]);
+
+  useEffect(() => {
+    for (const s of project.sheets) {
+      for (const sl of allSlots(s)) {
+        const k = `${s.id}:${sl.id}`;
+        const view = slotSheet(s, sl.id);
+        if (!view.analysis) { if (lastRun.current[k]) delete lastRun.current[k]; continue; }
+        const key = analysisKey(view);
+        if (lastRun.current[k] === key) continue;
+        if (!rInfo?.ready && s.data.kind !== 'parts') continue;
+        lastRun.current[k] = key;
+        clearTimeout(timers.current[k]);
+        timers.current[k] = window.setTimeout(() => runSlot(s, sl.id), 300);
+      }
+    }
+  }, [project.sheets, rInfo, runSlot]);
+
+  // ---- actions
+  const go = (id: string, v: View, slot: string = MAIN) => {
+    setCurrentId(id); setView(v); setLayoutId(null); setSlotId(slot); setScreen('project');
+    if (v === 'results' && slot !== MAIN) setCardOpen(slot);
+  };
+  const addSheet = (c: NewTableChoice) => {
+    const data: TableData = c.sample ? sampleTable(c.kind) : emptyTable(c.kind, { reps: c.reps });
+    const title = kindInfo.find((k) => k.kind === c.kind)!.title;
+    const s = newSheet(c.sample ? `${title} sample` : `${title} data ${project.sheets.length + 1}`, data, c.sample || ['survival', 'contingency', 'parts', 'multivar'].includes(c.kind) ? undefined : 'Y axis title');
+    if (c.kind === 'xy' && c.sample) { s.graph.xLog = true; s.graph.xTitle = 'Agonist (M)'; s.analysis = { test: 'xy', analysis: 'nonlinear', model: 'fpl', xLog: true }; }
+    if (c.kind === 'multivar' && c.sample) { s.analysis = { test: 'multivar', analysis: 'correlation_matrix' }; }
+    if (c.kind === 'column' && c.repeated) { s.graph.type = 'paired'; s.analysis = { test: 'rm_anova', posthoc: 'tukey' }; }
+    if (c.kind === 'grouped' && c.repeated) { s.analysis = { test: 'anova2', rm: true }; }
+    if (c.kind === 'column' && c.summary && s.data.kind === 'column') {
+      const d = s.data;
+      const k = d.groups.length;
+      s.data = c.sample
+        ? { ...d, values: d.values.map((v) => [v.filter((x) => x !== null).reduce((a, b) => a + (b as number), 0) / Math.max(1, v.filter((x) => x !== null).length)]), summary: { error: c.summary, err: d.values.map((v) => { const xs = v.filter((x) => x !== null) as number[]; const m = xs.reduce((a, b) => a + b, 0) / xs.length; const sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1)); return Number((c.summary === 'sd' ? sd : sd / Math.sqrt(xs.length)).toFixed(3)); }), n: d.values.map((v) => v.filter((x) => x !== null).length) } }
+        : { ...d, values: d.groups.map(() => [null]), summary: { error: c.summary, err: Array(k).fill(null), n: Array(k).fill(null) } };
+      s.graph.type = 'bar'; s.graph.errorBar = c.summary;
+    }
+    if (freshNext.current) { startFresh([s]); setCurrentId(s.id); setView('data'); setPane('split'); setNewOpen(false); setTplOpen(false); return; }
+    commit((p) => withSheets(p, [s]));
+    go(s.id, 'data');
+    setPane('split');
+    setNewOpen(false); setTplOpen(false);
+  };
+  const addDerived = (name: string, data: TableData) => {
+    const s = newSheet(name, data, sheet.graph.yTitle);
+    s.graph = { ...sheet.graph };
+    commit((p) => ({ ...p, sheets: [...p.sheets, s] }));
+    go(s.id, 'data');
+    notify(`Created “${name}”`);
+  };
+  // reorder experiments in the sidebar by dragging
+  const dragSheet = useRef<string | null>(null);
+  const [dropAt, setDropAt] = useState<{ id: string; after: boolean } | null>(null);
+  const moveSheet = (from: string, to: string, after: boolean) => commit((p) => {
+    const list = [...p.sheets]; const i = list.findIndex((x) => x.id === from); if (i < 0) return p;
+    const [m] = list.splice(i, 1); let j = list.findIndex((x) => x.id === to); if (j < 0) return p; if (after) j++;
+    list.splice(j, 0, m); return { ...p, sheets: list };
+  });
+  const addSimulated = (name: string, data: TableData) => {
+    const s = newSheet(name, data);
+    commit((p) => ({ ...p, sheets: [...p.sheets, s] }));
+    go(s.id, 'data');
+    notify(`Created “${name}”`);
+  };
+  const duplicateSheet = (s: Sheet) => {
+    const copy: Sheet = JSON.parse(JSON.stringify(s));
+    copy.id = uid();
+    copy.name = `${s.name} (copy)`;
+    commit((p) => ({ ...p, sheets: [...p.sheets, copy] }));
+    setCurrentId(copy.id);
+  };
+  /** Add another analysis of the current table (e.g. a one-sample test next to a comparison between groups). */
+  const addSlot = (given?: AnalysisRequest, quiet = false) => {
+    const k = sheet.data.kind;
+    // no fixed default (it used to be a two-way ANOVA for every grouped table): take the best guess for this table, opened so it can be changed
+    const a: AnalysisRequest | null = given ?? suggestTests(sheet)[0]?.a ?? defaultAnalysis(k);
+    if (!a) return;
+    if (pane === 'data') setPane('split');
+    if (!sheet.analysis) { updateSheet(sheet.id, { analysis: a }); setScreen('project'); setLayoutId(null); if (!given || !quiet) setCardOpen(given ? null : MAIN); return; }
+    const sl = newSlot(a);
+    updateSheet(sheet.id, (s) => ({ extra: [...(s.extra ?? []), sl] }));
+    setScreen('project'); setLayoutId(null);
+    if (!given) setCardOpen(sl.id);
+  };
+  const changeSlot = (slot: string, analysis: AnalysisRequest | null) => {
+    if (slot === MAIN && !analysis && sheet.extra?.length) {
+      const [first, ...rest] = sheet.extra; // removing the main analysis: the next one takes its place
+      updateSheet(sheet.id, { analysis: first.analysis, result: first.result, resultError: first.resultError, mark: first.mark, extra: rest });
+    } else if (slot === MAIN) updateSheet(sheet.id, (s) => {
+      if (!analysis) return { analysis: null, result: null, resultError: null };
+      // # for tests against a value, * between groups: follow the new test unless the user picked another symbol
+      const sym = s.mark?.symbol;
+      return { analysis, mark: s.mark && sym === defaultSymbol(s.analysis) ? { ...s.mark, symbol: defaultSymbol(analysis) } : s.mark };
+    });
+    else updateSheet(sheet.id, (s) => {
+      const e = s.extra?.find((x) => x.id === slot);
+      const mark = e && e.mark.symbol === defaultSymbol(e.analysis) && analysis ? { ...e.mark, symbol: defaultSymbol(analysis) } : e?.mark;
+      return patchSlot(s, slot, mark ? { analysis, mark } : { analysis });
+    });
+    if (!analysis) setCardOpen(null);
+  };
+  const markSlot = (slot: string, m: Partial<GraphMark>) => {
+    if (slot === MAIN) updateSheet(sheet.id, (s) => ({ graph: m.show !== undefined ? { ...s.graph, showSig: m.show } : s.graph, mark: { show: m.show ?? s.graph.showSig, symbol: m.symbol ?? s.mark?.symbol ?? defaultSymbol(s.analysis) } }));
+    else updateSheet(sheet.id, (s) => { const e = s.extra?.find((x) => x.id === slot); return e ? patchSlot(s, slot, { mark: { ...e.mark, ...m } }) : {}; });
+  };
+  const [dropFig, setDropFig] = useState<string | null>(null);
+  // several experiments picked in the sidebar (⌘-click adds one, ⇧-click adds a range)
+  const [picked, setPicked] = useState<string[]>([]);
+  const anchor = useRef<string | null>(null);
+  const pickSheet = (e: React.MouseEvent, id: string) => {
+    if (e.metaKey || e.ctrlKey) {
+      e.preventDefault();
+      const base = picked.length ? picked : currentId ? [currentId] : [];
+      setPicked(base.includes(id) ? base.filter((x) => x !== id) : [...base, id]);
+      anchor.current = id;
+      return true;
+    }
+    if (e.shiftKey) {
+      e.preventDefault();
+      const ids = project.sheets.map((x) => x.id);
+      const a = ids.indexOf(anchor.current ?? currentId ?? id), b = ids.indexOf(id);
+      setPicked(ids.slice(Math.min(a, b), Math.max(a, b) + 1));
+      return true;
+    }
+    setPicked([]); anchor.current = id;
+    return false;
+  };
+  const deleteSheets = (ids: string[]) => {
+    if (!ids.length) return;
+    const names = project.sheets.filter((x) => ids.includes(x.id)).map((x) => `“${x.name}”`);
+    if (!window.confirm(ids.length === 1 ? `Delete ${names[0]}?` : `Delete these ${ids.length} experiments?\n${names.join(', ')}`)) return;
+    const left = project.sheets.filter((x) => !ids.includes(x.id));
+    const keep = left.length ? left : [newSheet('Data 1', emptyTable('column', {}), 'Y axis title')];
+    commit((p) => ({ ...p, sheets: keep, layouts: (p.layouts ?? []).map((l) => ({ ...l, items: l.items.filter((it) => !it.sheetId || !ids.includes(it.sheetId)) })) }));
+    if (!keep.some((x) => x.id === currentId)) setCurrentId(keep[0].id);
+    setPicked([]);
+    notify(ids.length === 1 ? 'Deleted — ⌘Z brings it back' : `Deleted ${ids.length} experiments — ⌘Z brings them back`);
+  };
+  // resizable areas
+  const [sideW, setSideW, resetSideW] = useStoredSize('tessera.sidebarW', 250, 150, 520);
+  const [dataW, setDataW, resetDataW] = useStoredSize('tessera.dataW', 420, 220, 1400);
+  const [dataH, setDataH, resetDataH] = useStoredSize('tessera.dataH', 300, 140, 1200);
+  const [graphH, setGraphH, resetGraphH] = useStoredSize('tessera.graphH', 560, 220, 1600);
+  const addSheetToFigure = (sheetId: string, layoutId?: string, open = true) => {
+    const sh = project.sheets.find((x) => x.id === sheetId);
+    if (!sh) return;
+    const target = (layoutId ? layouts.find((l) => l.id === layoutId) : layouts[layouts.length - 1]) ?? newLayout(`Figure ${layouts.length + 1}`);
+    const n = target.items.filter((i) => i.type === 'graph').length;
+    const it = newItem('graph', 6 + (n % 2) * 86, 6 + Math.floor(n / 2) * 70, { sheetId, w: 80 });
+    const next = { ...target, items: [...target.items, it] };
+    commit((p) => ({ ...p, layouts: (p.layouts ?? []).some((l) => l.id === next.id) ? (p.layouts ?? []).map((l) => (l.id === next.id ? next : l)) : [...(p.layouts ?? []), next] }));
+    if (open) { setLayoutId(next.id); setView('layout'); setScreen('project'); }
+    notify(`Added “${sh.name}” to ${next.name}`);
+  };
+  // with figures already there, ask which one (or a new one) instead of guessing
+  const addToFigure = (e?: React.MouseEvent) => {
+    if (!layouts.length) { addSheetToFigure(sheet.id); return; }
+    const r = (e?.currentTarget as HTMLElement | undefined)?.getBoundingClientRect();
+    const x = r ? r.left : window.innerWidth / 2 - 120, y = r ? r.bottom + 4 : 120;
+    const graphs = (l: (typeof layouts)[number]) => l.items.filter((i) => i.type === 'graph').length;
+    openContextMenu(x, y, [
+      { heading: `Add “${sheet.name}” to…` },
+      ...layouts.map((l) => ({ label: `${l.name} (${graphs(l)} panel${graphs(l) === 1 ? '' : 's'})${l.items.some((i) => i.sheetId === sheet.id) ? '  (has this graph)' : ''}`, onClick: () => addSheetToFigure(sheet.id, l.id) })),
+      'sep',
+      { label: 'New figure', onClick: () => { const l = newLayout(`Figure ${layouts.length + 1}`); const it = newItem('graph', 6, 6, { sheetId: sheet.id, w: 80 }); const next = { ...l, items: [it] }; commit((p) => ({ ...p, layouts: [...(p.layouts ?? []), next] })); setLayoutId(next.id); setView('layout'); setScreen('project'); notify(`Added “${sheet.name}” to ${next.name}`); } }
+    ]);
+  };
+  const startTemplate = (s: Sheet, fresh: boolean) => {
+    if (fresh) {
+      if (dirty && screen === 'project' && !window.confirm('Start a new project? Unsaved changes to the open project will be lost (an autosaved copy is kept).')) return;
+      past.current = []; future.current = []; lastRun.current = {};
+      setProject({ format: 'tessera', version: 1, sheets: [s], layouts: [] }); setFileName('Untitled.tessera'); setDirty(false);
+    } else commit((p) => withSheets(p, [s]));
+    setCurrentId(s.id); setLayoutId(null); setScreen('project'); setPane('split'); setCardOpen(null); setTplOpen(false);
+  };
+  const openRecent = async (path: string) => {
+    try {
+      const f = await desktop()?.recentOpen?.(path);
+      if (!f) { notify('That file is no longer there'); await desktop()?.recentRemove?.(path); return; }
+      const r = openBytes(f.name, Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0)));
+      loadProject(r.project, r.name);
+     
+    } catch (e) { notify((e as Error).message); }
+  };
+  const openDropped = async (f: File) => {
+    try { const r = openBytes(f.name, new Uint8Array(await f.arrayBuffer())); loadProject(r.project, r.name); }
+    catch (e) { notify((e as Error).message); }
+  };
+  const addLayout = () => {
+    const l = newLayout(`Figure ${layouts.length + 1}`);
+    commit((p) => ({ ...p, layouts: [...(p.layouts ?? []), l] }));
+    setLayoutId(l.id); setView('layout');
+  };
+  const deleteLayout = (id: string) => { commit((p) => ({ ...p, layouts: (p.layouts ?? []).filter((l) => l.id !== id) })); if (layoutId === id) { setLayoutId(null); setView('graph'); } };
+  const renameGroup = (index: number, name: string) => {
+    updateSheet(sheet.id, (s) => {
+      const old = seriesNames(s.data)[index];
+      const overrides = { ...s.graph.colorOverrides };
+      const styles = { ...s.graph.seriesStyle };
+      if (old in overrides) { overrides[name] = overrides[old]; delete overrides[old]; }
+      if (old in styles) { styles[name] = styles[old]; delete styles[old]; }
+      const order = s.graph.seriesOrder?.map((n) => (n === old ? name : n)) ?? null;
+      return { data: renameSeries(s.data, index, name), graph: { ...s.graph, colorOverrides: overrides, seriesStyle: styles, seriesOrder: order } };
+    });
+  };
+  const doSave = async () => {
+    const used = new Set(project.sheets.map((x) => x.graph.palette));
+    const r = await saveProject({ ...project, palettes: userPalettes().filter((p) => used.has(p.name)) }, fileName);
+    if (r) { setFileName(r.split(/[\\/]/).pop()!); setDirty(false); notify('Project saved'); }
+  };
+  const doOpen = async () => {
+    try {
+      const r = await openProject();
+      if (!r) return;
+      loadProject(r.project, r.name);
+     
+    } catch (e) { notify((e as Error).message); }
+  };
+
+  const doShare = () => {
+    try {
+      const html = shareHTML(project, fileName.replace(/\.[^.]+$/, '') || 'Tessera project');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      a.download = `${(fileName.replace(/\.[^.]+$/, '') || 'tessera-project')}.html`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      notify('Saved a read-only HTML copy — anyone can open it in a web browser');
+    } catch (e) { notify(String(e)); }
+  };
+
+  // live links: watch the files of linked tables and re-read them when they change
+  const linkedPaths = project.sheets.map((s) => s.link?.path).filter(Boolean).join('|');
+  useEffect(() => {
+    const d = desktop() as any;
+    if (!d?.linkWatch) return;
+    project.sheets.forEach((s) => {
+      if (!s.link) return;
+      d.linkWatch(s.link.path);
+      // catch up with changes made while the project was closed
+      d.linkRead(s.link.path).then((f: any) => { if (f?.base64 && f.mtime !== s.link!.mtime) applyLinked(s.link!.path, f.base64, f.mtime, true); });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedPaths]);
+  const applyLinked = (path: string, base64: string, mtime: number, quiet = false) => {
+    let n = 0;
+    commit((p) => ({ ...p, sheets: p.sheets.map((s) => {
+      if (s.link?.path !== path) return s;
+      try { n++; return { ...s, data: tableFromLinked(base64, s.link), link: { ...s.link, mtime } }; } catch { return s; }
+    }) }));
+    if (n && !quiet) notify(`Updated from ${path.split(/[\\/]/).pop()}`);
+  };
+  const applyLinkedRef = useRef(applyLinked); applyLinkedRef.current = applyLinked;
+  useEffect(() => { (desktop() as any)?.onLinkChanged?.((x: any) => applyLinkedRef.current(x.path, x.base64, x.mtime)); }, []);
+
+  const loadProject = (p: Project, name: string) => {
+    past.current = []; future.current = []; lastRun.current = {};
+    loadUserPalettes(p.palettes ?? []);
+    setSlotId(MAIN);
+    setProject({ ...p, layouts: p.layouts ?? [] }); setCurrentId(p.sheets[0].id); setFileName(name); setDirty(false); setView('graph'); setLayoutId(null); setScreen('project'); setCardOpen(null);
+  };
+  const menuRef = useRef<(a: string) => void>(() => {});
+  menuRef.current = (a: string) => {
+    const inField = ['INPUT', 'TEXTAREA'].includes((document.activeElement as HTMLElement)?.tagName);
+    switch (a) {
+      case 'new': setTplOpen(true); break;
+      case 'simulate': setSimOpen(true); break;
+      case 'home': setScreen('home'); break;
+      case 'command': setCmdOpen(true); break;
+      case 'sidebar': setSidebar((v) => !v); break;
+      case 'view-split': setPaneExact('split'); setLayoutId(null); break;
+      case 'view-stack': setPaneExact('stack'); setLayoutId(null); break;
+      case 'paste-transposed': pasteAt(null, true).then((ok) => { if (!ok) { if (inField) document.execCommand('paste'); else notify('Click the cell where the pasted block should start, then choose Paste Transposed (⇧⌘V)'); } }); break;
+      case 'tour': setTourOn(true); break;
+      case 'video': setVideoOpen(true); break;
+      case 'open': doOpen(); break;
+      case 'save': doSave(); break;
+      case 'import': setImportOpen(true); break;
+      case 'copy-graph': copyGraph(sheet).then(() => notify('Graph copied — paste it into PowerPoint, Keynote or Word')).catch((e) => notify(String(e))); break;
+      case 'undo': if (inField) document.execCommand('undo'); else undo(); break;
+      case 'redo': if (inField) document.execCommand('redo'); else redo(); break;
+      case 'analyze': setCardOpen(MAIN); setLayoutId(null); setScreen('project'); if (pane === 'data') setPane('split'); break;
+      case 'transform': case 'normalize': case 'outliers': case 'baseline': case 'curve': case 'transpose': setProcess(a); break;
+      case 'layout': addLayout(); break;
+      case 'power': setTool('power'); break;
+      case 'tracking': setTracking('new'); break;
+      case 'adjust': setTool('adjust'); break;
+      case 'methods': setTool('methods'); break;
+      case 'acknowledgements': setAckOpen(true); break;
+      case 'rconsole': setRconsole((v) => !v); break;
+      case 'share': doShare(); break;
+      case 'theme-light': setTheme('light'); break;
+      case 'theme-dark': setTheme('dark'); break;
+      case 'theme-auto': setTheme('auto'); break;
+      case 'notes': setNotesOpen((v) => !v); break;
+      case 'view-data': setPane('data'); setLayoutId(null); break;
+      case 'view-results': case 'view-graph': setPane('graph'); setLayoutId(null); break;
+    }
+  };
+  useEffect(() => {
+    const d = desktop();
+    d?.onMenu?.((a) => menuRef.current(a));
+    d?.onOpenContent?.((f: { name: string; content?: string; base64?: string }) => {
+      try {
+        const bytes = f.base64 ? Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0)) : new TextEncoder().encode(f.content ?? '');
+        const r = openBytes(f.name, bytes);
+        loadProject(r.project, r.name);
+       
+      } catch (e) { notify((e as Error).message); }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (desktop()?.onMenu) return; // the native menu handles shortcuts in the desktop app
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName);
+      if (e.key.toLowerCase() === 's') { e.preventDefault(); doSave(); }
+      else if (e.key.toLowerCase() === 'o') { e.preventDefault(); doOpen(); }
+      else if (e.key.toLowerCase() === 'n') { e.preventDefault(); setTplOpen(true); }
+      else if (e.key.toLowerCase() === 'k') { e.preventDefault(); setCmdOpen(true); }
+      else if (e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+      else if (e.key === '1') { e.preventDefault(); setPaneExact('split'); setLayoutId(null); }
+      else if (e.key === '4') { e.preventDefault(); setPaneExact('stack'); setLayoutId(null); }
+      else if (e.key === '2') { e.preventDefault(); setPane('data'); setLayoutId(null); }
+      else if (e.key === '3') { e.preventDefault(); setPane('graph'); setLayoutId(null); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const icon = (s: Sheet) => kindInfo.find((k) => k.kind === s.data.kind)?.icon ?? '▥';
+  const isMac = desktop()?.platform === 'darwin';
+  const nAnalyses = (s: Sheet) => allSlots(s).filter((l) => l.analysis).length;
+  const anyRunning = Object.values(running).some(Boolean);
+
+  // ---- command bar: fixed commands plus requests typed in words (model/intent.ts)
+  const applyGraph = (patch: Partial<GraphSpec>, label: string) => { updateSheet(sheet.id, (s) => ({ graph: { ...s.graph, ...patch } })); setLayoutId(null); setScreen('project'); if (pane === 'data') setPane('split'); notify(label); };
+  const exportGraph = (fmt: 'pdf' | 'svg' | 'png' | 'tiff') => {
+    const f = fmt === 'pdf' ? exportPDF(sheet) : fmt === 'svg' ? exportSVG(sheet) : fmt === 'png' ? exportPNG(sheet, 300) : exportSheetTIFF(sheet, 300);
+    f.then((r) => r && notify(`${fmt.toUpperCase()} saved`)).catch((e) => notify(`Export failed: ${(e as Error).message}`));
+  };
+  const commands: Command[] = [
+    { id: 'home', group: 'Go to', title: 'Home', keywords: 'start recent templates', run: () => setScreen('home') },
+    ...project.sheets.map((s) => ({ id: `go-${s.id}`, group: 'Go to', title: s.name, hint: 'experiment', keywords: 'open experiment table', run: () => go(s.id, 'graph') })),
+    ...layouts.map((l) => ({ id: `fig-${l.id}`, group: 'Go to', title: l.name, hint: 'figure', keywords: 'figure layout', run: () => { setLayoutId(l.id); setView('layout'); setScreen('project'); } })),
+    { id: 'add-analysis', group: 'Analyze', title: 'Add an analysis of this table…', keywords: 'test statistics compare new', run: () => addSlot() },
+    { id: 'transform', group: 'Analyze', title: 'Transform values…', keywords: 'log normalize process', run: () => setProcess('transform') },
+    { id: 'normalize', group: 'Analyze', title: 'Normalize / fraction of total…', keywords: 'percent', run: () => setProcess('normalize') },
+    { id: 'simulate', group: 'Analyze', title: 'Simulate data / Monte Carlo power…', keywords: 'simulate random fake monte carlo power sample size', run: () => setSimOpen(true) },
+    { id: 'baseline', group: 'Analyze', title: 'Remove baseline…', keywords: 'subtract control background baseline ratio', run: () => setProcess('baseline') },
+    { id: 'curveop', group: 'Analyze', title: 'Smooth, differentiate or integrate a curve…', keywords: 'smooth moving average derivative slope integral cumulative area', run: () => setProcess('curve') },
+    { id: 'transpose', group: 'Analyze', title: 'Transpose (swap rows and columns)…', keywords: 'swap rows columns flip', run: () => setProcess('transpose') },
+    { id: 'outliers', group: 'Analyze', title: 'Identify outliers…', keywords: 'grubbs rout exclude', run: () => setProcess('outliers') },
+    { id: 'tracking', group: 'File', title: 'Object exploration from tracking files…', keywords: 'novel object recognition location displacement deeplabcut simba csv nose zone fps discrimination index', run: () => setTracking('new') },
+    { id: 'power', group: 'Analyze', title: 'Power and sample size…', keywords: 'how many animals n sample size power calculation', run: () => setTool('power') },
+    { id: 'adjust', group: 'Analyze', title: 'Correct P values across analyses…', keywords: 'holm bonferroni benjamini fdr multiple family', run: () => setTool('adjust') },
+    { id: 'acknowledgements', group: 'Help', title: 'Acknowledgements', keywords: 'credits licences open source packages thanks about', run: () => setAckOpen(true) },
+    { id: 'methods', group: 'Analyze', title: 'Write the methods paragraph', keywords: 'statistics section manuscript text', run: () => setTool('methods') },
+    { id: 'rconsole', group: 'Analyze', title: 'R console — run my own R code', keywords: 'script code r lme4 custom', run: () => setRconsole(true) },
+    { id: 'notes', group: 'Go to', title: 'Notes for this experiment', keywords: 'lab notebook comments protocol', run: () => setNotesOpen(true) },
+    { id: 'share', group: 'File', title: 'Share as a read-only web page (HTML)…', keywords: 'send collaborator export html', run: () => doShare() },
+    { id: 'dark', group: 'View', title: theme === 'dark' ? 'Light appearance' : 'Dark appearance', keywords: 'dark mode theme night', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
+    { id: 'rerun', group: 'Analyze', title: 'Run the analyses again', keywords: 'refresh rerun', run: () => { lastRun.current = {}; setProject((p) => ({ ...p })); } },
+    { id: 'gallery', group: 'Graph', title: 'Change graph type…', keywords: 'bar dot box violin gallery', run: () => { setScreen('project'); setLayoutId(null); if (pane === 'data') setPane('split'); setGallerySig((x) => x + 1); } },
+    { id: 'format', group: 'Graph', title: 'Format graph…', keywords: 'colours axes fonts inspector', run: () => { setScreen('project'); setLayoutId(null); if (pane === 'data') setPane('split'); setInspectorSig((x) => x + 1); } },
+    sheet.graph.beforeJournal
+      ? { id: 'journal', group: 'Graph', title: 'Switch off journal style', keywords: 'publication undo revert', run: () => applyGraph(undoJournalStyle(sheet.graph), 'Journal style switched off') }
+      : { id: 'journal', group: 'Graph', title: 'Journal style', keywords: 'publication sem black points paper', run: () => applyGraph(journalStyle(sheet.graph), 'Journal style applied') },
+    { id: 'text', group: 'Graph', title: 'Add text to the graph', keywords: 'label annotation note write', run: () => { setScreen('project'); setLayoutId(null); if (pane === 'data') setPane('split'); setTextSig((x) => x + 1); } },
+    ...allPalettes().map((p) => ({ id: `pal-${p.name}`, group: 'Colours', title: `Colours: ${p.label}`, keywords: 'palette color colour', run: () => applyGraph({ palette: p.name, colorOverrides: {} }, `Colours: ${p.label}`) })),
+    { id: 'exp-pdf', group: 'Export', title: 'Export graph as PDF', keywords: 'save vector', run: () => exportGraph('pdf') },
+    { id: 'exp-svg', group: 'Export', title: 'Export graph as SVG', keywords: 'save vector illustrator', run: () => exportGraph('svg') },
+    { id: 'exp-png', group: 'Export', title: 'Export graph as PNG (300 dpi)', keywords: 'save picture image', run: () => exportGraph('png') },
+    { id: 'exp-tif', group: 'Export', title: 'Export graph as TIFF (300 dpi)', keywords: 'save picture image', run: () => exportGraph('tiff') },
+    { id: 'copy', group: 'Export', title: 'Copy graph as a picture', keywords: 'clipboard powerpoint keynote word', run: () => copyGraph(sheet).then(() => notify('Graph copied')).catch((e) => notify(String(e))) },
+    { id: 'fig-new', group: 'Figures', title: 'New figure', keywords: 'layout panels multi illustrator', run: addLayout },
+    { id: 'fig-add', group: 'Figures', title: 'Add this graph to a figure', keywords: 'layout panel', run: addToFigure },
+    { id: 'new', group: 'File', title: 'New experiment…', keywords: 'template table create', run: () => setTplOpen(true) },
+    ...templates.map((t) => ({ id: `tpl-${t.id}`, group: 'File', title: `New experiment: ${t.title}`, keywords: 'template', run: () => startTemplate(t.make(), false) })),
+    { id: 'open', group: 'File', title: 'Open…', keywords: 'tessera project file', run: doOpen },
+    { id: 'save', group: 'File', title: 'Save', keywords: 'write file', run: doSave },
+    { id: 'import', group: 'File', title: 'Import CSV or Excel…', keywords: 'data spreadsheet xlsx', run: () => setImportOpen(true) },
+    { id: 'v-split', group: 'View', title: 'Show data and graph side by side', keywords: 'layout pane beside', run: () => { setPaneExact('split'); setLayoutId(null); } },
+    { id: 'v-stack', group: 'View', title: 'Show the graph below the table', keywords: 'layout pane under stacked vertical', run: () => { setPaneExact('stack'); setLayoutId(null); } },
+    { id: 'tour', group: 'Help', title: 'Quick tour of Tessera', keywords: 'help intro tutorial how guide onboarding', run: () => setTourOn(true) },
+    { id: 'video', group: 'Help', title: 'Watch the intro video', keywords: 'help intro tutorial video how paste transpose', run: () => setVideoOpen(true) },
+    { id: 'paste-t', group: 'Data', title: 'Paste transposed (⇧⌘V)', keywords: 'paste transpose rows columns excel', run: () => notify('Click the cell where the block should start and press ⇧⌘V') },
+    { id: 'v-data', group: 'View', title: 'Show data only', keywords: 'table', run: () => { setPane('data'); setLayoutId(null); } },
+    { id: 'v-graph', group: 'View', title: 'Show graph and results only', keywords: 'results', run: () => { setPane('graph'); setLayoutId(null); } },
+    { id: 'sidebar', group: 'View', title: 'Show or hide the sidebar', run: () => setSidebar((v) => !v) },
+    { id: 'undo', group: 'Edit', title: 'Undo', run: undo }, { id: 'redo', group: 'Edit', title: 'Redo', run: redo }
+  ];
+  const dynamic = (q: string): Command[] => {
+    const its = parseIntents(q, sheet);
+    const graphs = its.filter((it): it is Extract<typeof it, { kind: 'graph' }> => it.kind === 'graph');
+    // several graph changes in one request ("hide the points, triangles, mean and SD"): one choice does them all
+    const all: Command[] = graphs.length > 1 ? [{ id: 'ig-all', group: `Do this on “${sheet.name}”`, title: `Do all of these: ${graphs.map((g) => g.label.toLowerCase()).join(', ')}`, hint: 'graph', run: () => applyGraph(Object.assign({}, ...graphs.map((g) => g.patch)), `${graphs.length} changes made`) }] : [];
+    return [...all, ...dynamicOne(its)];
+  };
+  const dynamicOne = (its: ReturnType<typeof parseIntents>): Command[] => its.flatMap((it, i) => it.kind === 'analysis'
+    ? [{ id: `ia-${i}`, group: `Do this on “${sheet.name}”`, title: `Add: ${it.label}`, hint: 'new analysis', run: () => { addSlot(it.analysis, true); notify(`Added ${it.label}`); } },
+       ...(sheet.analysis ? [{ id: `ir-${i}`, group: `Do this on “${sheet.name}”`, title: `Use instead of ${sheet.result?.test_label ?? 'the main analysis'}: ${it.label}`, run: () => { changeSlot(MAIN, it.analysis); notify(`Main analysis: ${it.label}`); } }] : [])]
+    : [{ id: `ig-${i}`, group: `Do this on “${sheet.name}”`, title: it.label, hint: 'graph', run: () => applyGraph(it.patch, it.label) }]);
+
+  const logo = <svg width="18" height="18" viewBox="0 0 18 18"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7aa7ff" /><stop offset="1" stopColor="#7b5cff" /></linearGradient></defs><path d="M9 1.5l6.5 3.75v7.5L9 16.5l-6.5-3.75v-7.5z" fill="url(#lg)" /><path d="M9 1.5v15M2.5 5.25l13 7.5M15.5 5.25l-13 7.5" stroke="#fff" strokeOpacity=".45" strokeWidth=".8" /></svg>;
+
+  return (
+    <CodeModeContext.Provider value={codeMode}>
+    <div className={`app${isMac ? ' mac' : ''}${sidebar ? '' : ' no-sidebar'}${codeMode.on ? ' code-mode' : ''}`}>
+      {screen === 'home' ? (
+        <>
+          <div className="home-drag" />
+          <Home onAcknowledgements={() => setAckOpen(true)} onVideo={() => setVideoOpen(true)} onTemplate={(s) => startTemplate(s, true)} onBlank={() => { freshNext.current = true; setNewOpen(true); }}
+            onImport={() => { freshNext.current = true; setImportOpen(true); }} onTracking={() => { freshNext.current = true; setTracking('new'); }} onOpen={doOpen} onOpenRecent={openRecent} onDropFile={openDropped}
+            onExample={() => { past.current = []; future.current = []; lastRun.current = {}; const p = blankProject(); setProject(p); setCurrentId(p.sheets[0].id); setFileName('Example.tessera'); setDirty(false); setScreen('project'); }}
+            recovery={recovery} onRecover={() => { if (recovery) { loadProject(recovery.project, 'Recovered.tessera'); setDirty(true); setRecovery(null); } }}
+            hasProject={dirty || fileName !== 'Untitled.tessera'} onBack={() => setScreen('project')} />
+        </>
+      ) : (
+        <>
+          <header className="toolbar">
+            <button className="tb-icon" onClick={() => setSidebar((v) => !v)} title="Show or hide the sidebar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="2" y="3" width="12" height="10" rx="2" /><path d="M6 3v10" /></svg></button>
+            <button className="tb-icon" onClick={() => setScreen('home')} title="Home (⇧⌘H)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"><path d="M2.5 7.5L8 3l5.5 4.5V13h-3.5V9.5h-4V13H2.5z" /></svg></button>
+            <div className="tb-title"><span className="logo">{logo}</span><div><div className="app-name">{fileName.replace(/\.tessera$/, '')}</div><div className="file">{dirty ? 'Edited' : fileName === 'Untitled.tessera' ? 'Not saved yet' : 'Saved'}{anyRunning ? ', running R…' : ''}</div></div></div>
+            <div className="tb-spacer" />
+            <button className="cmd-launch" data-tour="command" onClick={() => setCmdOpen(true)}>
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" strokeLinecap="round" /></svg>
+              <span>Tell Tessera what to do…</span><kbd>⌘K</kbd>
+            </button>
+            <div className="tb-spacer" />
+            <div className="capsule">
+              <button onClick={undo} disabled={!past.current.length} title="Undo (⌘Z)"><Icon name="undo" /></button>
+              <button onClick={redo} disabled={!future.current.length} title="Redo (⇧⌘Z)"><Icon name="redo" /></button>
+            </div>
+            <div className="menuwrap">
+              <button className="tb-more" onClick={() => setMore((m) => !m)} title="All commands"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.3" /><circle cx="8" cy="8" r="1.3" /><circle cx="12.5" cy="8" r="1.3" /></svg></button>
+              {more && (
+                <div className="dropmenu right" onMouseLeave={() => setMore(false)}>
+                  <div className="dm-sec">File</div>
+                  <button onClick={() => { setMore(false); setTplOpen(true); }}>New experiment… <kbd>⌘N</kbd></button>
+                  <button onClick={() => { setMore(false); doOpen(); }}>Open… <kbd>⌘O</kbd></button>
+                  <button onClick={() => { setMore(false); doSave(); }}>Save <kbd>⌘S</kbd></button>
+                  <button onClick={() => { setMore(false); setImportOpen(true); }}>Import CSV or Excel… <kbd>⌘I</kbd></button>
+                  <button onClick={() => { setMore(false); setTracking('new'); }}>Object exploration from tracking files…</button>
+                  <button onClick={() => { setMore(false); doShare(); }}>Share as a read-only web page…</button>
+                  <div className="dm-sec">Analyze</div>
+                  <button onClick={() => { setMore(false); addSlot(); }}>Add an analysis…</button>
+                  <button onClick={() => { setMore(false); setProcess('transform'); }}>Transform…</button>
+                  <button onClick={() => { setMore(false); setProcess('normalize'); }}>Normalize / fraction of total…</button>
+                  <button onClick={() => { setMore(false); setProcess('baseline'); }}>Remove baseline…</button>
+                  <button onClick={() => { setMore(false); setSimOpen(true); }}>Simulate data / Monte Carlo power…</button>
+                  {sheet?.data.kind === 'xy' && <button onClick={() => { setMore(false); setProcess('curve'); }}>Smooth / derivative / integral…</button>}
+                  {sheet && ['column', 'grouped', 'multivar'].includes(sheet.data.kind) && <button onClick={() => { setMore(false); setProcess('transpose'); }}>Transpose…</button>}
+                  <button onClick={() => { setMore(false); setProcess('outliers'); }}>Identify outliers…</button>
+                  <button onClick={() => { setMore(false); setTool('power'); }}>Power and sample size…</button>
+                  <button onClick={() => { setMore(false); setTool('adjust'); }}>Correct P values across analyses…</button>
+                  <button onClick={() => { setMore(false); setTool('methods'); }}>Write the methods paragraph</button>
+                  <button onClick={() => { setMore(false); setRconsole(true); }}>R console…</button>
+                  <div className="dm-sec">Figures</div>
+                  <button onClick={() => { setMore(false); addToFigure(); }}>Add this graph to a figure</button>
+                  <button onClick={() => { setMore(false); addLayout(); }}>New figure</button>
+                  <div className="dm-sec">About</div>
+                  <button onClick={() => { setMore(false); setTourOn(true); }}>Quick tour</button>
+                  <button onClick={() => { setMore(false); setVideoOpen(true); }}>Intro video</button>
+                  <button onClick={() => { setMore(false); setAckOpen(true); }}>Acknowledgements</button>
+                  {desktop()?.updateCheck && <>
+                    <div className="dm-sec">Updates</div>
+                    <button onClick={() => { setMore(false); notify('Checking for updates…'); desktop()!.updateCheck!(); }}>Check for updates now</button>
+                    <label className="dm-check" title="Tessera asks GitHub once a day whether there is a newer version. Nothing about you or your data is sent."><input type="checkbox" checked={autoUpdates} onChange={(e) => { setAutoUpdates(e.target.checked); desktop()!.updateSetAuto!(e.target.checked); }} /> Check automatically</label>
+                  </>}
+                  <div className="dm-sec">Appearance</div>
+                  <div className="dm-row">{(['light', 'dark', 'auto'] as const).map((t) => <button key={t} className={theme === t ? 'on' : ''} onClick={() => { setTheme(t); setMore(false); }}>{t === 'auto' ? 'Match Mac' : t === 'dark' ? 'Dark' : 'Light'}</button>)}</div>
+                </div>
+              )}
+            </div>
+            <button className={`code-toggle${codeMode.on ? ' on' : ''}`} onClick={() => codeMode.set(!codeMode.on)} title={codeMode.on ? 'Code mode is on: every result and graph shows the R code behind it, which you can edit and run. Click to turn off.' : 'Code mode: see and edit the R code behind every result and graph'}>{'</>'} Code</button>
+            <div className={`rstatus ${rInfo?.ready ? 'ok' : rInfo ? 'bad' : ''}`} title={rInfo?.error ?? rInfo?.r_version ?? 'Starting R…'}><i />R</div>
+          </header>
+
+          {rInfo && !rInfo.ready && <div className="banner"><b>Statistics need R.</b> {rInfo.error ?? 'R could not be started.'} Graphs and data entry still work.</div>}
+
+          <div className="body">
+            {sidebar && (
+              <nav className="sidebar" data-tour="experiments" style={{ width: sideW }} tabIndex={-1}
+                onKeyDown={(e) => { if ((e.key === 'Backspace' || e.key === 'Delete') && picked.length && !(e.target as HTMLElement).closest('input,textarea')) { e.preventDefault(); deleteSheets(picked); } if (e.key === 'Escape') setPicked([]); if ((e.metaKey || e.ctrlKey) && e.key === 'a' && !(e.target as HTMLElement).closest('input,textarea')) { e.preventDefault(); setPicked(project.sheets.map((x) => x.id)); } }}>
+                <div className="nav-scroll">
+                  <div className="side-head"><span>Experiments</span><button className="side-add" title="New experiment (⌘N)" onClick={() => setTplOpen(true)}><Icon name="plus" size={12} /></button></div>
+                  {picked.length > 1 && (
+                    <div className="pick-bar">
+                      <b>{picked.length} selected</b>
+                      <button onClick={() => { picked.forEach((id, i) => addSheetToFigure(id, undefined, i === picked.length - 1)); setPicked([]); }} title="Add them all to the last figure">Add to figure</button>
+                      <button className="danger" onClick={() => deleteSheets(picked)}>Delete</button>
+                      <button className="link" onClick={() => setPicked([])}>Clear</button>
+                    </div>
+                  )}
+                  {project.sheets.map((s) => (
+                    <div key={s.id} className={`exp-item${s.id === currentId && !layout ? ' current' : ''}${picked.includes(s.id) ? ' picked' : ''}${dropAt?.id === s.id ? (dropAt.after ? ' drop-after' : ' drop-before') : ''}`} onClick={(e) => { if (!pickSheet(e, s.id)) go(s.id, 'graph'); }} onDoubleClick={() => setRenaming(s.id)}
+                      draggable onDragStart={(e) => { e.dataTransfer.setData('application/x-tessera-sheet', s.id); e.dataTransfer.effectAllowed = 'copyMove'; dragSheet.current = s.id; }}
+                      onDragEnd={() => { dragSheet.current = null; setDropAt(null); }}
+                      // drop on another experiment to move it there (above or below, by where the pointer is)
+                      onDragOver={(e) => { if (!dragSheet.current || dragSheet.current === s.id) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const r = e.currentTarget.getBoundingClientRect(); const after = e.clientY > r.top + r.height / 2; if (dropAt?.id !== s.id || dropAt.after !== after) setDropAt({ id: s.id, after }); }}
+                      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropAt((d) => (d?.id === s.id ? null : d)); }}
+                      onDrop={(e) => { const from = dragSheet.current; const at = dropAt; setDropAt(null); dragSheet.current = null; if (!from || !at || from === s.id) return; e.preventDefault(); moveSheet(from, at.id, at.after); }}
+                      title="Drag up or down to reorder, or onto a figure to add this graph">
+                      <div className="exp-thumb"><GraphSVG sheet={s} forExport /></div>
+                      <div className="exp-meta">
+                        {renaming === s.id ? (
+                          <input autoFocus defaultValue={s.name} onClick={(e) => e.stopPropagation()} onBlur={(e) => { updateSheet(s.id, { name: e.target.value || s.name }); setRenaming(null); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRenaming(null); }} />
+                        ) : <b>{s.name}</b>}
+                        <span>{kindInfo.find((k) => k.kind === s.data.kind)?.title}, {nAnalyses(s) === 0 ? 'no analysis' : `${nAnalyses(s)} analys${nAnalyses(s) === 1 ? 'is' : 'es'}`}</span>
+                      </div>
+                      <span className="sheet-btns">
+                        <button title="Duplicate" onClick={(e) => { e.stopPropagation(); duplicateSheet(s); }}><Icon name="copy" size={13} /></button>
+                        <button title={picked.length > 1 && picked.includes(s.id) ? `Delete the ${picked.length} selected` : 'Delete'} onClick={(e) => { e.stopPropagation(); deleteSheets(picked.length > 1 && picked.includes(s.id) ? picked : [s.id]); }}><Icon name="trash" size={13} /></button>
+                      </span>
+                    </div>
+                  ))}
+                  <div className="side-head"><span>Figures</span><button className="side-add" title="New figure" onClick={addLayout}><Icon name="plus" size={12} /></button></div>
+                  {layouts.length === 0 && <div className={`side-empty${dropFig === 'new' ? ' drop' : ''}`}
+                    onDragOver={(e) => { if (e.dataTransfer.types.includes('application/x-tessera-sheet')) { e.preventDefault(); setDropFig('new'); } }} onDragLeave={() => setDropFig(null)}
+                    onDrop={(e) => { setDropFig(null); const sid = e.dataTransfer.getData('application/x-tessera-sheet'); if (sid) { e.preventDefault(); addSheetToFigure(sid); } }}>Combine graphs, images and text into a journal-ready figure.<button className="link" onClick={addToFigure}>Start with this graph</button></div>}
+                  {layouts.map((l) => (
+                    <div key={l.id} className={`nav-item${layoutId === l.id ? ' current' : ''}${dropFig === l.id ? ' drop' : ''}`} onClick={() => { setLayoutId(l.id); setView('layout'); }}
+                      onDragOver={(e) => { if (e.dataTransfer.types.includes('application/x-tessera-sheet')) { e.preventDefault(); setDropFig(l.id); } }} onDragLeave={() => setDropFig(null)}
+                      onDrop={(e) => { setDropFig(null); const sid = e.dataTransfer.getData('application/x-tessera-sheet'); if (sid) { e.preventDefault(); addSheetToFigure(sid, l.id); } }}>
+                      <span className="kind"><Icon name="layout" size={14} /></span><span className="nm">{l.name}</span><span className="of">{l.items.filter((i) => i.type === 'graph').length} panels</span>
+                      <span className="sheet-btns"><button title="Delete figure" onClick={(e) => { e.stopPropagation(); deleteLayout(l.id); }}><Icon name="trash" size={13} /></button></span>
+                    </div>
+                  ))}
+                </div>
+              </nav>
+            )}
+            {sidebar && <Splitter onDrag={resizer(() => sideW, setSideW)} onReset={resetSideW} title="Drag to make the sidebar wider or narrower. Double-click for the usual width." />}
+
+            <main className="main">
+              {layout ? (
+                <div className="view-anim" key={`fig:${layout.id}`}>
+                  <LayoutView layout={layout} sheets={project.sheets} onChange={updateLayout} notify={notify}
+                    onSheet={(id, patch) => updateSheet(id, patch)} onOpenSheet={(id) => go(id, 'graph')} />
+                </div>
+              ) : (
+                <div className="exp-page view-anim" key={`exp:${sheet.id}`}>
+                  <div className="exp-head">
+                    <span className="exp-kind">{icon(sheet)} {kindInfo.find((k) => k.kind === sheet.data.kind)?.title}</span>
+                    {renamingTitle
+                      ? <input className="exp-title-in" autoFocus defaultValue={sheet.name} onBlur={(e) => { updateSheet(sheet.id, { name: e.target.value || sheet.name }); setRenamingTitle(false); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRenamingTitle(false); }} />
+                      : <h2 onDoubleClick={() => setRenamingTitle(true)} title="Double-click to rename">{sheet.name}</h2>}
+                    {sheet.tracking && (project.tracking ?? []).some((t) => t.id === sheet.tracking!.setId) && <button className="ghost" onClick={() => setTracking(sheet.tracking!.setId)} title="Change fps, bins, columns or groups for all experiments made from these files">Exploration settings…</button>}
+                    {sheet.link && <span className="link-badge" title={sheet.link.path}>⟲ Linked to {sheet.link.path.split(/[\\/]/).pop()}<button className="link" onClick={() => updateSheet(sheet.id, { link: undefined })}>Unlink</button></span>}
+                    <span style={{ flex: 1 }} />
+                    <button className={`ghost${notesOpen ? ' on' : ''}`} onClick={() => setNotesOpen((v) => !v)} title="Notes for this experiment">Notes{sheet.notes?.trim() ? ' •' : ''}</button>
+                    <button className="ghost" data-tour="figure" onClick={addToFigure} title="Place this graph in a multi-panel figure"><Icon name="layout" size={14} /> Add to figure</button>
+                    <div className="pane-switch four" data-tour="layout" style={{ ['--i' as string]: ['split', 'stack', 'data', 'graph'].indexOf(pane) } as React.CSSProperties}>
+                      <span className="seg-thumb" />
+                      <button className={pane === 'split' ? 'on' : ''} onClick={() => setPaneExact('split')} title="Table and graph side by side (⌘1)"><svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" strokeWidth="1.2"><rect x="1" y="1" width="14" height="12" rx="2" /><path d="M6 1v12" /></svg></button>
+                      <button className={pane === 'stack' ? 'on' : ''} onClick={() => setPaneExact('stack')} title="Graph below the table (⌘4)"><svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" strokeWidth="1.2"><rect x="1" y="1" width="14" height="12" rx="2" /><path d="M1 6h14" /></svg></button>
+                      <button className={pane === 'data' ? 'on' : ''} onClick={() => setPane('data')} title="Table only (⌘2)"><Icon name="table" size={14} /></button>
+                      <button className={pane === 'graph' ? 'on' : ''} onClick={() => setPane('graph')} title="Graph and results only (⌘3)"><Icon name="graph" size={14} /></button>
+                    </div>
+                  </div>
+                  {notesOpen && (
+                    <div className="exp-notes">
+                      <textarea autoFocus placeholder="Protocol, animal IDs, what changed, what to check next… Saved with the project." value={sheet.notes ?? ''}
+                        onChange={(e) => updateSheet(sheet.id, { notes: e.target.value })} />
+                    </div>
+                  )}
+                  <div className={`exp-body pane-${pane}`} style={pane === 'split' ? { gridTemplateColumns: `${dataW}px 0 minmax(0, 1fr)` } : pane === 'stack' ? { gridTemplateRows: `${dataH}px 0 auto` } : undefined}>
+                    {pane !== 'graph' && (
+                      <section className="exp-data" data-tour="table">
+                        <DataGrid data={sheet.data} excluded={sheet.excluded ?? []} onChange={(data) => updateSheet(sheet.id, { data })} onExcluded={(excluded) => updateSheet(sheet.id, { excluded })} />
+                      </section>
+                    )}
+                    {pane === 'split' && <Splitter onDrag={resizer(() => dataW, setDataW)} onReset={resetDataW} title="Drag to give the table or the graph more room. Double-click for the usual size." />}
+                    {pane === 'stack' && <Splitter dir="y" onDrag={resizer(() => dataH, setDataH)} onReset={resetDataH} title="Drag to make the table taller or shorter. Double-click for the usual size." />}
+                    {pane !== 'data' && (
+                      <section className="exp-right" style={{ ['--graph-h' as string]: `${graphH}px` }}>
+                        <GraphView sheet={sheet} onGraph={(graph: GraphSpec) => updateSheet(sheet.id, { graph })} onSheet={(patch) => updateSheet(sheet.id, patch)} onRenameGroup={renameGroup} notify={notify}
+                          inspectorSignal={inspectorSig} gallerySignal={gallerySig} textSignal={textSig} />
+                        <Splitter dir="y" onDrag={resizer(() => graphH, setGraphH)} onReset={resetGraphH} title="Drag to give the graph or the results more room. Double-click for the usual size." />
+                        <ResultCards sheet={sheet} running={running} open={cardOpen} setOpen={setCardOpen}
+                          onChangeAnalysis={changeSlot} onMark={markSlot} onAdd={(a) => addSlot(a)} onReorder={(cardOrder) => updateSheet(sheet.id, { cardOrder })}
+                          onRun={(id) => { lastRun.current[`${sheet.id}:${id}`] = ''; runSlot(sheet, id); }} />
+                      </section>
+                    )}
+                  </div>
+                </div>
+              )}
+            </main>
+          </div>
+        </>
+      )}
+
+      <ContextMenuHost />
+      <UpdateBanner notify={notify} />
+      {tourOn && <Tour onClose={() => { setTourOn(false); markTourSeen(); }} onVideo={() => setVideoOpen(true)} />}
+      {videoOpen && <VideoDialog onClose={() => setVideoOpen(false)} />}
+      <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)} commands={commands} dynamic={dynamic} />
+      {tplOpen && (
+        <div className="modal-bg" onClick={() => setTplOpen(false)}>
+          <div className="modal tpl-modal" onClick={(e) => e.stopPropagation()}>
+            <h3>New experiment</h3>
+            <div className="tpl-grid small">
+              <button className="tpl blank" onClick={() => { setTplOpen(false); setNewOpen(true); }}><div className="thumb blank-thumb"><Icon name="plus" size={24} /></div><b>Start from scratch…</b><span>Describe your experiment</span></button>
+              {templates.map((t) => <button key={t.id} className="tpl" onClick={() => startTemplate(t.make(), false)}><div className="thumb"><GraphSVG sheet={t.make()} forExport /></div><b>{t.title}</b><span>{t.blurb}</span></button>)}
+            </div>
+            <div className="wbtns"><button onClick={() => setTplOpen(false)}>Cancel</button></div>
+          </div>
+        </div>
+      )}
+      {importOpen && <ImportDialog onCreate={(name, data, link) => { const s = newSheet(name, data, data.kind === 'multivar' ? undefined : 'Y axis title'); if (link) { s.link = link; (desktop() as any)?.linkWatch?.(link.path); } if (freshNext.current) { startFresh([s]); setCurrentId(s.id); notify(`Imported “${name}”`); return; } commit((p) => withSheets(p, [s])); go(s.id, 'data'); notify(`Imported “${name}”`); }} onClose={() => { setImportOpen(false); setTimeout(() => { freshNext.current = false; }, 0); }} />}
+      {newOpen && <NewTableDialog onCreate={addSheet} onClose={() => { setNewOpen(false); freshNext.current = false; }} />}
+      {tracking && <TrackingDialog existing={tracking === 'new' ? undefined : (project.tracking ?? []).find((t) => t.id === tracking)} onCreate={saveTracking} onClose={() => { setTracking(null); setTimeout(() => { freshNext.current = false; }, 0); }} />}
+      {tool === 'power' && <PowerDialog onClose={() => setTool(null)} />}
+      {tool === 'adjust' && <AdjustDialog project={project} onClose={() => setTool(null)} />}
+      {tool === 'methods' && <MethodsDialog project={project} rVersion={rInfo?.r_version} onClose={() => setTool(null)} />}
+      {rconsole && screen === 'project' && !layout && <RConsole sheet={sheet} onClose={() => setRconsole(false)} />}
+      {simOpen && <SimulateDialog onCreate={addSimulated} onClose={() => setSimOpen(false)} />}
+      {process && <ProcessDialog kind={process} sheet={sheet} onCreate={addDerived} onExclude={(keys) => { updateSheet(sheet.id, { excluded: Array.from(new Set([...(sheet.excluded ?? []), ...keys])) }); notify(`${keys.length} value(s) excluded`); }} onClose={() => setProcess(null)} />}
+      {ackOpen && <Acknowledgements onClose={() => setAckOpen(false)} />}
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+    </CodeModeContext.Provider>
+  );
+}

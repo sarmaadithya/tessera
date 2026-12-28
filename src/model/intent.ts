@@ -1,0 +1,362 @@
+// Understands short commands typed into the command bar, e.g. "one sample t test vs 0", "compare Control and KO",
+// "bar graph", "SEM", "palette ocean", "title Social memory". Rule-based (no network, no AI service needed).
+import type { AnalysisRequest, GraphSpec, PointShape, Sheet, TableKind } from '../types';
+import { allPalettes } from '../palettes';
+import { seriesNames, groupedAsColumns } from './extract';
+import { formulaOf, startModel } from './modelSpec';
+
+export type Intent =
+  | { kind: 'analysis'; label: string; analysis: AnalysisRequest }
+  | { kind: 'graph'; label: string; patch: Partial<GraphSpec> };
+
+const num = (s: string) => { const m = s.match(/(-?\d+(?:[.,]\d+)?)/); return m ? Number(m[1].replace(',', '.')) : null; };
+
+interface TestRule { re: RegExp; test: string; label: string; kinds: TableKind[]; needsPair?: boolean }
+const TESTS: TestRule[] = [
+  { re: /one[\s-]?sample.*wilcoxon|wilcoxon.*(vs|against|=|compared)|signed[\s-]?rank/, test: 'one_sample_wilcoxon', label: 'Wilcoxon signed-rank test vs a value', kinds: ['column'] },
+  { re: /one[\s-]?sample|vs\.?\s*-?\d|against\s*-?\d|compared? (to|with)\s*-?\d|different from\s*-?\d|from zero|vs\.? ?zero|against zero/, test: 'one_sample', label: 'One sample t test', kinds: ['column'] },
+  { re: /kolmogorov.*(two|2|compare|distribution)|compare distributions|\bks test\b/, test: 'ks2', label: 'Kolmogorov-Smirnov test (two columns)', kinds: ['column'], needsPair: true },
+  { re: /descriptive|summary stat|skew|kurtosis|geometric mean|percentile|coefficient of variation|\bcv\b/, test: 'describe', label: 'Descriptive statistics', kinds: ['column'] },
+  { re: /frequency|histogram|bins?\b|distribution of values/, test: 'frequency', label: 'Frequency distribution', kinds: ['column'] },
+  { re: /normal|shapiro|gaussian|kolmogorov|d'?agostino|anderson/, test: 'normality', label: 'Normality tests', kinds: ['column'] },
+  { re: /welch.*anova|anova.*welch|brown[\s-]?forsythe/, test: 'welch_anova', label: "Welch's ANOVA", kinds: ['column'] },
+  { re: /repeated|rm[\s-]?anova|within[\s-]?subject/, test: 'rm_anova', label: 'Repeated-measures one-way ANOVA', kinds: ['column'] },
+  { re: /friedman/, test: 'friedman', label: 'Friedman test', kinds: ['column'] },
+  { re: /kruskal|\bdunn\b|dunn's/, test: 'kruskal', label: 'Kruskal-Wallis test', kinds: ['column'] },
+  { re: /three[\s-]?way/, test: 'anova3', label: 'Three-way ANOVA', kinds: ['grouped'] },
+  { re: /two[\s-]?way|2[\s-]?way|interaction/, test: 'anova2', label: 'Two-way ANOVA', kinds: ['grouped'] },
+  { re: /multiple t|t tests? per row|row by row/, test: 'multiple_t', label: 'Multiple t tests (one per row)', kinds: ['grouped'] },
+  { re: /one[\s-]?way|anova|tukey|dunnett|several groups|all groups/, test: 'anova1', label: 'One-way ANOVA', kinds: ['column'] },
+  { re: /mann|whitney|u[\s-]?test|rank[\s-]?sum/, test: 'mann_whitney', label: 'Mann-Whitney test', kinds: ['column'], needsPair: true },
+  { re: /wilcoxon/, test: 'wilcoxon', label: 'Wilcoxon matched-pairs test', kinds: ['column'], needsPair: true },
+  { re: /paired|before.*after|matched/, test: 'paired_t', label: 'Paired t test', kinds: ['column'], needsPair: true },
+  { re: /welch/, test: 'welch_t', label: "Welch's t test", kinds: ['column'], needsPair: true },
+  { re: /\bt[\s-]?test|student|unpaired|compare|versus|\bvs\b/, test: 'unpaired_t', label: 'Unpaired t test', kinds: ['column'], needsPair: true },
+  { re: /\broc\b|sensitivity|specificity|diagnostic/, test: 'roc', label: 'ROC curve', kinds: ['column'], needsPair: true },
+  { re: /bland|altman|agreement/, test: 'bland_altman', label: 'Bland-Altman method comparison', kinds: ['column'], needsPair: true },
+  { re: /fisher/, test: 'fisher', label: "Fisher's exact test", kinds: ['contingency'] },
+  { re: /chi/, test: 'chisq', label: 'Chi-square test', kinds: ['contingency'] },
+  { re: /log[\s-]?rank|kaplan|survival/, test: 'survival', label: 'Survival analysis', kinds: ['survival'] },
+  { re: /nested|mixed/, test: 'nested', label: 'Nested analysis', kinds: ['nested'] },
+  { re: /\bks\b.*two|two.*sample.*kolmogorov/, test: 'ks2', label: 'Kolmogorov-Smirnov test (two columns)', kinds: ['column'], needsPair: true },
+  { re: /\bdescribe\b|summary statistics|descriptive|statistics of each/, test: 'describe', label: 'Descriptive statistics', kinds: ['column'] }
+];
+
+/** grouped tables with rows × data sets */
+const GROUPED: { re: RegExp; a: (t: string, cols: string[]) => AnalysisRequest; label: string }[] = [
+  { re: /(art|aligned rank|non[\s-]?parametric).*(two[\s-]?way|anova)|two[\s-]?way.*non[\s-]?parametric|\bart\b/, a: (t) => ({ test: 'art', rm: /repeated|rm\b|within|over time|same (mice|animals|subjects)/.test(t) || undefined }), label: 'Aligned rank transform ANOVA (nonparametric two-way)' },
+  { re: /(two[\s-]?way|2[\s-]?way).*(repeated|rm\b|within)|(repeated|rm).*(two[\s-]?way|2[\s-]?way|anova)|mixed[\s-]?design|split[\s-]?plot/, a: (t) => ({ test: 'anova2', rm: true, rmBoth: /both/.test(t) || undefined, posthoc: /tukey/.test(t) ? 'tukey' : 'sidak' }), label: 'Two-way repeated-measures ANOVA' },
+  { re: /wilcoxon.*(per|each) row|multiple wilcoxon|paired.*non[\s-]?param.*row/, a: () => ({ test: 'multiple_t', paired: true, nonparametric: true, correction: 'holm_sidak' }), label: 'Multiple Wilcoxon tests (one per row)' },
+  { re: /mann.*(per|each) row|multiple mann/, a: () => ({ test: 'multiple_t', nonparametric: true, correction: 'holm_sidak' }), label: 'Multiple Mann-Whitney tests (one per row)' },
+  { re: /paired.*(per|each|every) row|paired t tests|multiple paired/, a: () => ({ test: 'multiple_t', paired: true, correction: 'holm_sidak' }), label: 'Paired t tests per row' },
+  { re: /one[\s-]?sample.*wilcoxon|wilcoxon.*(vs|against)|signed[\s-]?rank/, a: (t) => ({ test: 'one_sample_wilcoxon', mu: num(t.replace(/one[\s-]?sample/, '')) ?? 0 }), label: 'Wilcoxon signed-rank test vs a value (each cell)' },
+  { re: /one[\s-]?sample|vs\.?\s*-?\d|against\s*-?\d|from zero|chance|different from\s*-?\d/, a: (t) => ({ test: 'one_sample', mu: num(t.replace(/one[\s-]?sample/, '')) ?? 0 }), label: 'One sample t test (each cell)' },
+  { re: /normal|shapiro|gaussian|qq/, a: () => ({ test: 'normality', tests: ['dagostino', 'anderson', 'shapiro', 'ks'] }), label: 'Normality of each group' }
+];
+const XY: { re: RegExp; analysis: string; model?: string; label: string }[] = [
+  { re: /inhibit|ic50/, analysis: 'nonlinear', model: 'inh_fpl', label: 'log(inhibitor) vs. response (four parameters)' },
+  { re: /two[\s-]?phase.*decay|biexponential/, analysis: 'nonlinear', model: 'two_phase_decay', label: 'Two-phase decay' },
+  { re: /association|on[\s-]?rate|kon\b/, analysis: 'nonlinear', model: 'one_phase_assoc', label: 'One-phase association' },
+  { re: /saturation|binding|bmax|\bkd\b/, analysis: 'nonlinear', model: 'one_site_specific', label: 'One site — specific binding' },
+  { re: /gaussian|bell[\s-]?shaped|peak/, analysis: 'nonlinear', model: 'gaussian', label: 'Gaussian' },
+  { re: /boltzmann|activation curve|v50/, analysis: 'nonlinear', model: 'boltzmann', label: 'Boltzmann sigmoid' },
+  { re: /quadratic|polynomial|second order/, analysis: 'nonlinear', model: 'quadratic', label: 'Quadratic polynomial' },
+  { re: /segment|broken[\s-]?stick|two lines|breakpoint/, analysis: 'nonlinear', model: 'segmental', label: 'Segmental linear regression' },
+  { re: /exponential growth|doubling/, analysis: 'nonlinear', model: 'exp_growth', label: 'Exponential growth' },
+  { re: /logistic growth|gompertz/, analysis: 'nonlinear', model: 'logistic_growth', label: 'Logistic growth' },
+  { re: /sine|periodic|circadian|oscillat/, analysis: 'nonlinear', model: 'sine', label: 'Sine wave' },
+  { re: /correlat|pearson|spearman/, analysis: 'correlation', label: 'Correlation' },
+  { re: /linear|regression|slope/, analysis: 'linear', label: 'Simple linear regression' },
+  { re: /dose|ec50|ic50|sigmoid|four[\s-]?param|4[\s-]?param|logistic/, analysis: 'nonlinear', model: 'fpl', label: 'Dose-response (four parameters)' },
+  { re: /michaelis|enzyme|km\b|vmax/, analysis: 'nonlinear', model: 'michaelis', label: 'Michaelis-Menten' },
+  { re: /decay|half[\s-]?life/, analysis: 'nonlinear', model: 'exp_decay', label: 'Exponential decay' },
+  { re: /area under|\bauc\b/, analysis: 'auc', label: 'Area under the curve' }
+];
+
+/** Columns named in the text ("compare Control and KO"), in the order they appear. */
+function namedColumns(text: string, names: string[]): number[] {
+  const t = text.toLowerCase();
+  return names.map((n, i) => ({ i, at: t.indexOf(n.toLowerCase()) })).filter((x) => x.at >= 0 && x.i >= 0).sort((a, b) => a.at - b.at).map((x) => x.i);
+}
+
+export function parseIntents(text: string, sheet: Sheet): Intent[] {
+  const t = text.toLowerCase().trim();
+  if (t.length < 2) return [];
+  const out: Intent[] = [];
+  const kind = sheet.data.kind;
+  const names = seriesNames(sheet.data);
+
+  // ---- analyses
+  if (/mixed[\s-]?model|\blmm\b|\bglmm?\b|linear model|generali[sz]ed linear|random effect|\blme4\b|negative binomial|poisson|logistic model/.test(t) && ['column', 'grouped', 'nested', 'multivar'].includes(kind)) {
+    const a = startModel(sheet);
+    if (/poisson/.test(t)) { a.glmFamily = 'poisson'; a.modelSpec = { ...a.modelSpec!, family: 'poisson' }; }
+    if (/negative binomial/.test(t)) { a.glmFamily = 'negbin'; a.modelSpec = { ...a.modelSpec!, family: 'negbin' }; }
+    if (/logistic/.test(t)) { a.glmFamily = 'binomial'; a.modelSpec = { ...a.modelSpec!, family: 'binomial' }; }
+    if (a.modelSpec) a.formula = formulaOf(a.modelSpec);
+    if (kind === 'multivar') { a.test = 'multivar'; a.analysis = 'mixed'; }
+    out.push({ kind: 'analysis', label: 'Linear / mixed model', analysis: a });
+  } else if (kind === 'xy') {
+    for (const r of XY) if (r.re.test(t)) { out.push({ kind: 'analysis', label: r.label, analysis: { test: 'xy', analysis: r.analysis, model: r.model, xLog: sheet.graph.xLog } }); break; }
+  } else if (kind === 'multivar') {
+    if (/pca|principal/.test(t)) out.push({ kind: 'analysis', label: 'Principal component analysis', analysis: { test: 'multivar', analysis: 'pca' } });
+    else if (/cluster|dendrogram|heat ?map/.test(t)) out.push({ kind: 'analysis', label: 'Hierarchical clustering', analysis: { test: 'multivar', analysis: 'cluster' } });
+    else if (/correlat|pearson|spearman|matrix/.test(t)) out.push({ kind: 'analysis', label: 'Correlation matrix', analysis: { test: 'multivar', analysis: 'correlation_matrix' } });
+    else if (/regress|predict/.test(t)) out.push({ kind: 'analysis', label: 'Multiple regression', analysis: { test: 'multivar', analysis: 'multiple_regression' } });
+  } else if (kind === 'grouped' && !groupedAsColumns(sheet.data)) {
+    const g = GROUPED.find((r) => r.re.test(t));
+    if (g) { const a = g.a(t, names); out.push({ kind: 'analysis', label: a.mu !== undefined ? `${g.label} vs ${a.mu}` : g.label, analysis: a }); }
+    else for (const r of TESTS) if (r.kinds.includes('grouped') && r.re.test(t)) { const a: AnalysisRequest = { test: r.test }; if (r.test === 'anova2') a.posthoc = /tukey/.test(t) ? 'tukey' : 'sidak'; if (r.test === 'multiple_t') a.correction = 'holm_sidak'; out.push({ kind: 'analysis', label: r.label, analysis: a }); break; }
+  } else {
+    // grouped tables with one row or one data set run the column tests
+    for (const r of TESTS) {
+      if (!(r.kinds.includes(kind) || (kind === 'grouped' && r.kinds.includes('column'))) || !r.re.test(t)) continue;
+      const a: AnalysisRequest = { test: r.test };
+      if (r.test.startsWith('one_sample')) { const v = num(t.replace(/one[\s-]?sample/, '')); a.mu = v ?? 0; }
+      if (r.test === 'normality') { a.tests = ['dagostino', 'anderson', 'shapiro', 'ks']; a.lognormal = /log/.test(t); }
+      if (r.test === 'anova1') a.posthoc = /dunnett|control/.test(t) ? 'dunnett' : /bonferroni|sidak/.test(t) ? 'sidak' : 'tukey';
+      if (r.test === 'anova2') a.posthoc = /tukey/.test(t) ? 'tukey' : 'sidak';
+      const cols = namedColumns(text, names);
+      if (r.needsPair) a.columns = cols.length >= 2 ? cols.slice(0, 2) : [0, 1];
+      else if (cols.length >= 2 && (r.test === 'anova1' || r.test === 'kruskal' || r.test === 'one_sample' || r.test === 'normality')) a.columns = cols;
+      const what = r.test.startsWith('one_sample') ? `${r.label} vs ${a.mu}` : r.needsPair ? `${r.label}: ${names[a.columns![0]] ?? 'A'} vs ${names[a.columns![1]] ?? 'B'}` : r.label;
+      out.push({ kind: 'analysis', label: what, analysis: a });
+      break;
+    }
+  }
+
+  // ---- graph: every rule is a plain regular expression tried on the few words typed, so this stays instant
+  out.push(...graphIntents(t, text, sheet));
+  return out;
+}
+
+
+// ------------------------------------------------------------------------------------------------ graph commands
+
+type GKind = 'cat' | 'column' | 'grouped' | 'xy' | 'survival' | 'contingency' | 'parts' | 'multivar' | 'any';
+interface GRule { re: RegExp; label: string; patch: Partial<GraphSpec> | ((g: GraphSpec, t: string) => Partial<GraphSpec> | null); kinds?: GKind[] }
+
+/** "no legend", "hide the title", "remove grid lines", "without points", "turn off …" */
+const NEG = '(?:no|hide|remove|without|turn off|switch off|get rid of|delete|don\'?t show|do not show|untick)\\s+(?:the\\s+)?';
+const neg = (w: string) => new RegExp(`${NEG}(?:${w})`);
+const SHAPES: [RegExp, PointShape][] = [
+  [/open circles?|hollow circles?|empty circles?/, 'circle-open'], [/open squares?|hollow squares?/, 'square-open'], [/open triangles?|hollow triangles?/, 'triangle-open'], [/open diamonds?/, 'diamond-open'],
+  [/circles?|round/, 'circle'], [/squares?/, 'square'], [/upside[\s-]?down triangles?|triangles? down|down triangles?/, 'triangle-down'], [/triangles?/, 'triangle'],
+  [/diamonds?/, 'diamond'], [/hexagons?/, 'hexagon'], [/stars?/, 'star'], [/crosses|\bx\b/, 'cross'], [/plus/, 'plus']
+];
+const numIn = (t: string, re: RegExp) => { const m = t.match(re); return m ? Number(m[1].replace(',', '.')) : null; };
+const scale = (v: number, up: boolean, f = 1.25) => +(up ? v * f : v / f).toFixed(2);
+const FONTS: [RegExp, string][] = [[/arial|helvetica/, 'Arial, Helvetica, sans-serif'], [/times|serif\b/, '"Times New Roman", Times, serif'], [/calibri/, 'Calibri, Arial, sans-serif'], [/verdana/, 'Verdana, sans-serif'], [/myriad/, '"Myriad Pro", Arial, sans-serif']];
+
+const G: GRule[] = [
+  // ---- kinds of graph (column-like tables)
+  { re: /\bbar|columns? graph|histogram of means/, label: 'Bar graph', patch: { type: 'bar' }, kinds: ['cat'] },
+  { re: /scatter ?dot|dot ?plot|\bdots?\b(?! colou?r)|individual (points|values|animals|mice)|all (the )?points|show every (point|value)|strip ?(chart|plot)|beeswarm|bee ?swarm/, label: 'Scatter dot plot', patch: { type: 'dot' }, kinds: ['cat'] },
+  { re: /box(plot| plot| and whisker| ?& ?whisker)|^box(es)?$|box graph|whiskers? plot/, label: 'Box and whiskers', patch: { type: 'box' }, kinds: ['cat'] },
+  { re: /violin/, label: 'Violin plot', patch: { type: 'violin' }, kinds: ['cat'] },
+  { re: /mean (with|and|±|\+-) ?(error|sem|sd)( bars)? only|mean.?error plot|just (the )?means?|means? only/, label: 'Mean with error bars (no bars)', patch: { type: 'meanerr' }, kinds: ['column'] },
+  { re: /before.?after|lines? between (points|pairs)|connect (pairs|subjects|animals)|spaghetti|paired (plot|graph|lines)/, label: 'Before-after lines', patch: { type: 'paired' }, kinds: ['column'] },
+  { re: /estimation|gardner|altman plot|effect size plot|difference plot/, label: 'Estimation plot', patch: { type: 'estimation' }, kinds: ['column'] },
+  { re: /histogram|frequency (distribution|plot|graph)/, label: 'Frequency histogram', patch: { type: 'histogram' }, kinds: ['column'] },
+  { re: /\bqq\b|q-q|quantile/, label: 'Normal QQ plot', patch: { type: 'qq' }, kinds: ['column'] },
+  { re: /raster|spike|event plot|rug/, label: 'Raster plot', patch: { type: 'raster' }, kinds: ['column'] },
+  { re: /heat ?map/, label: 'Heat map', patch: { type: 'heatmap' }, kinds: ['grouped'] },
+  { re: /line (graph|plot|chart)|lines? (over|across) (time|days|rows)|time ?course|connect(ing)? (the )?means? across/, label: 'Points and connecting lines', patch: { type: 'lines' }, kinds: ['grouped'] },
+  { re: /\bpie\b/, label: 'Pie chart', patch: { donut: false }, kinds: ['parts'] },
+  { re: /donut|doughnut|ring chart/, label: 'Donut chart', patch: { donut: true }, kinds: ['parts'] },
+  { re: /volcano/, label: 'Volcano plot', patch: { mvPlot: 'volcano' }, kinds: ['multivar'] },
+  { re: /bubble/, label: 'Bubble plot', patch: { mvPlot: 'bubble' }, kinds: ['multivar'] },
+  { re: /biplot/, label: 'PCA biplot', patch: { pcaPlot: 'biplot' }, kinds: ['multivar'] },
+  { re: /scree/, label: 'Scree plot', patch: { pcaPlot: 'scree' }, kinds: ['multivar'] },
+  { re: /loadings?/, label: 'PCA loadings', patch: { pcaPlot: 'loadings' }, kinds: ['multivar'] },
+  // ---- orientation, stacking
+  { re: /horizontal|sideways|flip|rotate (the )?graph|bars? (going )?across/, label: 'Horizontal graph', patch: { horizontal: true }, kinds: ['cat'] },
+  { re: /vertical|upright/, label: 'Vertical graph', patch: { horizontal: false }, kinds: ['cat'] },
+  { re: /100 ?%|percent(age)? stack|stack(ed)? to 100/, label: 'Stacked to 100%', patch: { stack: 'percent', stacked: true, percent: true }, kinds: ['grouped', 'contingency'] },
+  { re: /\bstack(ed)?\b(?!.*100)/, label: 'Stacked bars', patch: { stack: 'stacked', stacked: true }, kinds: ['grouped', 'contingency'] },
+  { re: /side by side|unstack|grouped bars|next to each other/, label: 'Bars side by side', patch: { stack: 'none', stacked: false, percent: false }, kinds: ['grouped', 'contingency'] },
+  // ---- error bars and centre
+  { re: /\bsem\b|standard error|s\.e\.m/, label: 'Error bars: mean ± SEM', patch: { errorBar: 'sem' }, kinds: ['cat', 'xy'] },
+  { re: /\bsd\b|standard deviation|s\.d\./, label: 'Error bars: mean ± SD', patch: { errorBar: 'sd' }, kinds: ['cat', 'xy'] },
+  { re: /\bci\b|confidence interval|95 ?%/, label: 'Error bars: mean ± 95% CI', patch: { errorBar: 'ci95' }, kinds: ['cat', 'xy'] },
+  { re: /\brange\b(?!.*\d)|min(imum)? (to|and) max(imum)?(?! whisk)/, label: 'Error bars: range', patch: { errorBar: 'range' }, kinds: ['cat', 'xy'] },
+  { re: /median|iqr|interquartile|quartiles/, label: 'Median with interquartile range', patch: { errorBar: 'iqr' }, kinds: ['cat'] },
+  { re: neg('error ?bars?|errors?|whiskers'), label: 'No error bars', patch: { errorBar: 'none' }, kinds: ['cat', 'xy'] },
+  { re: /error bars? (up|above)( only)?|only (the )?(top|upper)|one[\s-]?sided error/, label: 'Error bars above only', patch: { errorDirection: 'up' }, kinds: ['cat'] },
+  { re: /error bars? (both|up and down)|two[\s-]?sided error/, label: 'Error bars both ways', patch: { errorDirection: 'both' }, kinds: ['cat'] },
+  { re: /tukey whiskers|1\.5 ?iqr|outliers? as points/, label: 'Whiskers: Tukey (1.5 × IQR)', patch: { whiskers: 'tukey' }, kinds: ['cat'] },
+  { re: /whiskers? (to )?min.?max|min.?max whiskers/, label: 'Whiskers: min to max', patch: { whiskers: 'minmax' }, kinds: ['cat'] },
+  // ---- points
+  { re: neg('points|dots|symbols|individual values|data points'), label: 'Hide the individual points', patch: { showPoints: false }, kinds: ['cat'] },
+  { re: /^(show|add|with|plot) (the )?(individual )?(points|dots|data points|values)|points on (the )?bars|dots on (the )?bars/, label: 'Show the individual points', patch: { showPoints: true }, kinds: ['cat'] },
+  { re: /narrow|column scatter|points in a (line|column)|tidy points|aligned points/, label: 'Points in a narrow column', patch: { pointSpread: 'column' }, kinds: ['cat'] },
+  { re: /swarm|no overlap|spread (out )?(the )?points|jitter/, label: 'Points spread without overlap', patch: { pointSpread: 'swarm' }, kinds: ['cat'] },
+  { re: /black (points|dots|symbols)|points? (in )?black/, label: 'Black points', patch: { pointColor: 'black' }, kinds: ['cat', 'xy'] },
+  { re: /white (points|dots)|points? (in )?white/, label: 'White points', patch: { pointColor: 'white' }, kinds: ['cat', 'xy'] },
+  { re: /points? (the )?same colou?r|colou?red (points|dots)|points? match/, label: 'Points the colour of their data set', patch: { pointColor: 'match' }, kinds: ['cat', 'xy'] },
+  { re: /darker points|points? darker/, label: 'Darker points', patch: { pointColor: 'darker' }, kinds: ['cat'] },
+  { re: /(bigger|larger) (points|dots|symbols)|(points|dots|symbols) (bigger|larger)|increase point size/, label: 'Bigger points', patch: (g) => ({ pointSize: scale(g.pointSize, true) }), kinds: ['cat', 'xy', 'multivar'] },
+  { re: /(smaller|tiny) (points|dots|symbols)|(points|dots|symbols) smaller|decrease point size/, label: 'Smaller points', patch: (g) => ({ pointSize: scale(g.pointSize, false) }), kinds: ['cat', 'xy', 'multivar'] },
+  { re: /point size\s*(\d+(?:[.,]\d+)?)|(?:points|dots|symbols) (?:size )?(\d+(?:[.,]\d+)?)\s*(?:px|pt)?$/, label: 'Point size', patch: (_g, t) => { const v = numIn(t, /(\d+(?:[.,]\d+)?)/); return v ? { pointSize: v } : null; }, kinds: ['cat', 'xy', 'multivar'] },
+  { re: /label (the )?points|point labels|number the points|show row numbers/, label: 'Label each point with its row number', patch: { pointLabels: 'row' }, kinds: ['column'] },
+  { re: neg('point labels|labels on points'), label: 'No labels on points', patch: { pointLabels: 'none' }, kinds: ['column'] },
+  // ---- bars
+  { re: /outline|hollow|unfilled|empty bars|no fill|white bars/, label: 'Outlined bars', patch: { fillMode: 'outline' }, kinds: ['cat'] },
+  { re: /\bfilled\b|solid bars|fill (the )?bars/, label: 'Filled bars', patch: { fillMode: 'filled' }, kinds: ['cat'] },
+  { re: /transparent|see[\s-]?through|lighter bars|faded|pale bars/, label: 'Half-transparent fill', patch: { fillOpacity: 0.5 }, kinds: ['cat'] },
+  { re: /opaque|full colou?r/, label: 'Opaque fill', patch: { fillOpacity: 1 }, kinds: ['cat'] },
+  { re: /(wider|thicker|fatter) bars|bars? (wider|thicker|fatter)/, label: 'Wider bars', patch: (g) => ({ barWidth: Math.min(0.95, +(g.barWidth + 0.12).toFixed(2)) }), kinds: ['cat'] },
+  { re: /(narrower|thinner|slimmer) bars|bars? (narrower|thinner|slimmer)/, label: 'Narrower bars', patch: (g) => ({ barWidth: Math.max(0.2, +(g.barWidth - 0.12).toFixed(2)) }), kinds: ['cat'] },
+  { re: /black (border|outline)s?|borders? black/, label: 'Black borders', patch: { borderColor: 'black' }, kinds: ['cat'] },
+  { re: /(colou?red|matching) (border|outline)s?|borders? (the )?same colou?r/, label: 'Borders the colour of the bars', patch: { borderColor: 'match' }, kinds: ['cat'] },
+  { re: /bars? (start|from) (at )?(the )?(bottom|axis)/, label: 'Bars start at the bottom of the axis', patch: { barBase: 'axis' }, kinds: ['cat'] },
+  { re: /bars? (start|from) (at )?(zero|0)/, label: 'Bars start at zero', patch: { barBase: 'zero' }, kinds: ['cat'] },
+  // ---- lines
+  { re: /(thicker|bolder|heavier) lines|lines? (thicker|bolder)/, label: 'Thicker lines', patch: (g) => ({ lineWidth: scale(g.lineWidth, true, 1.4) }) },
+  { re: /(thinner|finer|lighter) lines|lines? (thinner|finer)|hairline/, label: 'Thinner lines', patch: (g) => ({ lineWidth: scale(g.lineWidth, false, 1.4) }) },
+  { re: /connect (the )?means|join (the )?means|line through (the )?means|link (the )?means/, label: 'Connect the means', patch: { connectMeans: true, connectMeansChosen: true }, kinds: ['cat'] },
+  { re: neg('connect(ing)? (means|lines?)|lines? between means'), label: 'Don’t connect the means', patch: { connectMeans: false, connectMeansChosen: true }, kinds: ['cat'] },
+  { re: /connect (the )?points|join (the )?points|lines? between points/, label: 'Connect the points', patch: { connect: true }, kinds: ['xy'] },
+  { re: /zero line|line at (y ?= ?)?0|line at zero|baseline at 0|horizontal line at 0/, label: 'Line at Y = 0', patch: { zeroLine: true }, kinds: ['cat'] },
+  { re: neg('zero line|line at (y ?= ?)?0|line at zero'), label: 'No line at Y = 0', patch: { zeroLine: false }, kinds: ['cat'] },
+  { re: /dotted (zero|0) line|dashed (zero|0) line/, label: 'Dotted line at Y = 0', patch: { zeroLine: true, zeroLineStyle: 'dotted' }, kinds: ['cat'] },
+  // ---- significance
+  { re: /p[\s-]?values?|exact p|numbers? instead of stars/, label: 'Show P values', patch: { sigStyle: 'p', showSig: true }, kinds: ['cat'] },
+  { re: /stars? and p|both stars/, label: 'Show stars and P values', patch: { sigStyle: 'both', showSig: true }, kinds: ['cat'] },
+  { re: /\bstars?\b|asterisks?/, label: 'Show stars', patch: { sigStyle: 'stars', showSig: true }, kinds: ['cat'] },
+  { re: /letters|cld|compact letter|a b c labels/, label: 'Compact letters instead of brackets', patch: { sigMode: 'letters', showSig: true }, kinds: ['cat'] },
+  { re: /brackets?|bars? for significance|significance lines/, label: 'Significance brackets', patch: { sigMode: 'brackets', showSig: true }, kinds: ['cat'] },
+  { re: /show (the )?significance|show stats|add significance|significance on (the )?graph/, label: 'Show significance on the graph', patch: { showSig: true }, kinds: ['cat'] },
+  { re: neg('significance|stats|stars|brackets|p values'), label: 'Hide significance', patch: { showSig: false }, kinds: ['cat'] },
+  { re: /show ns|not significant|label ns/, label: 'Show “ns”', patch: { showNs: true }, kinds: ['cat'] },
+  { re: neg('ns\\b|not significant'), label: 'Hide “ns”', patch: { showNs: false }, kinds: ['cat'] },
+  // ---- labels on the graph
+  { re: /show (the )?n\b|sample size|number of (animals|mice|subjects|values)|n ?= ?on/, label: 'Show n above each column', patch: { valueLabels: 'n' }, kinds: ['cat'] },
+  { re: /show (the )?means? values|label (the )?means|mean values? (on|above)/, label: 'Show mean values', patch: { valueLabels: 'mean' }, kinds: ['cat'] },
+  { re: /show (the )?medians?|label (the )?medians/, label: 'Show median values', patch: { valueLabels: 'median' }, kinds: ['cat'] },
+  { re: neg('value labels|numbers above|n labels|means? labels'), label: 'No value labels', patch: { valueLabels: 'none' }, kinds: ['cat'] },
+  // ---- legend
+  { re: neg('legend|key'), label: 'Hide the legend', patch: { showLegend: false } },
+  { re: /legend (at |in |to )?(the )?top[\s-]?left/, label: 'Legend top left', patch: { showLegend: true, legendPos: { x: 0.03, y: 0.02 } } },
+  { re: /legend (at |in |to )?(the )?top[\s-]?right|legend inside/, label: 'Legend top right', patch: { showLegend: true, legendPos: { x: 0.62, y: 0.02 } } },
+  { re: /legend (on |to )?(the )?right|legend outside/, label: 'Legend to the right of the graph', patch: { showLegend: true, legendPos: null } },
+  { re: /legend (box|border|frame)|box (around|behind) (the )?legend/, label: 'Box around the legend', patch: { showLegend: true, legendBox: true } },
+  { re: /(show|add) (a |the )?legend|^legend$/, label: 'Show the legend', patch: { showLegend: true } },
+  // ---- axes
+  { re: /log.*\b(y|axis|scale)\b|log scale|logarithmic|log10|log ?y/, label: 'Logarithmic Y axis', patch: { yLog: true } },
+  { re: /linear (y|axis|scale)|no log|not log|normal scale/, label: 'Linear Y axis', patch: { yLog: false } },
+  { re: /log ?x|log.*x[\s-]?axis|log(arithmic)? (dose|concentration)/, label: 'Logarithmic X axis', patch: { xLog: true }, kinds: ['xy'] },
+  { re: /linear x|x[\s-]?axis linear/, label: 'Linear X axis', patch: { xLog: false }, kinds: ['xy'] },
+  { re: /(start|begin)s? (the )?(y[\s-]?axis )?at (zero|0)|y (axis )?from (zero|0)|include zero/, label: 'Y axis starts at 0', patch: { yMin: 0 } },
+  { re: /auto(matic)? (y )?(axis|range|scale)|reset (the )?axis|fit (the )?axis/, label: 'Automatic axis range', patch: { yMin: null, yMax: null, yTick: null } },
+  { re: /y (?:axis )?(?:range|from)?\s*(-?\d+(?:[.,]\d+)?)\s*(?:to|-|–|until)\s*(-?\d+(?:[.,]\d+)?)/, label: 'Y axis range', patch: (_g, t) => { const m = t.match(/(-?\d+(?:[.,]\d+)?)\s*(?:to|-|–|until)\s*(-?\d+(?:[.,]\d+)?)/); return m ? { yMin: Number(m[1].replace(',', '.')), yMax: Number(m[2].replace(',', '.')) } : null; } },
+  { re: /x (?:axis )?(?:range|from)\s*(-?\d+(?:[.,]\d+)?)\s*(?:to|-|–)\s*(-?\d+(?:[.,]\d+)?)/, label: 'X axis range', patch: (_g, t) => { const m = t.match(/(-?\d+(?:[.,]\d+)?)\s*(?:to|-|–)\s*(-?\d+(?:[.,]\d+)?)/); return m ? { xMin: Number(m[1]), xMax: Number(m[2]) } : null; }, kinds: ['xy'] },
+  { re: /(?:y )?ticks? (?:every|each|at|of|spacing)\s*(\d+(?:[.,]\d+)?)|(?:y )?steps? of\s*(\d+(?:[.,]\d+)?)|interval\s*(\d+(?:[.,]\d+)?)/, label: 'Y ticks', patch: (_g, t) => { const v = numIn(t, /(\d+(?:[.,]\d+)?)/); return v ? { yTick: v } : null; } },
+  { re: /(\d+(?:[.,]\d+)?)\s*decimals?|decimals?\s*(\d+)/, label: 'Decimals on the Y axis', patch: (_g, t) => { const v = numIn(t, /(\d+)/); return v !== null ? { yDecimals: v } : null; } },
+  { re: /percent (sign|suffix)|add %|% (sign|on the axis)|y in percent/, label: 'Add % to the Y axis numbers', patch: { ySuffix: '%' } },
+  { re: /minor ticks/, label: 'Minor ticks on the Y axis', patch: { yMinor: true } },
+  { re: /(y )?(axis )?break|broken axis|cut (the )?axis/, label: 'Break in the Y axis', patch: (g, t) => { const m = t.match(/(-?\d+(?:[.,]\d+)?)\s*(?:to|-|–)\s*(-?\d+(?:[.,]\d+)?)/); return m ? { yBreak: { from: Number(m[1]), to: Number(m[2]) } } : g.yMax ? { yBreak: { from: g.yMax * 0.4, to: g.yMax * 0.7 } } : null; }, kinds: ['cat'] },
+  { re: neg('(y )?axis break|broken axis'), label: 'No break in the Y axis', patch: { yBreak: null }, kinds: ['cat'] },
+  { re: /(rotate|tilt|angle|slant)(ed)? (the )?(x )?labels?|labels? (at )?45|diagonal labels/, label: 'X labels at 45°', patch: { xLabelAngle: 45 }, kinds: ['cat'] },
+  { re: /labels? (at )?90|vertical labels/, label: 'X labels at 90°', patch: { xLabelAngle: 90 }, kinds: ['cat'] },
+  { re: /straight labels|horizontal labels|labels? (at )?0\b/, label: 'X labels straight', patch: { xLabelAngle: 0 }, kinds: ['cat'] },
+  { re: /grid ?lines?|gridlines|\bgrid\b/, label: 'Horizontal grid lines', patch: { grid: 'y' } },
+  { re: neg('grid ?lines?|gridlines|grid'), label: 'No grid lines', patch: { grid: 'none' } },
+  { re: /box around|frame|border around|closed axes|full box/, label: 'Frame around the plot', patch: { frame: true } },
+  { re: neg('frame|box around|border around'), label: 'No frame around the plot', patch: { frame: false } },
+  { re: /offset axes|separate(d)? axes|axes apart/, label: 'Offset axes', patch: { axisStyle: 'offset' } },
+  { re: /standard axes|axes touching|joined axes/, label: 'Standard axes', patch: { axisStyle: 'standard' } },
+  // ---- text and size
+  { re: /(bigger|larger) (text|font|labels|writing)|(text|font) (bigger|larger)|increase (the )?font/, label: 'Bigger text', patch: (g) => ({ fontSize: Math.round(g.fontSize * 1.15) }) },
+  { re: /(smaller) (text|font|labels|writing)|(text|font) smaller|decrease (the )?font/, label: 'Smaller text', patch: (g) => ({ fontSize: Math.max(6, Math.round(g.fontSize / 1.15)) }) },
+  { re: /font(?: size)?\s*(\d+)|(\d+)\s*(?:pt|point) (?:font|text)/, label: 'Font size', patch: (_g, t) => { const v = numIn(t, /(\d+)/); return v ? { fontSize: v } : null; } },
+  { re: /bold (titles|axis titles|labels)|titles? bold/, label: 'Bold titles', patch: { boldTitles: true } },
+  { re: /(plain|normal|not bold) titles|un-?bold/, label: 'Titles not bold', patch: { boldTitles: false } },
+  { re: neg('title'), label: 'Remove the graph title', patch: { title: '' } },
+  { re: /width\s*(\d+(?:[.,]\d+)?)\s*cm|(\d+(?:[.,]\d+)?)\s*cm wide/, label: 'Graph width', patch: (_g, t) => { const v = numIn(t, /(\d+(?:[.,]\d+)?)/); return v ? { widthCm: v } : null; } },
+  { re: /height\s*(\d+(?:[.,]\d+)?)\s*cm|(\d+(?:[.,]\d+)?)\s*cm (tall|high)/, label: 'Graph height', patch: (_g, t) => { const v = numIn(t, /(\d+(?:[.,]\d+)?)/); return v ? { heightCm: v } : null; } },
+  { re: /(\d+(?:[.,]\d+)?)\s*(?:x|×|by)\s*(\d+(?:[.,]\d+)?)\s*cm/, label: 'Graph size', patch: (_g, t) => { const m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:x|×|by)\s*(\d+(?:[.,]\d+)?)/); return m ? { widthCm: Number(m[1].replace(',', '.')), heightCm: Number(m[2].replace(',', '.')) } : null; } },
+  { re: /(make it |graph )?(bigger|larger)$|enlarge/, label: 'Bigger graph', patch: (g) => ({ widthCm: scale(g.widthCm, true, 1.2), heightCm: scale(g.heightCm, true, 1.2) }) },
+  { re: /(make it |graph )?smaller$|shrink/, label: 'Smaller graph', patch: (g) => ({ widthCm: scale(g.widthCm, false, 1.2), heightCm: scale(g.heightCm, false, 1.2) }) },
+  { re: /(make it |graph )?(wider)$/, label: 'Wider graph', patch: (g) => ({ widthCm: scale(g.widthCm, true, 1.2) }) },
+  { re: /(make it |graph )?(taller)$/, label: 'Taller graph', patch: (g) => ({ heightCm: scale(g.heightCm, true, 1.2) }) },
+  { re: /square (graph|plot|shape)/, label: 'Square graph', patch: (g) => ({ heightCm: g.widthCm }) },
+  // ---- colours
+  { re: /black and white|b ?& ?w|grey ?scale|gray ?scale|no colou?r|monochrome/, label: 'Shades of grey', patch: { palette: 'greys', colorOverrides: {} } },
+  { re: /colou?r[\s-]?blind|cvd|accessible colou?rs|okabe/, label: 'Colour-blind-safe colours (Okabe-Ito)', patch: { palette: 'okabe_ito', colorOverrides: {} } },
+  { re: /reset colou?rs|default colou?rs|palette colou?rs/, label: 'Palette colours (remove custom colours)', patch: { colorOverrides: {}, barOverrides: undefined } },
+  // ---- XY, survival, contingency
+  { re: /all (the )?(replicates|points|values)/, label: 'Plot every replicate', patch: { xyPoints: 'all' }, kinds: ['xy'] },
+  { re: /means? (only|and error)|mean of replicates|average (the )?replicates/, label: 'Plot the mean of replicates', patch: { xyPoints: 'mean' }, kinds: ['xy'] },
+  { re: /show (the )?(fit|curve)|draw (the )?(fit|curve)|fitted (line|curve)/, label: 'Show the fitted curve', patch: { showFit: true }, kinds: ['xy'] },
+  { re: neg('fit|curve|fitted line'), label: 'Hide the fitted curve', patch: { showFit: false }, kinds: ['xy'] },
+  { re: /confidence band|ci band|shaded (band|area)/, label: '95% confidence band', patch: { fitBand: 'ci', showCIBand: true }, kinds: ['xy', 'survival'] },
+  { re: /prediction band/, label: '95% prediction band', patch: { fitBand: 'pi' }, kinds: ['xy'] },
+  { re: neg('band|shading'), label: 'No band', patch: { fitBand: 'none', showCIBand: false }, kinds: ['xy', 'survival'] },
+  { re: /percent survival|survival in %|as percent/, label: 'Survival in percent', patch: { survPercent: true }, kinds: ['survival'] },
+  { re: /fraction survival|as fraction|proportion/, label: 'Survival as a fraction', patch: { survPercent: false }, kinds: ['survival'] },
+  { re: /censor(ed)? (marks|ticks)|show censor/, label: 'Show censored subjects', patch: { showCensor: true }, kinds: ['survival'] },
+  { re: neg('censor(ed)?( marks| ticks)?'), label: 'Hide censored subjects', patch: { showCensor: false }, kinds: ['survival'] },
+  { re: /at[\s-]?risk|number at risk|risk table/, label: 'Number at risk under the graph', patch: { showAtRisk: true }, kinds: ['survival'] },
+  { re: /percent(ages)?|as %|show %/, label: 'Show percentages', patch: { percent: true, pieLabels: 'percent' }, kinds: ['contingency', 'parts'] },
+  { re: /show (the )?values|counts/, label: 'Show values', patch: { pieLabels: 'value', percent: false }, kinds: ['contingency', 'parts'] }
+];
+
+function graphKind(sheet: Sheet): GKind[] {
+  const k = sheet.data.kind;
+  const cat = k === 'column' || k === 'grouped' || k === 'nested';
+  return ['any', ...(cat ? ['cat' as GKind] : []), k === 'nested' ? 'column' : (k as GKind)];
+}
+
+function graphIntents(t: string, text: string, sheet: Sheet): Intent[] {
+  const out: Intent[] = [];
+  const g = sheet.graph;
+  const kinds = graphKind(sheet);
+  // collect the matching rules; when a "no …/hide …" rule matches, its positive twin (same settings) is dropped
+  const hits: { r: GRule; p: Partial<GraphSpec> }[] = [];
+  for (const r of G) {
+    if (r.kinds && !r.kinds.some((k) => kinds.includes(k))) continue;
+    if (!r.re.test(t)) continue;
+    const p = typeof r.patch === 'function' ? r.patch(g, t) : r.patch;
+    if (p) hits.push({ r, p });
+  }
+  const isNeg = (r: GRule) => r.re.source.startsWith(NEG.slice(0, 8));
+  const negKeys = new Set(hits.filter((h) => isNeg(h.r)).map((h) => Object.keys(h.p).sort().join(',')));
+  for (const { r, p } of hits) {
+    if (!isNeg(r) && negKeys.has(Object.keys(p).sort().join(','))) continue;
+    let label = r.label;
+    if (/^(Point size|Font size|Graph width|Graph height|Y ticks|Decimals)/.test(label)) label += `: ${Object.values(p)[0]}`;
+    if (label === 'Y axis range' || label === 'X axis range' || label === 'Graph size') label += `: ${Object.values(p).join(' to ')}`;
+    out.push({ kind: 'graph', label, patch: p });
+    if (out.length >= 8) break;
+  }
+  // symbol shape: "triangles", "open circles", "square points"
+  if (/(point|dot|symbol|marker)s?|shape|^(use )?(open )?(circles?|squares?|triangles?|diamonds?|hexagons?|stars?)$/.test(t) && kinds.some((k) => k === 'cat' || k === 'xy')) {
+    const sh = SHAPES.find(([re]) => re.test(t));
+    if (sh) out.push({ kind: 'graph', label: `Points: ${sh[1].replace('-open', ' (open)').replace('-', ' ')}`, patch: { pointShape: sh[1] } });
+  }
+  const font = FONTS.find(([re]) => re.test(t));
+  if (font && /font|text|typeface|arial|helvetica|times|calibri|verdana|myriad/.test(t)) out.push({ kind: 'graph', label: `Font: ${font[1].split(',')[0].replace(/"/g, '')}`, patch: { fontFamily: font[1] } });
+  if (/journal|publication|paper style|nature style|clean look|neuroscience style/.test(t)) {
+    if (g.beforeJournal) out.push({ kind: 'graph', label: 'Switch Journal style off', patch: { ...g.beforeJournal, beforeJournal: undefined } });
+    else out.push({ kind: 'graph', label: 'Journal style (mean ± SEM, small black points, thin lines)', patch: { errorBar: 'sem', pointColor: 'black', pointSize: 4, pointSpread: 'column', borderColor: 'black', lineWidth: 1, fontSize: 11, zeroLine: true, barWidth: Math.min(g.barWidth, 0.6), showPoints: true, beforeJournal: { errorBar: g.errorBar, pointColor: g.pointColor, pointSize: g.pointSize, pointSpread: g.pointSpread, borderColor: g.borderColor, lineWidth: g.lineWidth, fontSize: g.fontSize, zeroLine: g.zeroLine, barWidth: g.barWidth, showPoints: g.showPoints } } });
+  }
+  // palettes by name: "palette ocean", "viridis", "use sunset colours"
+  const pal = allPalettes().find((p) => t.includes(p.label.toLowerCase()) || t.includes(p.name.toLowerCase().replace(/_/g, ' ')) || (t.includes('palette') && t.includes(p.name.toLowerCase())));
+  if (pal) out.push({ kind: 'graph', label: `Colours: ${pal.label}`, patch: { palette: pal.name, colorOverrides: {} } });
+  // colour of one data set: "Control grey", "make KO red", "colour Stable blue"
+  const COLS: Record<string, string> = { black: '#1a1a1a', grey: '#9e9e9e', gray: '#9e9e9e', white: '#ffffff', red: '#d1342b', blue: '#2f6fdb', 'light blue': '#7fb3ef', 'dark blue': '#1f3f8a', green: '#2e9d5b', 'light green': '#8fcf9b', 'dark green': '#1e6b3a', orange: '#e8862a', yellow: '#f2c230', purple: '#7a4fbf', pink: '#e26aa5', brown: '#8a5a3b', teal: '#1f9e9a', navy: '#1f2f6b', maroon: '#7a1f2b', magenta: '#c2338f', cyan: '#2bb3c9' };
+  const cname = Object.keys(COLS).sort((a, b) => b.length - a.length).find((c) => new RegExp(`\\b${c}\\b`).test(t));
+  if (cname) {
+    const names = seriesNames(sheet.data);
+    const hit = names.filter((n) => n && t.includes(n.toLowerCase()));
+    if (hit.length) out.push({ kind: 'graph', label: `${hit.join(' and ')} ${cname}`, patch: { colorOverrides: { ...g.colorOverrides, ...Object.fromEntries(hit.map((n) => [n, COLS[cname]])) } } });
+    else if (/all|every|bars?|everything/.test(t)) out.push({ kind: 'graph', label: `All data sets ${cname}`, patch: { colorOverrides: Object.fromEntries(names.map((n) => [n, COLS[cname]])) } });
+  }
+  // titles: "title Social memory", "y axis: Time (s)", "x label Day"
+  const title = text.match(/^(?:graph\s+|main\s+)?title(?:\s+is|\s+to)?[:\s]+(.+)$/i); if (title) out.push({ kind: 'graph', label: `Graph title “${title[1]}”`, patch: { title: title[1] } });
+  const yt = text.match(/^(?:y[\s-]?(?:axis)?\s*(?:title|label|name)?|y label)(?:\s+is|\s+to)?[:\s]+(.+)$/i); if (yt && !/^\s*(-?\d|range|from|log|axis)/i.test(yt[1])) out.push({ kind: 'graph', label: `Y axis title “${yt[1]}”`, patch: { yTitle: yt[1] } });
+  const xt = text.match(/^(?:x[\s-]?(?:axis)?\s*(?:title|label|name)?|x label)(?:\s+is|\s+to)?[:\s]+(.+)$/i); if (xt && !/^\s*(-?\d|range|from|log|axis)/i.test(xt[1])) out.push({ kind: 'graph', label: `X axis title “${xt[1]}”`, patch: { xTitle: xt[1] } });
+  const ymax = text.match(/y\s*(?:max|maximum|up to|to)\s*(-?\d+(?:[.,]\d+)?)/i); if (ymax && !/\d\s*(to|-)\s*\d/.test(t)) out.push({ kind: 'graph', label: `Y axis up to ${ymax[1]}`, patch: { yMax: Number(ymax[1].replace(',', '.')) } });
+  const ymin = text.match(/y\s*(?:min|minimum|from)\s*(-?\d+(?:[.,]\d+)?)/i); if (ymin && !/\d\s*(to|-)\s*\d/.test(t)) out.push({ kind: 'graph', label: `Y axis from ${ymin[1]}`, patch: { yMin: Number(ymin[1].replace(',', '.')) } });
+  return out;
+}

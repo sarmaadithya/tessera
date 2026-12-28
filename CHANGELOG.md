@@ -1,0 +1,56 @@
+# Changelog
+
+All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
+
+## [1.0.0] – first public release
+
+Tessera is now open source under the GPL-3.0-or-later. It is private by design: no AI, no accounts and no data collection, and your data never leaves your computer (see PRIVACY.md).
+
+### Statistics
+- Comparisons of groups: t tests (unpaired, Welch, paired, one-sample), Mann-Whitney, Wilcoxon; one-way, two-way and three-way ANOVA; repeated measures with Geisser-Greenhouse correction; Kruskal-Wallis and Friedman with Dunn's test.
+- Aligned rank transform (ART) ANOVA: a nonparametric two-way ANOVA, also with repeated measures. Results match the ARTool package.
+- Normality of the residuals and a QQ plot under every two-way ANOVA. QQ plots for every group in normality results.
+- Grouped tables with one row or one column run column tests: one-sample, paired, repeated-measures ANOVA.
+- Multiple t tests per row: choose the pairs of data sets (or "pair by name", e.g. Stable vs Moving), with Wilcoxon and Mann-Whitney versions. Each pair is corrected across rows.
+- One-sample t and Wilcoxon tests for every group in every row of a grouped table, and normality tests per cell.
+- Repeated-measures post tests that don't assume sphericity (separate paired t tests with Holm or Bonferroni), and a warning when sphericity is badly violated.
+- Linear and generalised linear (mixed) models through a guided model builder; 60 curve-fit equations with global fitting; simulation and Monte Carlo power.
+- Suggested tests for each table, from its layout, names and values. Nothing runs until you choose.
+
+### Graphs and figures
+- Significance symbols with editable cut-offs (default * P ≤ 0.05 … **** P ≤ 0.0001), ≤ or <, adjusted or unadjusted P for multiple comparisons, # for tests against a value and * between groups, and a key you can place on the graph.
+- Images in figures can have panel letters. Letters are also exported to PowerPoint.
+- "Connect means" is off by default.
+
+### Reproducible exports
+- Exporting a graph also saves an R script beside it: the data as entered, the statistics shown with the graph (with the results Tessera reported, for comparison) and the ggplot2 code. Exporting a figure saves one script per graph plus `figure.R`, which places them on the page with panel letters.
+
+### Design
+- A calmer "liquid glass" look: translucent panels with soft light edges over a gentle colour field, one set of rounded corners, quiet toolbars, in light and dark mode.
+- Result cards lead with the answer: a plain-language headline, a P value badge (coloured when significant, with its stars), statistics set as journals print them (italic F, t, P; aligned digits; significant values picked out) and per-group results in two tidy columns.
+- The graph now sits below the table by default; side by side is one click away and remembered.
+
+### Data and interface
+- Updates: checks GitHub once a day (can be switched off). Windows installs new versions on restart; macOS shows a download link.
+- The command bar understands many more requests: graph types, error bars, points and shapes, axes and ranges, ticks, labels, legend, significance, colours of named data sets, fonts and sizes, plus more analyses for grouped and multiple-variable tables.
+- Quick Tour on first use (and under Help), and a short intro video that fills the window (or the screen).
+- Paste transposed (⇧⌘V or right-click) and Transpose when pasting. Numbers with decimal commas or thousands separators (such as 4,5 or 1.234,5) paste correctly, as do Excel's Mac line endings and semicolon-separated text.
+- Right-click menus on table cells and on every part of a graph.
+- Format a single bar: its own colour, border, fill pattern (hatching, dots), outline, and point colour, shape and size.
+- Text boxes open ready for typing where they are placed, and Delete removes them.
+- The graph can be shown below the table (⌘4).
+- Result cards can be reordered (drag or right-click).
+- Add to figure asks which figure.
+- "Use R's version of this graph instead" (code mode) runs the R code when ticked. That code now draws every kind of graph the way Tessera does: bar, dot, box and mean-with-error graphs are rebuilt from the data step by step; violins, before-after, histograms, QQ, estimation, heat maps, stacked and horizontal bars, broken axes, XY fits, survival curves, pies and multiple-variable graphs are drawn shape by shape from Tessera's layout. Exported R scripts use the same code.
+- Reorder experiments by dragging them in the sidebar.
+- Dark mode throughout (tables, results, panels).
+
+### Acknowledgements
+- Every bundled R package and JavaScript library, with authors, licences and each project’s preferred citation (and how to cite R), full licence texts, plus the colour palettes (with the attribution ColorBrewer’s licence requires) and statistical methods used: in the app (⋯ → Acknowledgements, the Tessera/Help menu, and the home screen) and in ACKNOWLEDGEMENTS.md.
+
+### Security
+- Model formulas, custom equations and model families read from project files are checked, so a file cannot run other R code.
+- SheetJS updated to 0.20.3 (fixes two published vulnerabilities in the npm version). Dependencies audited: no known vulnerabilities.
+
+### Removed
+- Opening files from other graphing programs. Tessera opens `.tessera` projects and imports data from CSV and Excel.

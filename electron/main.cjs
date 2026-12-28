@@ -1,0 +1,379 @@
+// Electron main process: window, R engine, file dialogs and PDF export.
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, clipboard, nativeImage, nativeTheme, net } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+const isDev = !!process.env.VITE_DEV_SERVER_URL;
+const engineDir = app.isPackaged ? path.join(process.resourcesPath, 'engine') : path.join(__dirname, '..', 'engine');
+const { REngine } = require(path.join(engineDir, 'rbridge.cjs'));
+
+// A copy of R can later be bundled inside the app at Resources/R; until then the system R is used.
+const engine = new REngine({ engineDir, bundledRDirs: app.isPackaged ? [path.join(process.resourcesPath, 'R')] : [] });
+
+// Automated smoke test: TESSERA_SMOKE_OUT=/some/dir writes exports there without dialogs, then quits.
+const smokeOut = process.env.TESSERA_SMOKE_OUT;
+// files the user chose in a save dialog: R scripts may be written next to these, and nowhere else
+const chosenPaths = new Set();
+async function askSavePath(opts) {
+  const r = smokeOut ? { canceled: false, filePath: path.join(smokeOut, path.basename(opts.defaultPath)) } : await dialog.showSaveDialog(win, opts);
+  if (!r.canceled && r.filePath) chosenPaths.add(r.filePath);
+  return r;
+}
+
+let win;
+// The window opens at 1190 × 775 (Adithya's chosen size), centred; after that, at whatever size and place it was last closed.
+const DEFAULT_SIZE = { width: 1190, height: 775 };
+const boundsFile = () => path.join(app.getPath('userData'), 'window.json');
+function savedBounds() {
+  try {
+    const b = JSON.parse(fs.readFileSync(boundsFile(), 'utf8'));
+    const { screen } = require('electron');
+    // only reuse it if it still fits on a connected screen
+    const area = screen.getDisplayMatching(b).workArea;
+    if (b.width >= 1000 && b.height >= 640 && b.x >= area.x - 50 && b.y >= area.y - 50 && b.x + b.width <= area.x + area.width + 50 && b.y + b.height <= area.y + area.height + 50) return b;
+  } catch { /* first start */ }
+  return null;
+}
+function createWindow() {
+  const sb = smokeOut ? null : savedBounds();
+  win = new BrowserWindow({
+    ...(sb ?? DEFAULT_SIZE),
+    minWidth: 1000,
+    minHeight: 640,
+    title: 'Tessera',
+    // macOS look: content runs under the title bar (traffic lights inset into our toolbar), and the window
+    // background is the system's translucent material, which shows through the sidebar and toolbar
+    ...(process.platform === 'darwin'
+      ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 }, vibrancy: 'sidebar', visualEffectState: 'followWindow', backgroundColor: '#00000000', transparent: false }
+      : { backgroundColor: '#f3f4f7' }),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  if (isDev) win.loadURL(process.env.VITE_DEV_SERVER_URL);
+  else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  win.webContents.on('did-finish-load', () => { if (pendingOpen) { win.webContents.send('open-content', pendingOpen); pendingOpen = null; } });
+  win.on('close', (e) => {
+    try { if (!smokeOut && !win.isFullScreen() && !win.isMinimized()) fs.writeFileSync(boundsFile(), JSON.stringify(win.isMaximized() ? win.getNormalBounds() : win.getBounds())); } catch { /* ignore */ }
+    if (!docDirty || smokeOut) return;
+    const c = dialog.showMessageBoxSync(win, { type: 'warning', buttons: ['Quit without saving', 'Cancel'], defaultId: 1, cancelId: 1, message: 'You have unsaved changes.', detail: 'Your work is also kept in an autosave, offered for recovery the next time you open Tessera.' });
+    if (c === 1) e.preventDefault();
+  });
+  if (smokeOut) win.webContents.once('did-finish-load', () => runSmoke().catch((e) => { console.error('SMOKE FAIL', e); app.exit(1); }));
+  // links open in the system browser, web addresses only
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+}
+
+ipcMain.handle('r:status', async () => {
+  try { return await engine.start(); } catch (e) { return { ready: false, error: e.message, rscript: engine.status.rscript }; }
+});
+ipcMain.handle('r:call', async (_e, cmd, args) => {
+  try { return { ok: true, result: await engine.call(cmd, args) }; } catch (e) { return { ok: false, error: e.message }; }
+});
+
+// ---- recent projects, shown on the home screen (kept in the app's own settings folder)
+const recentFile = () => path.join(app.getPath('userData'), 'recent.json');
+function readRecent() { try { return JSON.parse(fs.readFileSync(recentFile(), 'utf8')).filter((r) => r && typeof r.path === 'string'); } catch { return []; } }
+function addRecent(p) {
+  try {
+    const list = [{ path: p, name: path.basename(p), time: Date.now() }, ...readRecent().filter((r) => r.path !== p)].slice(0, 24);
+    fs.writeFileSync(recentFile(), JSON.stringify(list));
+    app.addRecentDocument(p);
+  } catch { /* not critical */ }
+}
+ipcMain.handle('recent:list', async () => readRecent().filter((r) => fs.existsSync(r.path)).map((r) => ({ ...r, modified: fs.statSync(r.path).mtimeMs })));
+ipcMain.handle('theme:set', (_e, t) => { nativeTheme.themeSource = t === 'dark' ? 'dark' : t === 'light' ? 'light' : 'system'; return true; });
+
+// live links: re-read a CSV/Excel file whenever it changes on disk
+const watchers = new Map();
+ipcMain.handle('link:watch', (e, p) => {
+  if (!p || watchers.has(p)) return !!p;
+  try {
+    let timer = null;
+    const w = fs.watch(p, () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        try { const buf = fs.readFileSync(p); e.sender.send('link:changed', { path: p, base64: buf.toString('base64'), mtime: fs.statSync(p).mtimeMs }); } catch { /* file being replaced */ }
+      }, 400);
+    });
+    watchers.set(p, w);
+    return true;
+  } catch { return false; }
+});
+ipcMain.handle('link:read', (_e, p) => { try { const buf = fs.readFileSync(p); return { base64: buf.toString('base64'), mtime: fs.statSync(p).mtimeMs }; } catch (err) { return { error: String(err.message || err) }; } });
+ipcMain.handle('link:pick', async () => {
+  const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'Data files', extensions: ['csv', 'tsv', 'txt', 'xlsx', 'xls'] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const p = r.filePaths[0]; const buf = fs.readFileSync(p);
+  return { path: p, name: path.basename(p), base64: buf.toString('base64'), mtime: fs.statSync(p).mtimeMs };
+});
+
+ipcMain.handle('recent:remove', async (_e, p) => { try { fs.writeFileSync(recentFile(), JSON.stringify(readRecent().filter((r) => r.path !== p))); } catch { /* ignore */ } return true; });
+// opens a file from the recent list only (the page cannot ask for arbitrary paths)
+ipcMain.handle('recent:open', async (_e, p) => {
+  if (!readRecent().some((r) => r.path === p) || !fs.existsSync(p)) return null;
+  addRecent(p);
+  return { name: path.basename(p), base64: fs.readFileSync(p).toString('base64') };
+});
+
+ipcMain.handle('file:save', async (_e, { defaultName, content, encoding, filters }) => {
+  const r = await askSavePath({ defaultPath: defaultName, filters });
+  if (r.canceled || !r.filePath) return null;
+  fs.writeFileSync(r.filePath, encoding === 'base64' ? Buffer.from(content, 'base64') : content);
+  if (r.filePath.endsWith('.tessera')) addRecent(r.filePath);
+  return r.filePath;
+});
+
+ipcMain.handle('file:read-binary', async (_e, { filters }) => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters });
+  if (r.canceled || !r.filePaths.length) return null;
+  if (/\.tessera$/i.test(r.filePaths[0])) addRecent(r.filePaths[0]);
+  return { name: path.basename(r.filePaths[0]), base64: fs.readFileSync(r.filePaths[0]).toString('base64') };
+});
+
+// R code exported with a graph or figure: plain file names, written beside (or in a folder beside) a file the user just saved
+ipcMain.handle('file:write-beside', (_e, { basePath, folder, files }) => {
+  if (!chosenPaths.has(basePath)) return { error: 'not a saved file' };
+  const clean = (n) => String(n).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^\.+/, '').slice(0, 120) || 'file';
+  let dir = path.dirname(basePath);
+  if (folder) { dir = path.join(dir, clean(folder)); fs.mkdirSync(dir, { recursive: true }); }
+  const written = [];
+  for (const f of files || []) { const p = path.join(dir, clean(f.name)); fs.writeFileSync(p, String(f.content ?? '')); written.push(p); }
+  return { dir, written };
+});
+ipcMain.handle('clipboard:read-text', () => clipboard.readText());
+ipcMain.handle('clipboard:write-text', (_e, t) => { clipboard.writeText(String(t ?? '')); return true; });
+ipcMain.handle('clipboard:image', (_e, b64) => { clipboard.writeImage(nativeImage.createFromBuffer(Buffer.from(b64, 'base64'))); return true; });
+
+let docDirty = false;
+ipcMain.on('doc:dirty', (_e, d) => { docDirty = !!d; if (win) win.setDocumentEdited(docDirty); });
+
+// Double-clicking a .tessera file in Finder, or choosing one from File ▸ Open Recent
+let pendingOpen = null;
+function openPath(p) {
+  try {
+    const f = p.endsWith('.tessera') ? { path: p, name: path.basename(p), content: fs.readFileSync(p, 'utf8') } : { path: p, name: path.basename(p), base64: fs.readFileSync(p).toString('base64') };
+    addRecent(p);
+    if (win && !win.webContents.isLoading()) win.webContents.send('open-content', f); else pendingOpen = f;
+  } catch (e) { dialog.showErrorBox('Could not open file', String(e)); }
+}
+app.on('open-file', (e, p) => { e.preventDefault(); openPath(p); });
+
+// Windows and Linux: double-clicking a project while Tessera is open starts a second copy; hand the file to the first one
+if (process.platform !== 'darwin' && !process.env.TESSERA_SMOKE_OUT) {
+  if (!app.requestSingleInstanceLock()) app.quit();
+  else app.on('second-instance', (_e, argv) => {
+    const f = argv.find((a) => /\.tessera$/i.test(a));
+    if (f) openPath(f);
+    if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+  });
+}
+
+function buildMenu() {
+  const send = (a) => () => win && win.webContents.send('menu', a);
+  const template = [
+    ...(process.platform === 'darwin' ? [{ label: app.name, submenu: [
+      { role: 'about', label: 'About Tessera' }, { label: 'Check for Updates…', click: () => checkForUpdates(true) }, { label: 'Acknowledgements…', click: send('acknowledgements') }, { type: 'separator' },
+      { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }] : []),
+    { label: 'File', submenu: [
+      { label: 'New Data Table…', accelerator: 'CmdOrCtrl+N', click: send('new') },
+      { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: send('open') },
+      { label: 'Home', accelerator: 'CmdOrCtrl+Shift+H', click: send('home') },
+      { role: 'recentDocuments', submenu: [{ role: 'clearRecentDocuments' }] },
+      { type: 'separator' },
+      { label: 'Save', accelerator: 'CmdOrCtrl+S', click: send('save') },
+      { label: 'Import CSV or Excel…', accelerator: 'CmdOrCtrl+I', click: send('import') },
+      { label: 'Object Exploration from Tracking Files…', click: send('tracking') },
+      { label: 'Share as Read-Only Web Page…', click: send('share') },
+      { type: 'separator' },
+      { label: 'Copy Graph as Picture', accelerator: 'CmdOrCtrl+Shift+C', click: send('copy-graph') },
+      { type: 'separator' },
+      { role: 'close' },
+      ...(process.platform === 'darwin' ? [] : [{ type: 'separator' }, { role: 'about', label: 'About Tessera' }, { role: 'quit', label: 'Exit' }]),
+    ] },
+    { label: 'Edit', submenu: [
+      { label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: send('undo') },
+      { label: 'Redo', accelerator: 'Shift+CmdOrCtrl+Z', click: send('redo') },
+      { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' },
+      { label: 'Paste Transposed', accelerator: 'Shift+CmdOrCtrl+V', click: send('paste-transposed') },
+      { role: 'selectAll' }
+    ] },
+    { label: 'Analyze', submenu: [
+      { label: 'Analyze This Table…', click: send('analyze') },
+      { type: 'separator' },
+      { label: 'Transform…', click: send('transform') },
+      { label: 'Normalize…', click: send('normalize') },
+      { label: 'Identify Outliers…', click: send('outliers') },
+      { label: 'Remove Baseline…', click: send('baseline') },
+      { label: 'Smooth, Differentiate or Integrate…', click: send('curve') },
+      { label: 'Transpose…', click: send('transpose') },
+      { type: 'separator' },
+      { label: 'Simulate Data / Monte Carlo…', click: send('simulate') },
+      { label: 'Power and Sample Size…', click: send('power') },
+      { label: 'Correct P Values Across Analyses…', click: send('adjust') },
+      { label: 'Write Methods Paragraph', click: send('methods') },
+      { type: 'separator' },
+      { label: 'R Console', accelerator: 'CmdOrCtrl+Shift+R', click: send('rconsole') }
+    ] },
+    { label: 'Insert', submenu: [
+      { label: 'New Layout (Figure)', click: send('layout') }
+    ] },
+    { label: 'View', submenu: [
+      { label: 'Command Bar…', accelerator: 'CmdOrCtrl+K', click: send('command') },
+      { label: 'Toggle Sidebar', accelerator: 'CmdOrCtrl+Alt+S', click: send('sidebar') },
+      { type: 'separator' },
+      { label: 'Data and Graph', accelerator: 'CmdOrCtrl+1', click: send('view-split') },
+      { label: 'Data Only', accelerator: 'CmdOrCtrl+2', click: send('view-data') },
+      { label: 'Graph and Results Only', accelerator: 'CmdOrCtrl+3', click: send('view-graph') },
+      { label: 'Graph Below Data', accelerator: 'CmdOrCtrl+4', click: send('view-stack') },
+      { label: 'Experiment Notes', accelerator: 'CmdOrCtrl+Shift+N', click: send('notes') },
+      { type: 'separator' },
+      { label: 'Appearance', submenu: [
+        { label: 'Light', click: send('theme-light') }, { label: 'Dark', click: send('theme-dark') }, { label: 'Match Mac', click: send('theme-auto') }
+      ] },
+      { type: 'separator' }, { role: 'togglefullscreen' }, ...(isDev ? [{ role: 'toggleDevTools' }] : [])
+    ] },
+    { role: 'windowMenu' },
+    { role: 'help', submenu: [
+      { label: 'Quick Tour of Tessera', click: send('tour') },
+      { label: 'Check for Updates…', click: () => checkForUpdates(true) },
+      { label: 'Watch the Short Video', click: send('video') },
+      { type: 'separator' },
+      { label: 'Acknowledgements…', click: send('acknowledgements') }] }
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+ipcMain.handle('file:open', async (_e, { filters }) => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters });
+  if (r.canceled || !r.filePaths.length) return null;
+  const p = r.filePaths[0];
+  return { path: p, name: path.basename(p), content: fs.readFileSync(p, 'utf8') };
+});
+
+// Vector PDF export: render the SVG in a hidden window and print it at the exact graph size.
+ipcMain.handle('export:pdf', async (_e, { svg, widthPx, heightPx, defaultName }) => {
+  const r = await askSavePath({ defaultPath: defaultName, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (r.canceled || !r.filePath) return null;
+  const pdfWin = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
+  const html = `<!doctype html><html><head><style>@page{size:${widthPx}px ${heightPx}px;margin:0}html,body{margin:0;padding:0}svg{display:block}</style></head><body>${svg}</body></html>`;
+  await pdfWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  const data = await pdfWin.webContents.printToPDF({
+    printBackground: true,
+    preferCSSPageSize: true,
+    margins: { marginType: 'none' }
+  });
+  pdfWin.destroy();
+  fs.writeFileSync(r.filePath, data);
+  return r.filePath;
+});
+
+async function runSmoke() {
+  const js = (code) => win.webContents.executeJavaScript(code);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await wait(4000);
+  // the first-run tour would sit over the window: mark it seen and close it
+  await js(`localStorage.setItem('tessera.tourSeen', '1'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); true`);
+  await wait(500);
+  const status = await js('window.tessera.rStatus()');
+  console.log('SMOKE R status:', JSON.stringify(status));
+  fs.writeFileSync(path.join(smokeOut, 'window0.png'), (await win.webContents.capturePage()).toPNG());
+  console.log('SMOKE view:', await js(`document.querySelector('.segmented .on')?.textContent + ' | ' + document.querySelector('.main')?.innerText.slice(0, 200).replace(/\\n/g, ' / ')`));
+  // real mouse clicks (not element.click()), so a menu hidden behind something else fails the test
+  const clickReal = async (selector, text) => {
+    const r = await js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find((b) => !${JSON.stringify(text ?? '')} || b.textContent.trim().startsWith(${JSON.stringify(text ?? '')})); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+    if (!r) { console.log('SMOKE missing', selector, text ?? ''); return false; }
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: r.x, y: r.y });
+    win.webContents.sendInputEvent({ type: 'mouseDown', x: r.x, y: r.y, button: 'left', clickCount: 1 });
+    win.webContents.sendInputEvent({ type: 'mouseUp', x: r.x, y: r.y, button: 'left', clickCount: 1 });
+    return true;
+  };
+  await clickReal('.exp-head h2, .exp-head'); await wait(300); // first click only focuses the window
+  for (const label of ['PDF', 'SVG', 'PNG']) {
+    await clickReal('.canvas-toolbar .menuwrap > button', 'Export');
+    await wait(400);
+    await clickReal('.canvas-toolbar .dropmenu button', label);
+    await wait(2500);
+  }
+  // figure: add this graph, then export the figure in every format
+  await clickReal('.exp-head button', 'Add to figure'); await wait(1500);
+  for (const label of ['PDF', 'SVG', 'PNG', 'PowerPoint']) { await clickReal('.layout-view .row-btns button', label); await wait(3000); }
+  fs.writeFileSync(path.join(smokeOut, 'figure.png'), (await win.webContents.capturePage()).toPNG());
+  await js(`document.querySelector('.tb-more')?.click()`); await wait(300);
+  await js(`[...document.querySelectorAll('.dropmenu button')].find(b => b.textContent.startsWith('Save'))?.click()`); // Save project
+  await wait(1000);
+  const img = await win.webContents.capturePage();
+  fs.writeFileSync(path.join(smokeOut, 'window.png'), img.toPNG());
+  // a second view: the graph of the third table, if there is one (shows marks from several analyses)
+  await js(`(() => { document.querySelector('.modal-bg')?.click(); const items = document.querySelectorAll('.exp-item'); (items[2] ?? items[0])?.click(); })()`);
+  await wait(3000);
+  fs.writeFileSync(path.join(smokeOut, 'window2.png'), (await win.webContents.capturePage()).toPNG());
+  console.log('SMOKE files:', fs.readdirSync(smokeOut).join(', '));
+  app.exit(0);
+}
+
+// ---------------------------------------------------------------- updates
+// Tessera looks for a newer release on GitHub when it starts and once a day (it sends nothing about the user or their
+// data; it can be switched off). On Windows the new version downloads in the background and installs on restart.
+// On a Mac, replacing the app needs an Apple Developer ID signature, so Tessera shows that an update is available
+// and opens the download page instead.
+const REPO = 'sarmaadithya/tessera';
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+const readSettings = () => { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; } };
+const writeSettings = (patch) => { try { fs.writeFileSync(settingsFile(), JSON.stringify({ ...readSettings(), ...patch })); } catch { /* ignore */ } };
+const updatesOn = () => readSettings().checkUpdates !== false;
+let update = { state: 'idle' };
+const tellUpdate = (u) => { update = u; win && !win.isDestroyed() && win.webContents.send('update', u); };
+const newer = (a, b) => { const pa = String(a).replace(/^v/, '').split(/[.-]/).map(Number), pb = String(b).replace(/^v/, '').split(/[.-]/).map(Number); for (let i = 0; i < 3; i++) { if ((pa[i] || 0) > (pb[i] || 0)) return true; if ((pa[i] || 0) < (pb[i] || 0)) return false; } return false; };
+let winUpdater = null;
+function getWinUpdater() {
+  if (winUpdater || process.platform !== 'win32') return winUpdater;
+  try {
+    winUpdater = require('electron-updater').autoUpdater;
+    winUpdater.autoDownload = true; winUpdater.autoInstallOnAppQuit = true;
+    winUpdater.on('update-available', (i) => tellUpdate({ state: 'downloading', version: i.version }));
+    winUpdater.on('update-downloaded', (i) => tellUpdate({ state: 'ready', version: i.version }));
+    winUpdater.on('update-not-available', () => { if (update.manual) tellUpdate({ state: 'none', version: app.getVersion() }); });
+    winUpdater.on('error', (e) => { if (update.manual) tellUpdate({ state: 'error', error: String(e && e.message || e) }); });
+  } catch { winUpdater = null; }
+  return winUpdater;
+}
+async function checkForUpdates(manual = false) {
+  if (!app.isPackaged || smokeOut) { if (manual) tellUpdate({ state: 'none', version: app.getVersion(), dev: true }); return; }
+  update = { ...update, manual };
+  const u = getWinUpdater();
+  if (u) { try { await u.checkForUpdates(); } catch (e) { if (manual) tellUpdate({ state: 'error', error: String(e.message || e) }); } return; }
+  try {
+    const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'Tessera', Accept: 'application/vnd.github+json' } });
+    if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
+    const rel = await r.json();
+    if (rel.tag_name && newer(rel.tag_name, app.getVersion())) tellUpdate({ state: 'available', version: String(rel.tag_name).replace(/^v/, ''), url: rel.html_url, notes: String(rel.body || '').slice(0, 2000) });
+    else if (manual) tellUpdate({ state: 'none', version: app.getVersion() });
+  } catch (e) { if (manual) tellUpdate({ state: 'error', error: String(e.message || e) }); }
+}
+function startUpdateChecks() {
+  if (!updatesOn()) return;
+  setTimeout(() => checkForUpdates(false), 8000);
+  setInterval(() => { if (updatesOn()) checkForUpdates(false); }, 24 * 3600 * 1000);
+}
+ipcMain.handle('update:check', () => checkForUpdates(true));
+ipcMain.handle('update:state', () => ({ ...update, auto: updatesOn(), version: app.getVersion(), platform: process.platform }));
+ipcMain.handle('update:set-auto', (_e, on) => { writeSettings({ checkUpdates: !!on }); if (on) checkForUpdates(false); return true; });
+ipcMain.handle('update:install', () => { const u = getWinUpdater(); if (u && update.state === 'ready') { setImmediate(() => u.quitAndInstall()); return true; } return false; });
+ipcMain.handle('update:open', () => { const url = update.url && update.url.startsWith(`https://github.com/${REPO}/`) ? update.url : `https://github.com/${REPO}/releases/latest`; shell.openExternal(url); return true; });
+
+app.whenReady().then(() => {
+  app.setAboutPanelOptions({ applicationName: 'Tessera', applicationVersion: app.getVersion(), copyright: 'Made by Adithya Sarma. Free software under the GPL-3.0-or-later. Your data stays on your computer: no AI, no accounts, no data collection.', credits: 'Statistics by R (R Core Team) and its packages, with Electron, React and other open-source software. Full list: Acknowledgements in the Tessera menu.' });
+  engine.start().catch(() => {}); // warm up R in the background
+  buildMenu();
+  createWindow();
+  const arg = process.argv.find((a) => /\.tessera$/i.test(a));
+  if (arg) openPath(arg);
+  startUpdateChecks();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('before-quit', () => engine.stop());

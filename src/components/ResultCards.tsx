@@ -1,0 +1,129 @@
+// Results as cards: a plain-language headline first, the reporting line underneath, and the full tables,
+// settings and R code one click away.
+import { suggestTests } from '../model/suggest';
+import { useState } from 'react';
+import type { AnalysisRequest, GraphMark, Sheet } from '../types';
+import { allSlots, MAIN, markable, slotSheet } from '../model/slots';
+import { plainSummary } from '../model/plain';
+import ResultsView, { testTitle } from './ResultsView';
+import Icon from './Icon';
+import { openContextMenu } from './ContextMenu';
+import { PBadge, splitLine, StatText } from './StatText';
+
+/** True when the table holds at least one number (an empty new table has none yet). */
+function hasValues(x: unknown): boolean {
+  if (typeof x === 'number') return Number.isFinite(x);
+  if (Array.isArray(x)) return x.some(hasValues);
+  if (x && typeof x === 'object') return Object.entries(x).some(([k, v]) => (Array.isArray(v) || (typeof v === 'object' && v !== null)) && k !== 'excluded' && hasValues(v));
+  return false;
+}
+
+interface Props {
+  sheet: Sheet;
+  running: Record<string, boolean>;
+  open: string | null;
+  setOpen: (id: string | null) => void;
+  onChangeAnalysis: (slotId: string, a: AnalysisRequest | null) => void;
+  onMark: (slotId: string, m: Partial<GraphMark>) => void;
+  onRun: (slotId: string) => void;
+  onAdd: (a?: AnalysisRequest) => void;
+  /** the user moved a card: the new order of analysis ids */
+  onReorder?: (ids: string[]) => void;
+}
+
+const SYMBOLS = ['*', '#', '†', '‡', '§', '$', '&', 'p'];
+
+export default function ResultCards({ sheet, running, open, setOpen, onChangeAnalysis, onMark, onRun, onAdd, onReorder }: Props) {
+  const all = allSlots(sheet).filter((l) => l.analysis);
+  // cards in the order the user arranged them (new analyses go at the end)
+  const order = sheet.cardOrder ?? [];
+  const rank = (id: string) => { const k = order.indexOf(id); return k < 0 ? 1000 + all.findIndex((l) => l.id === id) : k; };
+  const slots = [...all].sort((a, b) => rank(a.id) - rank(b.id));
+  const ids = slots.map((l) => l.id);
+  const moveTo = (id: string, to: number) => { const o = ids.filter((x) => x !== id); o.splice(Math.max(0, Math.min(o.length, to)), 0, id); onReorder?.(o); };
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const cardMenu = (e: React.MouseEvent, id: string, i: number) => {
+    if (!onReorder || slots.length < 2) return;
+    if ((e.target as HTMLElement).closest('.card-detail')) return;
+    e.preventDefault();
+    openContextMenu(e.clientX, e.clientY, [
+      { heading: 'Order of the results' },
+      { label: 'Move to the top', disabled: i === 0, onClick: () => moveTo(id, 0) },
+      { label: 'Move up', disabled: i === 0, onClick: () => moveTo(id, i - 1) },
+      { label: 'Move down', disabled: i === slots.length - 1, onClick: () => moveTo(id, i + 1) },
+      { label: 'Move to the bottom', disabled: i === slots.length - 1, onClick: () => moveTo(id, slots.length - 1) }
+    ]);
+  };
+  const [symFor, setSymFor] = useState<string | null>(null);
+  const kind = sheet.data.kind;
+  const graphable = kind === 'column' || kind === 'grouped' || kind === 'nested';
+  // best guesses for this table, best first; nothing runs until one is clicked
+  const quick = suggestTests(sheet);
+
+  return (
+    <div className="cards" data-tour="results">
+      {slots.map((l, i) => {
+        const view = slotSheet(sheet, l.id);
+        const busy = running[`${sheet.id}:${l.id}`] || (!view.result && !view.resultError);
+        const pl = !hasValues(view.data) ? { headline: 'Waiting for your data', lines: ['Type or paste values into the table and this analysis runs by itself.'], tone: 'info' as const } : plainSummary(view.result, view.resultError);
+        const isOpen = open === l.id;
+        return (
+          <div key={l.id} className={`card tone-${busy ? 'info' : pl.tone}${isOpen ? ' open' : ''}${dragId === l.id ? ' dragging' : ''}${overId === l.id && dragId && dragId !== l.id ? ' drop-here' : ''}`} style={{ animationDelay: `${i * 60}ms` }}
+            onContextMenu={(e) => cardMenu(e, l.id, i)}
+            onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverId(l.id); } }}
+            onDragLeave={() => setOverId((o) => (o === l.id ? null : o))}
+            onDrop={(e) => { e.preventDefault(); if (dragId && dragId !== l.id) moveTo(dragId, i); setDragId(null); setOverId(null); }}>
+            <div className="card-top">
+              {onReorder && slots.length > 1 && <span className="card-grip" draggable title="Drag to change the order of the results (or right-click the card)"
+                onDragStart={(e) => { setDragId(l.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', l.id); const card = (e.currentTarget as HTMLElement).closest('.card'); if (card) e.dataTransfer.setDragImage(card, 20, 20); }}
+                onDragEnd={() => { setDragId(null); setOverId(null); }}>⠿</span>}
+              <span className="card-test">{view.result?.test_label ?? testTitle(view.analysis?.test)}</span>
+              {graphable && markable(view.analysis?.test) && (
+                <span className="card-mark">
+                  <button className={`sym${l.mark.show ? ' on' : ''}`} title={l.mark.show ? 'Shown on the graph — click to hide' : 'Not on the graph — click to show'} onClick={() => onMark(l.id, { show: !l.mark.show })}>{l.mark.symbol === 'p' ? 'P' : l.mark.symbol}</button>
+                  <button className="sym-more" title="Choose the graph symbol" onClick={() => setSymFor(symFor === l.id ? null : l.id)}>▾</button>
+                  {symFor === l.id && (
+                    <span className="sym-pick" onMouseLeave={() => setSymFor(null)}>
+                      {SYMBOLS.map((s) => <button key={s} className={l.mark.symbol === s ? 'on' : ''} onClick={() => { onMark(l.id, { symbol: s, show: true }); setSymFor(null); }}>{s === 'p' ? 'P' : s}</button>)}
+                    </span>
+                  )}
+                </span>
+              )}
+              <span style={{ flex: 1 }} />
+              <button className={`ghost small card-more${isOpen ? ' open' : ''}`} onClick={() => setOpen(isOpen ? null : l.id)}>{isOpen ? 'Hide details' : 'Details & settings'}<svg width="9" height="9" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+            </div>
+            <div className="card-body">
+              <div className="card-main">
+                {busy ? <div className="card-head shimmer">Running in R…</div> : <div className="card-head">{pl.headline}</div>}
+                {!busy && pl.lines.length > 0 && (
+                  <div className="card-lines">
+                    {pl.lines.map((t, k) => { const sp = splitLine(t, view.result?.test_label); return sp.label
+                      ? <div key={k} className="cl-row"><span className="cl-label">{sp.label}</span><span className="cl-value"><StatText text={sp.value} warn={view.result?.special === 'normality'} /></span></div>
+                      : <div key={k} className="cl-row wide"><span className="cl-value"><StatText text={sp.value} warn={view.result?.special === 'normality'} /></span></div>; })}
+                  </div>
+                )}
+              </div>
+              {!busy && pl.tone !== 'error' && <PBadge lines={pl.lines} special={view.result?.special} symbol={l.mark.symbol} failed={view.result?.special === 'normality' ? ([] as { normal?: { passed?: boolean } }[]).concat(view.result?.rows ?? []).filter((x) => x.normal?.passed === false).length : undefined} />}
+            </div>
+            {isOpen && (
+              <div className="card-detail">
+                <ResultsView sheet={view} running={!!running[`${sheet.id}:${l.id}`]} onChangeAnalysis={(a) => onChangeAnalysis(l.id, a)} onRun={() => onRun(l.id)} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div className="card add-card">
+        <div className="card-top"><span className="card-test"><Icon name="plus" size={12} /> Add an analysis</span></div>
+        <div className="quick">
+          {quick.map((q, i) => <button key={q.label} className={i === 0 && q.why ? 'suggested' : ''} title={q.why} onClick={() => onAdd(q.a)}>{i === 0 && q.why && <span className="sug-tag">Suggested</span>}{q.label}</button>)}
+          <button onClick={() => onAdd()}>Choose a test…</button>
+        </div>
+        {quick[0]?.why && <p className="muted small sug-why">Suggested because: {quick[0].why[0].toLowerCase() + quick[0].why.slice(1)}</p>}
+        <p className="muted small">Or press ⌘K and type, e.g. “one sample t test vs 0”.</p>
+      </div>
+      {slots.length === 0 && MAIN && null}
+    </div>
+  );
+}

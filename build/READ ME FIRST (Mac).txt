@@ -1,0 +1,15 @@
+Tessera — installing on a Mac
+=============================
+
+1. Drag Tessera onto the Applications folder.
+
+2. The first time only: Tessera is free software and is not (yet) registered
+   with Apple, so macOS asks before opening it.
+   • Open Applications and Control-click (or right-click) Tessera → Open → Open.
+   • If macOS only offers "Done" or "Move to Bin": click Done, then open
+     System Settings → Privacy & Security, scroll down to
+     "Tessera was blocked…" and click "Open Anyway". Confirm with your password.
+   After that, Tessera opens normally with a double-click.
+
+Needs a Mac with Apple silicon (M1 or later) and macOS 11 or newer.
+R and every package Tessera uses are built in — nothing else to install.

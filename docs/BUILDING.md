@@ -1,0 +1,81 @@
+# Building Tessera
+
+Tessera is an Electron app (React + TypeScript, built with Vite) that talks to a bundled R through a small JSON-lines bridge. A development checkout uses the R on your computer; the installers carry their own copy of R.
+
+## Requirements
+
+- **Node.js 20 or newer** (`node scripts/check-node.cjs` checks this before every build)
+- **R 4.3 or newer** with `jsonlite`, `survival`, `lme4`, `lmerTest`, `emmeans` and `ggplot2`:
+  ```r
+  install.packages(c("jsonlite", "survival", "lme4", "lmerTest", "emmeans", "ggplot2"))
+  ```
+- For the Windows bundle: `curl`, `unzip` and `innoextract` (macOS: `brew install innoextract`; Debian/Ubuntu: `apt install innoextract`)
+
+## Development
+
+```bash
+npm install
+npm run dev     # Vite dev server + Electron, with hot reload
+npm run web     # the interface alone in a browser at http://localhost:5173 (R features need the desktop app)
+```
+
+In development Tessera looks for `Rscript` in the usual install locations (CRAN's R.framework, Homebrew, `/usr/local`, `C:\Program Files\R\…`) and on your PATH. To use a specific R, set `TESSERA_R_HOME` to its home folder.
+
+## Tests
+
+```bash
+npm test                 # all of the below
+npm run test:engine      # the R engine against reference values (needs R)
+npx vitest run           # unit and rendering tests
+npx tsc --noEmit         # type check
+```
+
+Optional extra checks:
+
+- `TESSERA_SAMPLES=/path/to/folder npx vitest run tests/render-gallery.test.tsx` renders every graph in your own `.tessera` projects to `GALLERY_OUT` (default `/tmp/gallery.html`).
+- `TESSERA_TRACKING_SAMPLES=/path/to/folder` runs the tracking-import tests on real exports.
+
+## Installers
+
+### macOS (Apple silicon)
+
+```bash
+npm run dist:mac        # bundles R from CRAN's R.framework into build/R, then builds the .dmg
+npm run dist:mac:nor    # the same, reusing an existing build/R
+```
+
+`scripts/bundle-r.sh` copies the R installed from CRAN (`/Library/Frameworks/R.framework`) together with the packages above and everything they import, makes it relocatable, and writes `build/R/R-PACKAGE-LICENSES.txt`.
+
+**Signing.** Without an Apple Developer ID the app is signed ad hoc after packing (`scripts/after-pack.cjs`), so other Macs accept it after **Open Anyway**. With a certificate, set `CSC_LINK`/`CSC_NAME` (and the notarisation variables of electron-builder) and the app is signed and can be notarised normally.
+
+### Windows (x64)
+
+```bash
+npm run bundle-r-win    # downloads R for Windows and the packages from CRAN into build/R-win (runs on macOS or Linux)
+npm run dist:win        # builds Tessera-Setup-<version>.exe
+```
+
+The Windows installer can be built on a Mac; electron-builder takes care of it. The installer is not code-signed, so Windows SmartScreen asks before running it the first time.
+
+## Releasing
+
+1. Update `version` in `package.json` and add the changes to `CHANGELOG.md`.
+2. Regenerate the acknowledgements after bundling R: `npm run acknowledgements` (updates `ACKNOWLEDGEMENTS.md` and the list shown in the app).
+3. Run `npm test`.
+4. Run `npm run dist:mac` and `npm run bundle-r-win && npm run dist:win`.
+5. Create a GitHub release tagged `v<version>` and attach the `.dmg` and the `.exe` from `release/`.
+
+## Project layout
+
+```
+electron/   main process: window, menus, file dialogs, the R bridge process
+engine/     R: every analysis (engine.R reads JSON requests on stdin and answers on stdout)
+src/        the interface (React + TypeScript)
+  model/    tables, analyses, curve-fit equations, figure layouts, file formats
+  graph/    SVG graphs
+  components/  panels, dialogs and views
+tests/      vitest tests and the R engine checks
+scripts/    bundling R, signing, checks
+build/      icons, licence text and entitlements used by electron-builder (build/R and build/R-win are generated)
+docs/       this documentation
+```
