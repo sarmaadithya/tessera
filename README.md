@@ -34,6 +34,8 @@ https://github.com/user-attachments/assets/7db1ccf0-fe51-4df3-9176-bb04704477e4
 | **Style anything by clicking it.** Here, the significance brackets. | **See exactly how the analysis was done**, with the R code to rerun it. |
 | ![The command bar turning “bar graph with SEM” into graph settings](docs/images/command-bar.png) | ![A multi-panel figure at journal size with panel letters and print checks](docs/images/figure.png) |
 | **Type what you want** in plain words. | **Build the figure** for your paper in the same app. |
+| ![The R console below a graph: summary(d) and a command that turned the graph into a box plot](docs/images/console.png) | ![Dark mode](docs/images/dark-mode.png) |
+| **Work in R** in the built-in console, and change the graph from there. | **Light or dark**, following your system. |
 
 ## Download
 

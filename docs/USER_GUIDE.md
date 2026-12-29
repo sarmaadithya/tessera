@@ -98,6 +98,8 @@ See [STATISTICS.md](STATISTICS.md) for every test and the R behind it.
 
 **Console** in the toolbar (or ⇧⌘R) opens an R console along the bottom of the window. Type R code and press Return; Shift+Return starts a new line, ↑ and ↓ go through what you typed before, and Tab completes names. Unfinished code (an open bracket or quote) waits for the rest, shown with a `+`.
 
+![The R console](images/console.png)
+
 Your data is already there:
 
 | Name | What it is |
