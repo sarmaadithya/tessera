@@ -5,6 +5,7 @@ import { rCall } from '../engine';
 import { EQUATIONS } from '../model/equations';
 import { EquationSelect } from './FitOptions';
 import Tip from './Tip';
+import NumInput from './NumInput';
 
 type Group = { name: string; mean: number; sd: number; n: number };
 type Kind = 'groups' | 'curve' | 'power';
@@ -65,9 +66,9 @@ export default function SimulateDialog({ onCreate, onClose }: { onCreate: (name:
         {groups.map((g, i) => (
           <tr key={i}>
             <td><input value={g.name} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} style={{ width: 110 }} /></td>
-            <td><input type="number" className="fo-num" value={g.mean} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, mean: Number(e.target.value) } : x)))} /></td>
-            <td>{dist !== 'poisson' && <input type="number" className="fo-num" value={g.sd} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, sd: Number(e.target.value) } : x)))} />}</td>
-            <td><input type="number" className="fo-num" min={1} value={g.n} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, n: Math.max(1, Math.round(Number(e.target.value))) } : x)))} /></td>
+            <td><NumInput className="fo-num" value={g.mean} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, mean: Number(e.target.value) } : x)))} /></td>
+            <td>{dist !== 'poisson' && <NumInput className="fo-num" value={g.sd} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, sd: Number(e.target.value) } : x)))} />}</td>
+            <td><NumInput className="fo-num" min={1} value={g.n} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, n: Math.max(1, Math.round(Number(e.target.value))) } : x)))} /></td>
             <td>{groups.length > 2 && <button className="link" onClick={() => setGroups(groups.filter((_, j) => j !== i))}>✕</button>}</td>
           </tr>
         ))}
@@ -95,20 +96,20 @@ export default function SimulateDialog({ onCreate, onClose }: { onCreate: (name:
           <div className="fo-row"><span className="fo-q">Equation</span><EquationSelect value={model} onChange={pickModel} /></div>
           <div className="fo-row"><span className="fo-q">Parameters</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {(eq?.params ?? []).map((p) => <label key={p} className="small"><span className="mono">{p}</span> <input type="number" className="fo-num" value={params[p] ?? 1} onChange={(e) => setParams({ ...params, [p]: Number(e.target.value) })} /></label>)}
+              {(eq?.params ?? []).map((p) => <label key={p} className="small"><span className="mono">{p}</span> <NumInput className="fo-num" value={params[p] ?? 1} onChange={(e) => setParams({ ...params, [p]: Number(e.target.value) })} /></label>)}
             </div>
           </div>
           <div className="fo-row"><span className="fo-q">X values</span>
-            <label>from <input type="number" className="fo-num" value={from} onChange={(e) => setFrom(Number(e.target.value))} /></label>
-            <label>to <input type="number" className="fo-num" value={to} onChange={(e) => setTo(Number(e.target.value))} /></label>
-            <label><input type="number" className="fo-num" min={2} value={npts} onChange={(e) => setNpts(Math.max(2, Math.round(Number(e.target.value))))} style={{ width: 56 }} /> points</label>
+            <label>from <NumInput className="fo-num" value={from} onChange={(e) => setFrom(Number(e.target.value))} /></label>
+            <label>to <NumInput className="fo-num" value={to} onChange={(e) => setTo(Number(e.target.value))} /></label>
+            <label><NumInput className="fo-num" min={2} value={npts} onChange={(e) => setNpts(Math.max(2, Math.round(Number(e.target.value))))} style={{ width: 56 }} /> points</label>
             <label className="check"><input type="checkbox" checked={logSp} onChange={(e) => setLogSp(e.target.checked)} /> evenly spaced on a log scale</label>
           </div>
           {isLogX && <p className="muted small">This equation uses log(X): the curve is computed at log10 of these X values, as when you fit it with “fit against log(X)”.</p>}
           <div className="fo-row"><span className="fo-q">Noise</span>
-            <label><input type="number" className="fo-num" value={noise} onChange={(e) => setNoise(Number(e.target.value))} /> </label>
+            <label><NumInput className="fo-num" value={noise} onChange={(e) => setNoise(Number(e.target.value))} /> </label>
             <select value={noiseKind} onChange={(e) => setNoiseKind(e.target.value as typeof noiseKind)}><option value="absolute">SD (in Y units)</option><option value="relative">% of Y</option></select>
-            <label><input type="number" className="fo-num" min={1} value={reps} onChange={(e) => setReps(Math.max(1, Math.round(Number(e.target.value))))} style={{ width: 56 }} /> replicates</label>
+            <label><NumInput className="fo-num" min={1} value={reps} onChange={(e) => setReps(Math.max(1, Math.round(Number(e.target.value))))} style={{ width: 56 }} /> replicates</label>
           </div>
         </>)}
         {kind === 'power' && (<>
@@ -116,8 +117,8 @@ export default function SimulateDialog({ onCreate, onClose }: { onCreate: (name:
             <label>Test <select value={test} onChange={(e) => setTest(e.target.value)}>
               {groups.length === 2 ? <><option value="t">Unpaired t test</option><option value="welch">Welch's t test</option><option value="mw">Mann-Whitney test</option></> : <><option value="anova">One-way ANOVA</option><option value="kw">Kruskal-Wallis test</option></>}
             </select></label>
-            <label><input type="number" className="fo-num" min={100} max={20000} step={100} value={nsim} onChange={(e) => setNsim(Number(e.target.value))} /> simulations</label>
-            <label>α <input type="number" className="fo-num" step={0.01} value={alpha} onChange={(e) => setAlpha(Number(e.target.value))} style={{ width: 60 }} /></label>
+            <label><NumInput className="fo-num" min={100} max={20000} step={100} value={nsim} onChange={(e) => setNsim(Number(e.target.value))} /> simulations</label>
+            <label>α <NumInput className="fo-num" step={0.01} value={alpha} onChange={(e) => setAlpha(Number(e.target.value))} style={{ width: 60 }} /></label>
             <Tip line="Power = how often the test finds the effect">Tessera simulates the experiment many times with these means, SDs and sample sizes, runs the test each time and counts how often P is below α. Change N until the power is high enough (often 80%).</Tip>
           </div>
           {mc && (

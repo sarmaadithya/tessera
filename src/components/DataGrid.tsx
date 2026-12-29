@@ -4,8 +4,10 @@ import type { Cell, ColumnData, ContingencyData, GroupedData, MultiVarData, Nest
 import { cellKey } from '../model/extract';
 import Tip from './Tip';
 import { openContextMenu, key } from './ContextMenu';
-import { recalc } from '../model/formula';
+import { moveFormula, recalc } from '../model/formula';
+import { swapped, without, type TableChange } from '../model/tableChange';
 import { parseNumber, detectXFormat, firstDateIso, formatX, looksLikeDate, originMs, parseDate, parseX, xUnit, type XFormat } from '../model/xdates';
+import NumInput from './NumInput';
 
 export { parseNumber };
 
@@ -81,11 +83,36 @@ const pasteTransposed = () => { try { return localStorage.getItem(PT_KEY) === '1
 
 /** set while "Paste transposed" (⇧⌘V or the right-click menu) is pasting, whatever the checkbox says */
 let transposeOnce = false;
+/** set while Tessera itself writes a block into the table (Clear, Cut, Fill): never transposed */
+let asIs = false;
+
+/** cells that mean “no value”, which are left empty without a word */
+const MISSING = /^(na|n\/?a|nan|null|none|missing|excluded|#n\/a|#div\/0!|#value!|[-–—.?]+)?$/i;
+const isWord = (t: string | undefined) => { const x = (t ?? '').trim(); return !MISSING.test(x) && parseNumber(x) === undefined; };
+const isNum = (t: string | undefined) => { const v = parseNumber(t ?? ''); return typeof v === 'number'; };
+/** does the first row hold names? Mostly words, or a word in its first cell above numbers */
+function hasNames(rows: string[][], atTop: boolean) {
+  const filled = rows[0].filter((x) => x.trim() !== ''), words = filled.filter(isWord);
+  if (!words.length) return false;
+  return words.length * 2 >= filled.length || (atTop && isWord(rows[0][0]) && rows.length > 1 && isNum(rows[1][0]));
+}
+/** names above the columns: replicates share one name (repeated, numbered name_1 name_2, or blank after the first) */
+function groupNames(head: string[]): { names: string[]; counts: number[] } {
+  const base = head.map((h) => h.trim().replace(/[_:]\d+$/, ''));
+  const numbered = head.some((h, i) => /[_:]\d+$/.test(h.trim()) && base.filter((b) => b === base[i]).length > 1);
+  const names: string[] = [], counts: number[] = [];
+  head.forEach((h, i) => { const n = numbered ? base[i] : h.trim(); if (names.length && (n === '' || n === names[names.length - 1])) counts[counts.length - 1]++; else { names.push(n || `Group ${letters(names.length)}`); counts.push(1); } });
+  return { names, counts };
+}
+const tell = (m: string) => window.dispatchEvent(new CustomEvent('tessera-notify', { detail: m }));
+/** say how many pasted cells were neither numbers nor a usual sign for a missing value */
+const tellSkipped = (cells: string[]) => { const w = cells.filter(isWord); if (w.length) tell(`${w.length} pasted cell${w.length === 1 ? ' was' : 's were'} not a number and stayed empty (${w.slice(0, 2).map((x) => `“${x.trim().slice(0, 20)}”`).join(', ')}${w.length > 2 ? '…' : ''})`); };
+const MAXREPS = 200;
 
 /** Text copied from Excel, Numbers, Google Sheets or a CSV file, as rows of cells. Excel on a Mac may end lines
  *  with \r only; a CSV saved in a decimal-comma language separates cells with ';'. */
-export function parseClipboard(text: string, transpose = pasteTransposed() || transposeOnce): string[][] {
-  const t = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+export function parseClipboard(text: string, transpose = !asIs && (pasteTransposed() || transposeOnce)): string[][] {
+  const t = text.replace(/\r\n?/g, '\n').replace(/\n$/, ''); // one line end closes the last row; more are empty rows
   const sep = t.includes('\t') ? '\t' : /;/.test(t) && !/;\s*$/.test(t.split('\n')[0]) ? ';' : '\t';
   const rows = t.split('\n').map((l) => l.split(sep));
   if (!transpose || rows.length < 1) return rows;
@@ -165,7 +192,7 @@ function SummaryGrid({ data, onChange }: { data: ColumnData; onChange: (d: Colum
 
 type Labels = { name: string; values: (string | null)[] }[];
 
-function ColumnGrid({ data, onChange, ex, labels, onLabels }: { data: ColumnData; onChange: (d: ColumnData, labels?: Labels) => void; ex: Ex; labels?: Labels; onLabels?: (l: Labels) => void }) {
+function ColumnGrid({ data, onChange, ex, labels, onLabels }: { data: ColumnData; onChange: (d: ColumnData, labels?: Labels, change?: TableChange) => void; ex: Ex; labels?: Labels; onLabels?: (l: Labels, rename?: { from: string; to: string }) => void }) {
   const nRows = Math.max(12, ...data.values.map((v) => v.length + 4), ...(labels ?? []).map((l) => l.values.length + 4));
   const set = (c: number, r: number, v: Cell) => {
     const values = data.values.map((col) => [...col]);
@@ -179,9 +206,9 @@ function ColumnGrid({ data, onChange, ex, labels, onLabels }: { data: ColumnData
     let rows = parseClipboard(text);
     if (labels && onLabels) {
       // long-format paste into a multiple-variables table: columns that are text become label (factor) columns
-      const body = rows.slice(rows[0].some((x) => x.trim() !== '' && parseNumber(x) === undefined) && rows.length > 1 && rows[1].some((x) => parseNumber(x) !== undefined) ? 1 : 0);
+      const body = rows.slice(rows[0].every((x) => x.trim() === '' || isWord(x)) && rows.length > 1 && rows[1].some(isNum) ? 1 : 0);
       const width = Math.max(...rows.map((r) => r.length));
-      const isText = Array.from({ length: width }, (_, j) => body.some((r) => (r[j] ?? '').trim() !== '' && parseNumber(r[j] ?? '') === undefined));
+      const isText = Array.from({ length: width }, (_, j) => body.some((r) => isWord(r[j])));
       if (isText.some(Boolean) && c0 === 0 && r0 === 0) {
         const head = body === rows ? null : rows[0];
         const newLabels: Labels = [];
@@ -197,12 +224,12 @@ function ColumnGrid({ data, onChange, ex, labels, onLabels }: { data: ColumnData
     }
     const groups = [...data.groups];
     const values = data.values.map((col) => [...col]);
-    const firstIsHeader = rows[0].some((x) => x.trim() !== '' && parseNumber(x) === undefined);
+    const firstIsHeader = hasNames(rows, r0 === 0);
     if (firstIsHeader) {
       rows[0].forEach((h, j) => { if (c0 + j < groups.length) groups[c0 + j] = h.trim(); else groups.push(h.trim()); });
       rows = rows.slice(1);
-      r0 = 0;
     }
+    tellSkipped(rows.flat());
     rows.forEach((line, i) => line.forEach((cell, j) => {
       const c = c0 + j;
       while (groups.length <= c) groups.push(`Group ${letters(groups.length)}`);
@@ -223,12 +250,13 @@ function ColumnGrid({ data, onChange, ex, labels, onLabels }: { data: ColumnData
     onChange({ ...data, groups: [...data.groups, 'Calculated'], values: [...data.values, []], formulas: [...data.groups.map((_, i) => fx[i] ?? null), f] });
     setEditing(c);
   };
-  const removeCol = (c: number) => onChange({ ...data, groups: data.groups.filter((_, i) => i !== c), values: data.values.filter((_, i) => i !== c), formulas: data.formulas ? withF(fx.filter((_, i) => i !== c)) : undefined });
+  const moveAll = (f: (string | null)[], m: number[]) => f.map((x) => x && moveFormula(x, data.groups, (i) => { const k = m.indexOf(i); return k < 0 ? null : k; }));
+  const removeCol = (c: number) => { const m = without(data.groups.length, c); onChange({ ...data, groups: data.groups.filter((_, i) => i !== c), values: data.values.filter((_, i) => i !== c), formulas: data.formulas ? withF(moveAll(fx.filter((_, i) => i !== c), m)) : undefined }, undefined, { sets: m }); };
   const move = (c: number, dir: number) => {
     const j = c + dir; if (j < 0 || j >= data.groups.length) return;
     const g = [...data.groups]; const v = [...data.values]; const f = data.groups.map((_, i) => fx[i] ?? null);
     [g[c], g[j]] = [g[j], g[c]]; [v[c], v[j]] = [v[j], v[c]]; [f[c], f[j]] = [f[j], f[c]];
-    onChange({ ...data, groups: g, values: v, formulas: data.formulas ? withF(f) : undefined });
+    onChange({ ...data, groups: g, values: v, formulas: data.formulas ? withF(moveAll(f, swapped(data.groups.length, c, j))) : undefined }, undefined, { sets: swapped(data.groups.length, c, j) });
   };
   const [editing, setEditing] = useState<number | null>(null);
   const setFormula = (c: number, f: string | null) => { const all = data.groups.map((_, i) => fx[i] ?? null); all[c] = f && f.trim() ? f : null; onChange({ ...data, formulas: withF(all), values: f ? data.values : data.values }); };
@@ -244,7 +272,7 @@ function ColumnGrid({ data, onChange, ex, labels, onLabels }: { data: ColumnData
                 <div className="colletter">text
                   <span className="colbtns"><button title="Delete column" onClick={() => onLabels!(labels.filter((_, i) => i !== j))}>×</button></span>
                 </div>
-                <TextCell value={l.name} onChange={(v) => onLabels!(labels.map((x, i) => (i === j ? { ...x, name: v } : x)))} />
+                <TextCell value={l.name} onChange={(v) => onLabels!(labels.map((x, i) => (i === j ? { ...x, name: v } : x)), { from: l.name, to: v })} />
               </th>
             ))}
             {data.groups.map((g, c) => (
@@ -257,7 +285,7 @@ function ColumnGrid({ data, onChange, ex, labels, onLabels }: { data: ColumnData
                     <button title="Delete column" onClick={() => removeCol(c)}>×</button>
                   </span>
                 </div>
-                <TextCell value={g} onChange={(v) => onChange({ ...data, groups: data.groups.map((x, i) => (i === c ? v : x)) })} />
+                <TextCell value={g} onChange={(v) => onChange({ ...data, groups: data.groups.map((x, i) => (i === c ? v : x)), formulas: data.formulas && data.groups.filter((x) => x === g).length === 1 ? data.formulas.map((f) => f && moveFormula(f, data.groups, (i) => i, { from: g, to: v })) : data.formulas })} />
                 {(editing === c || fx[c]) && (
                   <FormulaInput value={fx[c] ?? ''} error={errs[c]} open={editing === c} onOpen={() => setEditing(c)} onDone={(f) => { setFormula(c, f); setEditing(null); }} />
                 )}
@@ -317,37 +345,56 @@ function FormulaInput({ value, error, open, onOpen, onDone }: { value: string; e
 
 // ------------------------------------------------------------ grouped table
 
-function GroupedGrid({ data, onChange, ex, mode = 'grouped' }: { data: GroupedData; onChange: (d: GroupedData) => void; ex?: Ex; mode?: 'grouped' | 'contingency' }) {
+function GroupedGrid({ data, onChange, ex, mode = 'grouped' }: { data: GroupedData; onChange: (d: GroupedData, change?: TableChange) => void; ex?: Ex; mode?: 'grouped' | 'contingency' }) {
   const { rows, cols, reps } = data;
   const get = (r: number, c: number, k: number) => data.values[r]?.[c]?.[k] ?? null;
   const clone = () => rows.map((_, r) => cols.map((_, c) => Array.from({ length: reps }, (_, k) => get(r, c, k))));
   const set = (r: number, c: number, k: number, v: Cell) => { const values = clone(); values[r][c][k] = v; onChange({ ...data, values }); };
   const paste = (r0: number, c0: number, k0: number, text: string) => {
-    const lines = parseClipboard(text);
-    const values = clone();
+    let lines = parseClipboard(text);
+    const top = c0 === 0 && k0 === 0;
+    // names of the rows in the first column, and of the groups in the first row, as in most spreadsheets
+    const body0 = lines.slice(lines.length > 1 && lines[0].slice(1).some(isWord) ? 1 : 0);
+    const named = top && lines.some((l) => l.length > 1) && body0.some((l) => isWord(l[0])) && body0.every((l) => (l[0] ?? '').trim() === '' || isWord(l[0])) && body0.some((l) => l.slice(1).some(isNum));
+    const headed = top && lines.length > 1 && lines[0].slice(named ? 1 : 0).some(isWord) && lines[0].slice(named ? 1 : 0).every((x) => x.trim() === '' || isWord(x));
+    const head = headed ? groupNames(lines[0].slice(named ? 1 : 0)) : null;
+    if (headed) lines = lines.slice(1);
+    const rowNames = named ? lines.map((l) => l[0].trim()) : null;
+    if (named) lines = lines.map((l) => l.slice(1));
+    while (lines.length > 1 && lines[lines.length - 1].every((x) => x.trim() === '') && !rowNames?.[lines.length - 1] && r0 + lines.length > rows.length) lines.pop();
+    // make room: more replicates when there is one group (or the names say so), otherwise more groups
+    const empty = data.values.every((row) => row.every((c) => c.every((v) => v === null)));
+    const width = Math.max(...lines.map((l) => l.length));
+    const single = mode === 'contingency';
+    let n = reps; const newCols = [...cols];
+    if (head) {
+      if (!single) n = Math.min(MAXREPS, Math.max(...head.counts, empty ? 1 : reps));
+      if (empty && !single) newCols.length = 0;
+      head.names.forEach((h, i) => { newCols[i] = h; });
+    } else if (cols.length === 1 && !single) n = Math.min(MAXREPS, Math.max(reps, k0 + width));
+    while (newCols.length * n < c0 * n + k0 + (head ? 0 : width)) newCols.push(`Group ${letters(newCols.length)}`);
+    // where each pasted column goes
+    const place = head ? head.counts.flatMap((k, c) => Array.from({ length: k }, (_, j) => (single ? [c, 0] : [c, j]))) : Array.from({ length: width }, (_, j) => { const f = c0 * n + k0 + j; return [Math.floor(f / n), f % n]; });
     const newRows = [...rows];
+    const values = Array.from({ length: Math.max(rows.length, r0 + lines.length) }, (_, r) => newCols.map((_, c) => Array.from({ length: n }, (_, k) => get(r, c, k))));
     lines.forEach((line, i) => {
       const r = r0 + i;
-      if (r >= newRows.length) { newRows.push(`Row ${r + 1}`); values.push(cols.map(() => Array(reps).fill(null))); }
-      line.forEach((cell, j) => {
-        const flat = c0 * reps + k0 + j;
-        const c = Math.floor(flat / reps), k = flat % reps;
-        if (c >= cols.length) return;
-        const v = parseNumber(cell);
-        values[r][c][k] = v === undefined ? null : v;
-      });
+      if (r >= newRows.length) newRows.push(`Row ${r + 1}`);
+      if (rowNames?.[i]) newRows[r] = rowNames[i];
+      line.forEach((cell, j) => { const p = place[j]; if (!p || p[1] >= n || p[0] >= newCols.length) return; const v = parseNumber(cell); values[r][p[0]][p[1]] = v === undefined ? null : v; });
     });
-    onChange({ ...data, rows: newRows, values });
+    tellSkipped(lines.flat());
+    onChange({ ...data, rows: newRows, cols: newCols, reps: n, values });
   };
   const setReps = (n: number) => {
-    n = Math.max(1, Math.min(50, Math.round(n) || 1));
+    n = Math.max(1, Math.min(MAXREPS, Math.round(n) || 1));
     const values = rows.map((_, r) => cols.map((_, c) => Array.from({ length: n }, (_, k) => get(r, c, k))));
     onChange({ ...data, reps: n, values });
   };
   const addCol = () => onChange({ ...data, cols: [...cols, `Group ${letters(cols.length)}`], values: clone().map((row) => [...row, Array(reps).fill(null)]) });
   const addRow = () => onChange({ ...data, rows: [...rows, `Row ${rows.length + 1}`], values: [...clone(), cols.map(() => Array(reps).fill(null))] });
-  const removeCol = (c: number) => onChange({ ...data, cols: cols.filter((_, i) => i !== c), values: clone().map((row) => row.filter((_, i) => i !== c)) });
-  const removeRow = (r: number) => onChange({ ...data, rows: rows.filter((_, i) => i !== r), values: clone().filter((_, i) => i !== r) });
+  const removeCol = (c: number) => onChange({ ...data, cols: cols.filter((_, i) => i !== c), values: clone().map((row) => row.filter((_, i) => i !== c)) }, { sets: without(cols.length, c) });
+  const removeRow = (r: number) => onChange({ ...data, rows: rows.filter((_, i) => i !== r), values: clone().filter((_, i) => i !== r) }, { rows: without(rows.length, r) });
   const nav = (r: number, c: number, k: number, dr: number, dc: number) => {
     let flat = c * reps + k + dc;
     flat = Math.max(0, Math.min(cols.length * reps - 1, flat));
@@ -356,7 +403,7 @@ function GroupedGrid({ data, onChange, ex, mode = 'grouped' }: { data: GroupedDa
   return (
     <div className="grid-wrap">
       {mode === 'grouped' && <div className="grid-toolbar">
-        <label>Replicates per cell <input type="number" min={1} max={50} value={reps} onChange={(e) => setReps(Number(e.target.value))} /></label>
+        <label>Replicates per cell <NumInput late min={1} max={MAXREPS} value={reps} onChange={(e) => setReps(Number(e.target.value))} /></label>
         <label>Row factor <input value={data.rowFactor} onChange={(e) => onChange({ ...data, rowFactor: e.target.value })} /></label>
         <label>Column factor <input value={data.colFactor} onChange={(e) => onChange({ ...data, colFactor: e.target.value })} /></label>
       </div>}
@@ -399,7 +446,7 @@ function GroupedGrid({ data, onChange, ex, mode = 'grouped' }: { data: GroupedDa
 
 // ------------------------------------------------------------ XY and survival tables (numeric X column)
 
-function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYData) => void; ex?: Ex; mode: 'xy' | 'survival' }) {
+function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYData, change?: TableChange) => void; ex?: Ex; mode: 'xy' | 'survival' }) {
   const { series, reps } = data;
   const nRows = Math.max(data.x.length + 4, 12);
   const get = (r: number, s: number, k: number) => data.values[r]?.[s]?.[k] ?? null;
@@ -415,8 +462,7 @@ function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYDa
   const setX = (r: number, v: Cell) => { const g = grow(r + 1); g.x[r] = v; onChange(trim(g.x, g.values)); };
   const set = (r: number, s: number, k: number, v: Cell) => { const g = grow(r + 1); g.values[r][s][k] = v; onChange(trim(g.x, g.values)); };
   const paste = (r0: number, flat0: number, text: string) => {
-    const lines = parseClipboard(text);
-    const g = grow(r0 + lines.length);
+    let lines = parseClipboard(text);
     // pasting dates or times into X switches the table to that kind of X
     let xd = data;
     if (mode === 'xy' && flat0 === 0 && (data.xFormat ?? 'number') === 'number') {
@@ -424,13 +470,29 @@ function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYDa
       const f = detectXFormat(col.filter((c, i) => i > 0 || !/[a-z]/i.test(c) || looksLikeDate(c)));
       if (f) xd = { ...data, xFormat: f, xOrigin: f === 'date' ? firstDateIso(col) ?? undefined : undefined };
     }
+    // a first row with names: the X title and the data sets
+    const ys = lines[0].slice(flat0 === 0 ? 1 : 0), firstX = flat0 === 0 ? (lines[0][0] ?? '') : '';
+    const headed = lines.length > 1 && (ys.length ? ys.some(isWord) && ys.every((x) => x.trim() === '' || isWord(x)) : isWord(firstX) && parseX(firstX, xd) === undefined);
+    const empty = data.values.every((row) => row.every((c) => c.every((v) => v === null)));
+    const atStart = flat0 <= 1;
+    const head = headed && ys.length && atStart ? groupNames(ys) : null;
+    if (headed) lines = lines.slice(1);
+    const width = Math.max(...lines.map((l) => l.length)) - (flat0 === 0 ? 1 : 0), f0 = Math.max(0, flat0 - 1);
+    let n = reps; const names = [...series];
+    if (head) { if (mode === 'xy') n = Math.min(MAXREPS, Math.max(...head.counts, empty ? 1 : reps)); if (empty) names.length = 0; head.names.forEach((h, i) => { names[i] = h; }); }
+    else if (series.length === 1 && mode === 'xy') n = Math.min(MAXREPS, Math.max(reps, f0 + width));
+    while (names.length * n < f0 + (head ? 0 : width)) names.push(`${mode === 'xy' ? 'Data set' : 'Group'} ${letters(names.length)}`);
+    const place = head ? head.counts.flatMap((k, c) => Array.from({ length: k }, (_, j) => [c, j])) : Array.from({ length: Math.max(0, width) }, (_, j) => [Math.floor((f0 + j) / n), (f0 + j) % n]);
+    const L = Math.max(data.x.length, r0 + lines.length);
+    const x: Cell[] = Array.from({ length: L }, (_, r) => data.x[r] ?? null);
+    const values: Cell[][][] = Array.from({ length: L }, (_, r) => names.map((_, s) => Array.from({ length: n }, (_, k) => get(r, s, k))));
     lines.forEach((line, i) => line.forEach((cell, j) => {
-      const flat = flat0 + j; // flat 0 = X column
-      const v = flat === 0 && mode === 'xy' ? parseX(cell, xd) : parseNumber(cell); const val = v === undefined ? null : v;
-      if (flat === 0) g.x[r0 + i] = val;
-      else { const s = Math.floor((flat - 1) / reps), k = (flat - 1) % reps; if (s < series.length) g.values[r0 + i][s][k] = val; }
+      if (flat0 === 0 && j === 0) { const v = mode === 'xy' ? parseX(cell, xd) : parseNumber(cell); x[r0 + i] = v === undefined ? null : v; return; }
+      const p = place[j - (flat0 === 0 ? 1 : 0)]; if (!p || p[0] >= names.length || p[1] >= n) return;
+      const v = parseNumber(cell); values[r0 + i][p[0]][p[1]] = v === undefined ? null : v;
     }));
-    const out = trim(g.x, g.values);
+    tellSkipped(lines.flatMap((l) => l.slice(flat0 === 0 ? 1 : 0)));
+    const out = { ...trim(x, values), series: names, reps: n, ...(headed && firstX.trim() ? { xName: firstX.trim() } : {}) };
     onChange(mode === 'xy' ? { ...out, xFormat: xd.xFormat, xOrigin: xd.xOrigin } : out);
   };
   const xParse = useCallback((t: string) => parseX(t, data), [data]);
@@ -441,11 +503,11 @@ function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYDa
     onChange({ ...data, xFormat: f, xOrigin: origin });
   };
   const setReps = (n: number) => {
-    n = Math.max(1, Math.min(50, Math.round(n) || 1));
+    n = Math.max(1, Math.min(MAXREPS, Math.round(n) || 1));
     onChange({ ...data, reps: n, values: data.values.map((row) => row.map((c) => Array.from({ length: n }, (_, k) => c[k] ?? null))) });
   };
   const addSeries = () => onChange({ ...data, series: [...series, `${mode === 'xy' ? 'Data set' : 'Group'} ${letters(series.length)}`], values: data.values.map((row) => [...row, Array(reps).fill(null)]) });
-  const removeSeries = (s: number) => onChange({ ...data, series: series.filter((_, i) => i !== s), values: data.values.map((row) => row.filter((_, i) => i !== s)) });
+  const removeSeries = (s: number) => onChange({ ...data, series: series.filter((_, i) => i !== s), values: data.values.map((row) => row.filter((_, i) => i !== s)) }, { sets: without(series.length, s) });
   const nav = (r: number, flat: number, dr: number, dc: number) => {
     const f = Math.max(0, Math.min(series.length * reps, flat + dc));
     const rr = Math.max(0, r + dr);
@@ -453,7 +515,7 @@ function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYDa
   };
   return (
     <div className="grid-wrap">
-      {mode === 'xy' && <div className="grid-toolbar"><label>Replicates per X <input type="number" min={1} max={50} value={reps} onChange={(e) => setReps(Number(e.target.value))} /></label>
+      {mode === 'xy' && <div className="grid-toolbar"><label>Replicates per X <NumInput late min={1} max={MAXREPS} value={reps} onChange={(e) => setReps(Number(e.target.value))} /></label>
         <label>X is <select value={data.xFormat ?? 'number'} onChange={(e) => setXFormat(e.target.value as XFormat)}><option value="number">numbers</option><option value="date">dates</option><option value="time">times of day</option><option value="elapsed">durations (h:mm:ss)</option></select></label>
         {data.xFormat === 'date' && <label>Day 0 <input type="date" value={data.xOrigin ?? ''} onChange={(e) => e.target.value && onChange({ ...data, xOrigin: e.target.value, x: data.x.map((x) => (typeof x === 'number' ? Number((x - ((parseDate(e.target.value)! - originMs(data)) / 86400000)).toPrecision(12)) : x)) })} /></label>}
         {data.xFormat && data.xFormat !== 'number' && <Tip line={`Analyses use ${xUnit(data.xFormat)}`}>{data.xFormat === 'date' ? 'Dates are analysed as days since Day 0, so a fitted rate constant is per day and a half-life is in days.' : 'Times and durations are analysed as hours (1:30 = 1.5), so rates are per hour.'}</Tip>}
@@ -498,7 +560,7 @@ function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYDa
 
 // ------------------------------------------------------------ nested table (groups → subcolumns → rows)
 
-function NestedGrid({ data, onChange, ex }: { data: NestedData; onChange: (d: NestedData) => void; ex: Ex }) {
+function NestedGrid({ data, onChange, ex }: { data: NestedData; onChange: (d: NestedData, change?: TableChange) => void; ex: Ex }) {
   const nRows = Math.max(10, ...data.values.flatMap((g) => g.map((u) => u.length + 3)));
   const clone = () => data.values.map((g) => g.map((u) => [...u]));
   const set = (g: number, u: number, r: number, v: Cell) => {
@@ -510,18 +572,28 @@ function NestedGrid({ data, onChange, ex }: { data: NestedData; onChange: (d: Ne
   };
   const flat = data.groups.flatMap((_, g) => data.units[g].map((_, u) => [g, u] as const));
   const paste = (g0: number, u0: number, r0: number, text: string) => {
-    const lines = parseClipboard(text); const values = clone();
+    let lines = parseClipboard(text); const values = clone(), units = data.units.map((u) => [...u]);
     const start = flat.findIndex(([g, u]) => g === g0 && u === u0);
+    const places = [...flat];
+    // more columns than the table has: more animals in the last group
+    const last = data.groups.length - 1;
+    while (places.length < start + Math.max(...lines.map((l) => l.length))) { units[last].push(`Unit ${units[last].length + 1}`); values[last].push([]); places.push([last, units[last].length - 1]); }
+    if (lines.length > 1 && lines[0].some(isWord) && lines[0].every((x) => x.trim() === '' || isWord(x))) {
+      lines[0].forEach((h, j) => { const t = places[start + j]; if (t && h.trim()) units[t[0]][t[1]] = h.trim(); });
+      lines = lines.slice(1);
+    }
+    tellSkipped(lines.flat());
     lines.forEach((line, i) => line.forEach((cell, j) => {
-      const t = flat[start + j]; if (!t) return;
+      const t = places[start + j]; if (!t) return;
       const col = values[t[0]][t[1]]; while (col.length <= r0 + i) col.push(null);
       const v = parseNumber(cell); col[r0 + i] = v === undefined ? null : v;
     }));
-    onChange({ ...data, values });
+    values.forEach((gr) => gr.forEach((col) => { while (col.length && col[col.length - 1] === null) col.pop(); }));
+    onChange({ ...data, units, values });
   };
   const addUnit = (g: number) => onChange({ ...data, units: data.units.map((u, i) => (i === g ? [...u, `Unit ${u.length + 1}`] : u)), values: data.values.map((v, i) => (i === g ? [...v, []] : v)) });
   const addGroup = () => onChange({ ...data, groups: [...data.groups, `Group ${letters(data.groups.length)}`], units: [...data.units, ['Unit 1', 'Unit 2', 'Unit 3']], values: [...data.values, [[], [], []]] });
-  const removeGroup = (g: number) => onChange({ ...data, groups: data.groups.filter((_, i) => i !== g), units: data.units.filter((_, i) => i !== g), values: data.values.filter((_, i) => i !== g) });
+  const removeGroup = (g: number) => onChange({ ...data, groups: data.groups.filter((_, i) => i !== g), units: data.units.filter((_, i) => i !== g), values: data.values.filter((_, i) => i !== g) }, { sets: without(data.groups.length, g) });
   const nav = (fi: number, r: number, dr: number, dc: number) => { const t = flat[Math.max(0, Math.min(flat.length - 1, fi + dc))]; focusCell(`n-${Math.max(0, r + dr)}-${t[0]}-${t[1]}`); };
   return (
     <div className="grid-wrap">
@@ -617,7 +689,7 @@ function useRange(ref: React.RefObject<HTMLDivElement>, excluded: string[], onEx
   const writeBlock = (value: (inp: HTMLInputElement) => string) => {
     const m = cells(); if (!m.length) return;
     const text = m.map((row) => row.map(value).join('\t')).join('\n') + '\n';
-    cellApi.get(m[0][0])!.paste(text);
+    asIs = true; try { cellApi.get(m[0][0])!.paste(text); } finally { asIs = false; }
     park();
   };
   /** after acting on a block, step out of the text box so ⌘Z undoes the whole block, not the box's typing */
@@ -700,39 +772,39 @@ function useRange(ref: React.RefObject<HTMLDivElement>, excluded: string[], onEx
   return { id, count, css, onMouseDown, onMouseOver, onKeyDown, clear, fill, copy, toggleExclude, allExcluded, reset, fillValue, setFillValue, contains, firstCell };
 }
 
-export default function DataGrid({ data, excluded, onChange, onExcluded }: { data: TableData; excluded: string[]; onChange: (d: TableData) => void; onExcluded: (e: string[]) => void }) {
+export default function DataGrid({ data, excluded, onChange, onExcluded }: { data: TableData; excluded: string[]; onChange: (d: TableData, change?: TableChange) => void; onExcluded: (e: string[]) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const set = new Set(excluded);
   const ex: Ex = { has: (k) => set.has(k), toggle: (k) => onExcluded(set.has(k) ? excluded.filter((x) => x !== k) : [...excluded, k]) };
   let grid;
   switch (data.kind) {
-    case 'column': grid = data.summary ? <SummaryGrid data={data} onChange={onChange} /> : <ColumnGrid data={data} onChange={(c) => onChange(recalc(c).data)} ex={ex} />; break;
+    case 'column': grid = data.summary ? <SummaryGrid data={data} onChange={onChange} /> : <ColumnGrid data={data} onChange={(c, _l, ch) => onChange(recalc(c).data, ch)} ex={ex} />; break;
     case 'grouped': grid = <GroupedGrid data={data} onChange={onChange} ex={ex} />; break;
     case 'xy': grid = <XYGrid data={data} onChange={onChange} ex={ex} mode="xy" />; break;
     case 'contingency': {
       const c = data as ContingencyData;
       const asGrouped: GroupedData = { kind: 'grouped', rows: c.rows, cols: c.cols, reps: 1, rowFactor: 'Group', colFactor: 'Outcome', values: c.rows.map((_, r) => c.cols.map((_, k) => [c.counts[r]?.[k] ?? null])) };
-      grid = <GroupedGrid data={asGrouped} mode="contingency" onChange={(g) => onChange({ kind: 'contingency', rows: g.rows, cols: g.cols, counts: g.values.map((row) => row.map((cell) => cell[0] ?? null)) })} />;
+      grid = <GroupedGrid data={asGrouped} mode="contingency" onChange={(g, ch) => onChange({ kind: 'contingency', rows: g.rows, cols: g.cols, counts: g.values.map((row) => row.map((cell) => cell[0] ?? null)) }, ch)} />;
       break;
     }
     case 'parts': {
       const p = data as PartsData;
       const asGrouped: GroupedData = { kind: 'grouped', rows: p.categories, cols: ['Value'], reps: 1, rowFactor: 'Category', colFactor: '', values: p.categories.map((_, r) => [[p.values[r] ?? null]]) };
-      grid = <GroupedGrid data={asGrouped} mode="contingency" onChange={(g) => onChange({ kind: 'parts', categories: g.rows, values: g.values.map((row) => row[0]?.[0] ?? null) })} />;
+      grid = <GroupedGrid data={asGrouped} mode="contingency" onChange={(g, ch) => onChange({ kind: 'parts', categories: g.rows, values: g.values.map((row) => row[0]?.[0] ?? null) }, ch?.rows && { sets: ch.rows })} />;
       break;
     }
     case 'multivar': {
       const m = data as MultiVarData;
       grid = <ColumnGrid data={{ kind: 'column', groups: m.vars, values: m.values, formulas: m.formulas }} ex={ex} labels={m.labels ?? []}
-        onLabels={(l) => onChange(recalc({ ...m, labels: l.length ? l : undefined }).data)}
-        onChange={(c, l) => onChange(recalc({ ...m, vars: c.groups, values: c.values, formulas: c.formulas, ...(l ? { labels: l.length ? l : undefined } : {}) }).data)} />;
+        onLabels={(l, rn) => onChange(recalc({ ...m, labels: l.length ? l : undefined, formulas: rn ? m.formulas?.map((f) => f && moveFormula(f, m.vars, (i) => i, rn)) : m.formulas }).data)}
+        onChange={(c, l, ch) => onChange(recalc({ ...m, vars: c.groups, values: c.values, formulas: c.formulas, ...(l ? { labels: l.length ? l : undefined } : {}) }).data, ch)} />;
       break;
     }
     case 'nested': grid = <NestedGrid data={data as NestedData} onChange={onChange} ex={ex} />; break;
     case 'survival': {
       const sv = data as SurvivalData;
       const asXY: XYData = { kind: 'xy', xName: sv.timeName, x: sv.time, series: sv.groups, reps: 1, values: sv.values.map((row) => sv.groups.map((_, g) => [row[g] ?? null])) };
-      grid = <XYGrid data={asXY} mode="survival" onChange={(x) => onChange({ kind: 'survival', timeName: x.xName, time: x.x, groups: x.series, values: x.values.map((row) => row.map((cell) => cell[0] ?? null)) })} />;
+      grid = <XYGrid data={asXY} mode="survival" onChange={(x, ch) => onChange({ kind: 'survival', timeName: x.xName, time: x.x, groups: x.series, values: x.values.map((row) => row.map((cell) => cell[0] ?? null)) }, ch)} />;
       break;
     }
   }
@@ -749,7 +821,7 @@ export default function DataGrid({ data, excluded, onChange, onExcluded }: { dat
     const exKey = api.exKey;
     const isEx = !!exKey && excluded.includes(exKey);
     const copyOne = () => writeClipboardText(input.value);
-    const clearOne = () => api.paste('\n');
+    const clearOne = () => { asIs = true; try { api.paste('\n'); } finally { asIs = false; } };
     openContextMenu(e.clientX, e.clientY, [
       { label: 'Cut', shortcut: key('⌘X'), onClick: () => { if (multi) range.copy(true); else { copyOne(); clearOne(); } } },
       { label: 'Copy', shortcut: key('⌘C'), onClick: () => (multi ? range.copy(false) : copyOne()) },

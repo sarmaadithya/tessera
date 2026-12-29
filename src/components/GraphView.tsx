@@ -130,7 +130,9 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   const selRef = useRef<Selection>(null);
   selRef.current = selection;
   useEffect(() => { if (textSignal) addText(); }, [textSignal]); // eslint-disable-line react-hooks/exhaustive-deps
-  const select = (s: Selection) => { setSelection(s); selRef.current = s; if (s) setInspector(true); };
+  // a right-click only selects: opening the Format panel would move the graph away from under the menu
+  const quiet = useRef(false);
+  const select = (s: Selection) => { setSelection(s); selRef.current = s; if (s && !quiet.current) setInspector(true); };
   const commitEdit = (value: string) => {
     if (!editing) return;
     if (editing.key.startsWith('group:')) onRenameGroup(Number(editing.key.split(':')[1]), value);
@@ -151,14 +153,16 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
     } catch (e) { notify(`Export failed: ${(e as Error).message}`); }
   };
   // ---------------------------------------------------------------- right-click (two-finger click) menus
+  const menuAt = useRef({ x: 0, y: 0 });
   const pickColor = (initial: string, done: (c: string) => void) => {
     const inp = document.createElement('input'); inp.type = 'color'; inp.value = initial;
-    inp.style.position = 'fixed'; inp.style.left = '-100px'; document.body.appendChild(inp);
+    inp.style.cssText = `position:fixed;left:${menuAt.current.x}px;top:${menuAt.current.y}px;width:1px;height:1px;opacity:0;pointer-events:none`; document.body.appendChild(inp);
     inp.addEventListener('input', () => done(inp.value)); inp.addEventListener('change', () => { done(inp.value); inp.remove(); });
     inp.addEventListener('blur', () => setTimeout(() => inp.remove(), 300));
     inp.click();
   };
-  const onContextMenu = (e: React.MouseEvent) => {
+  const onContextMenu = (e: React.MouseEvent) => { quiet.current = true; menuAt.current = { x: e.clientX, y: e.clientY }; try { graphMenu(e); } finally { quiet.current = false; } };
+  const graphMenu = (e: React.MouseEvent) => {
     if (sheet.graph.rPlot?.on && sheet.graph.rPlot.image) {
       e.preventDefault(); e.stopPropagation();
       openContextMenu(e.clientX, e.clientY, [{ label: "Use Tessera's graph instead of R's version", onClick: () => { const r = sheet.graph.rPlot!; onGraph({ ...sheet.graph, rPlot: { ...r, on: false } }); } }]);
@@ -286,8 +290,9 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
       } else {
         items = [
           ...common.slice(0, 4),
-          { label: 'Show legend', checked: g.showLegend, onClick: () => onGraph({ ...g, showLegend: !g.showLegend }) },
-          { label: 'Show significance', checked: g.showSig, onClick: () => onGraph({ ...g, showSig: !g.showSig }) },
+          // only where the graph has them
+          ...(!['column', 'nested'].includes(sheet.data.kind) || ['histogram', 'qq'].includes(g.type) ? [{ label: 'Show legend', checked: g.showLegend, onClick: () => onGraph({ ...g, showLegend: !g.showLegend }) }] : []),
+          ...((['column', 'nested', 'grouped'].includes(sheet.data.kind) && !['histogram', 'qq', 'heatmap', 'raster'].includes(g.type) && (g.stack ?? 'none') === 'none') || sheet.data.kind === 'survival' ? [{ label: 'Show significance', checked: g.showSig, onClick: () => onGraph({ ...g, showSig: !g.showSig }) }] : []),
           ...common.slice(4)
         ];
       }

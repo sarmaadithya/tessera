@@ -7,6 +7,7 @@ import { fmt, formatP, stars } from '../model/stats';
 import { InterpolatedTable, XYExtraResults } from './ResultsMore';
 import CodeBox, { useCodeMode } from './CodeBox';
 import { marksToComparisons } from '../model/rcode';
+import NumInput from './NumInput';
 
 interface Props {
   sheet: Sheet;
@@ -63,7 +64,7 @@ function XYPicker({ a, set }: { a: AnalysisRequest | null; set: (p: Partial<Anal
             onBlur={(e) => set({ unknowns: e.target.value.split(/[,;\s]+/).map(Number).filter((v) => e.target.value.trim() !== '' && Number.isFinite(v)) })} />
         </label>
       )}
-      {a?.analysis === 'auc' && <label>Baseline Y<input type="number" value={a.baseline ?? 0} onChange={(e) => set({ baseline: Number(e.target.value) })} /></label>}
+      {a?.analysis === 'auc' && <label>Baseline Y<NumInput value={a.baseline ?? 0} onChange={(e) => set({ baseline: Number(e.target.value) })} /></label>}
       {a?.analysis && ['linear', 'nonlinear', 'logistic', 'deming'].includes(a.analysis) && (
         <label className="check"><input type="checkbox" checked={!!a.xLog} onChange={(e) => set({ xLog: e.target.checked })} /> X values are concentrations: fit against log(X)</label>
       )}

@@ -7,6 +7,7 @@ import { Frame, frameLayout, Marker, numAxis } from '../graph/frame';
 import { RCode } from './ResultsOther';
 import ModelBuilder from './ModelBuilder';
 import { startModel } from '../model/modelSpec';
+import NumInput from './NumInput';
 
 const P = (p: number | null | undefined) => (p === null || p === undefined || !Number.isFinite(p) ? '—' : p < 0.0001 ? '<0.0001' : formatP(p));
 /** '= 0.012' or '< 0.0001', to follow a 'P' */
@@ -242,7 +243,7 @@ export function MultivarPicker({ sheet, a, set }: { sheet: Sheet; a: AnalysisReq
       {(an === 'multiple_regression' || an === 'logistic') && (
         <label>Dependent (Y)<select value={a?.y ?? vars.length - 1} onChange={(e) => set({ y: Number(e.target.value) })}>{vars.map((v, i) => <option key={i} value={i}>{v}</option>)}</select></label>
       )}
-      {(an === 'kmeans' || an === 'hclust') && <label>Clusters<input type="number" min={2} max={10} value={a?.k ?? 3} onChange={(e) => set({ k: Number(e.target.value) })} /></label>}
+      {(an === 'kmeans' || an === 'hclust') && <label>Clusters<NumInput min={2} max={10} value={a?.k ?? 3} onChange={(e) => set({ k: Number(e.target.value) })} /></label>}
       <div className="varpick">
         <span>Variables:</span>
         {vars.map((v, i) => (an === 'multiple_regression' || an === 'logistic') && i === (a?.y ?? vars.length - 1) ? null : (

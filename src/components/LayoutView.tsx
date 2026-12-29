@@ -11,11 +11,13 @@ import { colourBlindClashes, fingerprint, graphColours, journalPresets, sourceDa
 import { renameSeries, seriesNames } from '../model/extract';
 import { ICONS, iconByName } from '../model/icons';
 import { moveOnGraph } from '../model/views';
+import { applyTableChange } from '../model/tableChange';
 import { Splitter, resizer, useStoredSize } from './Splitter';
 import { exportPPTX } from '../model/pptx';
 import FormatPanel from './FormatPanel';
 import GraphGallery from './GraphGallery';
 import Tip from './Tip';
+import NumInput from './NumInput';
 
 interface Props {
   layout: FigureLayout; sheets: Sheet[]; onChange: (l: FigureLayout) => void; notify: (m: string) => void;
@@ -246,6 +248,8 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
   useEffect(() => {
     if (!drag) return;
     const move = (e: PointerEvent) => {
+      // a click with a slightly unsteady hand is not a drag (it would snap the object to the nearest guide)
+      if (!temp && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
       const dx = (e.clientX - drag.sx) / (MM * zoom), dy = (e.clientY - drag.sy) / (MM * zoom);
       let items = drag.orig.map((i) => ({ ...i }));
       const gs: { x?: number; y?: number }[] = [];
@@ -270,7 +274,9 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
         items = items.map((i) => {
           if (i.id !== drag.ids[0]) return i;
           if (i.type === 'line' || i.type === 'arrow') return { ...i, w: i.w + dx, h: i.h + dy };
-          if (i.type === 'graph' || i.type === 'image' && e.shiftKey) return { ...i, w: Math.max(10, i.w + dx) };
+          if (i.type === 'graph') return { ...i, w: Math.max(10, i.w + dx) };
+          // images keep their proportions (hold Shift to stretch them)
+          if (i.type === 'image' && !e.shiftKey) { const w = Math.max(3, i.w + dx); return { ...i, w, h: (i.h * w) / i.w }; }
           return { ...i, w: Math.max(3, i.w + dx), h: Math.max(2, i.h + dy) };
         });
       }
@@ -303,7 +309,9 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
     else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicate(); }
   };
   const duplicate = () => {
-    const copies = selItems.map((i) => ({ ...i, id: Math.random().toString(36).slice(2, 10), x: i.x + 4, y: i.y + 4 }));
+    // copies form groups of their own, and follow the copy of the graph they were attached to
+    const fresh = new Map<string, string>(); const idFor = (old: string) => { if (!fresh.has(old)) fresh.set(old, Math.random().toString(36).slice(2, 10)); return fresh.get(old)!; };
+    const copies = selItems.map((i) => ({ ...i, id: idFor(i.id), group: i.group ? idFor(`g:${i.group}`) : undefined, attachTo: i.attachTo && sel.includes(i.attachTo) ? idFor(i.attachTo) : i.attachTo, x: i.x + 4, y: i.y + 4 }));
     setItems([...layout.items, ...copies]); setSel(copies.map((c) => c.id));
   };
 
@@ -345,7 +353,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
         // keep only the drawing: scripts and event handlers are removed from imported SVG
         const txt = atob(src.split(',')[1] ?? '');
         const clean = txt.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '');
-        src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(clean)));
+        src = 'data:image/svg+xml;base64,' + btoa(clean);
       }
       const img = new Image();
       img.onload = () => { const pw = img.naturalWidth || 400, ph = img.naturalHeight || 300; add('image', { src, w: 60, h: (60 * ph) / pw, pxW: pw, pxH: ph }); };
@@ -401,7 +409,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
   const commitText = (value: string) => {
     if (textEdit?.key.startsWith('letter:')) { patchItem(textEdit.key.slice(7), { label: value.trim() }); setTextEdit(null); return; }
     if (!textEdit || !editSheet) return;
-    if (textEdit.key.startsWith('group:')) onSheet(editSheet.id, { data: renameSeries(editSheet.data, Number(textEdit.key.split(':')[1]), value) });
+    if (textEdit.key.startsWith('group:')) onSheet(editSheet.id, applyTableChange(editSheet, renameSeries(editSheet.data, Number(textEdit.key.split(':')[1]), value)));
     else if (textEdit.key.startsWith('note:')) { const id = textEdit.key.slice(5); onSheet(editSheet.id, { graph: { ...editSheet.graph, notes: (editSheet.graph.notes ?? []).map((n) => (n.id === id ? { ...n, text: value } : n)) } }); }
     else onSheet(editSheet.id, { graph: { ...editSheet.graph, [textEdit.key]: value } });
     setTextEdit(null);
@@ -528,8 +536,8 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
             return (
               <section className="fp-section panel-box">
                 <h4>Panel</h4>
-                <div className="fp-row three"><span>X / Y (mm)</span><input type="number" step={0.5} value={+it.x.toFixed(1)} onChange={(e) => patchItem(it.id, { x: Number(e.target.value) })} /><input type="number" step={0.5} value={+it.y.toFixed(1)} onChange={(e) => patchItem(it.id, { y: Number(e.target.value) })} /><span /></div>
-                <div className="fp-row three"><span>Width (mm)</span><input type="number" step={0.5} value={+it.w.toFixed(1)} onChange={(e) => patchItem(it.id, { w: Math.max(5, Number(e.target.value)) })} /><span className="muted small">height {itemHeight(it, sheets).toFixed(1)}</span><span /></div>
+                <div className="fp-row three"><span>X / Y (mm)</span><NumInput step={0.5} value={+it.x.toFixed(1)} onChange={(e) => patchItem(it.id, { x: Number(e.target.value) })} /><NumInput step={0.5} value={+it.y.toFixed(1)} onChange={(e) => patchItem(it.id, { y: Number(e.target.value) })} /><span /></div>
+                <div className="fp-row three"><span>Width (mm)</span><NumInput step={0.5} value={+it.w.toFixed(1)} onChange={(e) => patchItem(it.id, { w: Math.max(5, Number(e.target.value)) })} /><span className="muted small">height {itemHeight(it, sheets).toFixed(1)}</span><span /></div>
                 {layout.panelLetters && <div className="fp-row three"><span>Letter</span><input value={it.label ?? auto} onChange={(e) => patchItem(it.id, { label: e.target.value })} placeholder="none" />
                   {(it.label !== undefined || it.labelDx || it.labelDy) ? <button className="link" onClick={() => patchItem(it.id, { label: undefined, labelDx: 0, labelDy: 0 })}>Automatic</button> : <span className="muted small">drag it on the page</span>}<span /></div>}
                 <div className="row-btns">
@@ -542,7 +550,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
           })()}
           <FormatPanel sheet={editSheet} selection={elSel} onSelect={setElSel} onOpenGallery={() => setGallery(true)}
             onChange={(g) => onSheet(editSheet.id, { graph: g })}
-            onRenameGroup={(i, n) => onSheet(editSheet.id, { data: renameSeries(editSheet.data, i, n) })}
+            onRenameGroup={(i, n) => onSheet(editSheet.id, applyTableChange(editSheet, renameSeries(editSheet.data, i, n)))}
             onSheet={(patch) => onSheet(editSheet.id, patch)} />
           {gallery && <GraphGallery sheet={editSheet} onApply={(g) => onSheet(editSheet.id, { graph: g })} onClose={() => setGallery(false)} />}
         </aside>
@@ -551,16 +559,16 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
         <section className="fp-section"><h4>Page</h4>
           <label className="fp-row"><span>Name</span><input value={layout.name} onChange={(e) => set({ name: e.target.value })} /></label>
           <label className="fp-row"><span>Preset</span><select value={preset} onChange={(e) => { const p = [...journalPresets, ...presets].find((q) => q.name === e.target.value); if (p) set({ widthMm: p.w, heightMm: p.h }); }}><option value="">Custom</option><optgroup label="Journals">{journalPresets.map((p) => <option key={p.name}>{p.name}</option>)}</optgroup><optgroup label="General">{presets.map((p) => <option key={p.name}>{p.name}</option>)}</optgroup></select></label>
-          <div className="fp-row three"><span>Size (mm)</span><input type="number" value={layout.widthMm} onChange={(e) => set({ widthMm: Number(e.target.value) || 50 })} /><input type="number" value={layout.heightMm} onChange={(e) => set({ heightMm: Number(e.target.value) || 50 })} /><span /></div>
+          <div className="fp-row three"><span>Size (mm)</span><NumInput value={layout.widthMm} onChange={(e) => set({ widthMm: Number(e.target.value) || 50 })} /><NumInput value={layout.heightMm} onChange={(e) => set({ heightMm: Number(e.target.value) || 50 })} /><span /></div>
           <label className="fp-row"><span>Background</span><input type="color" value={layout.background} onChange={(e) => set({ background: e.target.value })} /></label>
-          <div className="fp-row three"><span>Snap to grid</span><input type="checkbox" checked={!!layout.grid?.on} onChange={(e) => set({ grid: { on: e.target.checked, mm: layout.grid?.mm ?? 5 } })} /><input type="number" min={0.5} step={0.5} value={layout.grid?.mm ?? 5} onChange={(e) => set({ grid: { on: layout.grid?.on ?? true, mm: Number(e.target.value) || 5 } })} title="Grid spacing (mm)" /><span>mm</span></div>
+          <div className="fp-row three"><span>Snap to grid</span><input type="checkbox" checked={!!layout.grid?.on} onChange={(e) => set({ grid: { on: e.target.checked, mm: layout.grid?.mm ?? 5 } })} /><NumInput min={0.5} step={0.5} value={layout.grid?.mm ?? 5} onChange={(e) => set({ grid: { on: layout.grid?.on ?? true, mm: Number(e.target.value) || 5 } })} title="Grid spacing (mm)" /><span>mm</span></div>
           <label className="fp-row"><span>Panel letters</span><input type="checkbox" checked={layout.panelLetters} onChange={(e) => set({ panelLetters: e.target.checked })} /></label>
-          {layout.panelLetters && <div className="fp-row three"><span>Style / size</span><select value={layout.letterStyle} onChange={(e) => set({ letterStyle: e.target.value as FigureLayout['letterStyle'] })}><option value="upper">A B C</option><option value="lower">a b c</option><option value="upper-paren">(A) (B)</option></select><input type="number" value={layout.letterSize} onChange={(e) => set({ letterSize: Number(e.target.value) || 12 })} /><span>pt</span></div>}
-          <div className="fp-row three"><span>Arrange graphs</span><input type="number" min={1} max={6} value={cols} onChange={(e) => setCols(Number(e.target.value) || 1)} title="Columns" /><button onClick={arrangeGrid} title="Grid with the axes of all panels lined up">Line up</button><span /></div>
+          {layout.panelLetters && <div className="fp-row three"><span>Style / size</span><select value={layout.letterStyle} onChange={(e) => set({ letterStyle: e.target.value as FigureLayout['letterStyle'] })}><option value="upper">A B C</option><option value="lower">a b c</option><option value="upper-paren">(A) (B)</option></select><NumInput value={layout.letterSize} onChange={(e) => set({ letterSize: Number(e.target.value) || 12 })} /><span>pt</span></div>}
+          <div className="fp-row three"><span>Arrange graphs</span><NumInput min={1} max={6} value={cols} onChange={(e) => setCols(Number(e.target.value) || 1)} title="Columns" /><button onClick={arrangeGrid} title="Grid with the axes of all panels lined up">Line up</button><span /></div>
           <Tip line="Panels stay live, drag to move them">Graphs here stay live: edit the data or graph and the figure updates. Drag to move (pink lines are smart guides), drag the blue square to resize, shift-click to select several, arrow keys nudge.</Tip>
         </section>
         <section className="fp-section"><h4>One style for all panels</h4>
-          <div className="fp-row three"><span>Text / lines (pt)</span><input type="number" step={0.5} value={unify.pt} onChange={(e) => setUnify({ ...unify, pt: Number(e.target.value) || 7 })} /><input type="number" step={0.25} value={unify.line} onChange={(e) => setUnify({ ...unify, line: Number(e.target.value) || 0.75 })} /><span /></div>
+          <div className="fp-row three"><span>Text / lines (pt)</span><NumInput step={0.5} value={unify.pt} onChange={(e) => setUnify({ ...unify, pt: Number(e.target.value) || 7 })} /><NumInput step={0.25} value={unify.line} onChange={(e) => setUnify({ ...unify, line: Number(e.target.value) || 0.75 })} /><span /></div>
           <label className="fp-row"><span>Font</span><select value={unify.font} onChange={(e) => setUnify({ ...unify, font: e.target.value })}><option value="Arial, Helvetica, sans-serif">Arial / Helvetica</option><option value="'Helvetica Neue', Helvetica, Arial, sans-serif">Helvetica Neue</option><option value="Calibri, Carlito, sans-serif">Calibri</option><option value="'Times New Roman', Times, serif">Times</option></select></label>
           <button onClick={applyUnifiedStyle}>Apply to every panel</button>
           <Tip line="Exact print sizes">Sets each panel so that its text and lines print at exactly these sizes, however large or small the panel is.</Tip>
@@ -568,23 +576,23 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
         {one && (
           <section className="fp-section hl"><h4>Selected {one.type}</h4>
             {one.type === 'graph' && <div className="row-btns"><button className="primary" onClick={() => { setEditId(one.id); setElSel(null); }}>Edit graph here</button><button onClick={() => one.sheetId && onOpenSheet(one.sheetId)}>Open experiment</button></div>}
-            <div className="fp-row three"><span>X / Y (mm)</span><input type="number" step={0.5} value={+one.x.toFixed(1)} onChange={(e) => patchItem(one.id, { x: Number(e.target.value) })} /><input type="number" step={0.5} value={+one.y.toFixed(1)} onChange={(e) => patchItem(one.id, { y: Number(e.target.value) })} /><span /></div>
-            <div className="fp-row three"><span>W / H (mm)</span><input type="number" step={0.5} value={+one.w.toFixed(1)} onChange={(e) => patchItem(one.id, { w: Number(e.target.value) })} />{one.type !== 'graph' ? <input type="number" step={0.5} value={+one.h.toFixed(1)} onChange={(e) => patchItem(one.id, { h: Number(e.target.value) })} /> : <span className="muted small">{itemHeight(one, sheets).toFixed(1)}</span>}<span /></div>
+            <div className="fp-row three"><span>X / Y (mm)</span><NumInput step={0.5} value={+one.x.toFixed(1)} onChange={(e) => patchItem(one.id, { x: Number(e.target.value) })} /><NumInput step={0.5} value={+one.y.toFixed(1)} onChange={(e) => patchItem(one.id, { y: Number(e.target.value) })} /><span /></div>
+            <div className="fp-row three"><span>W / H (mm)</span><NumInput step={0.5} value={+one.w.toFixed(1)} onChange={(e) => patchItem(one.id, { w: Number(e.target.value) })} />{one.type !== 'graph' ? <NumInput step={0.5} value={+one.h.toFixed(1)} onChange={(e) => patchItem(one.id, { h: Number(e.target.value) })} /> : <span className="muted small">{itemHeight(one, sheets).toFixed(1)}</span>}<span /></div>
             {one.type === 'graph' && <label className="fp-row"><span>Graph</span><select value={one.sheetId} onChange={(e) => patchItem(one.id, { sheetId: e.target.value })}>{sheets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
             {one.type === 'text' && (<>
               <label className="fp-row"><span>Text</span><textarea rows={3} value={one.text} onChange={(e) => patchItem(one.id, { text: e.target.value })} /></label>
-              <div className="fp-row three"><span>Size / bold</span><input type="number" value={one.fontSize} onChange={(e) => patchItem(one.id, { fontSize: Number(e.target.value) || 10 })} /><input type="checkbox" checked={!!one.bold} onChange={(e) => patchItem(one.id, { bold: e.target.checked })} /><span /></div>
+              <div className="fp-row three"><span>Size / bold</span><NumInput value={one.fontSize ?? 10} onChange={(e) => patchItem(one.id, { fontSize: Number(e.target.value) || 10 })} /><input type="checkbox" checked={!!one.bold} onChange={(e) => patchItem(one.id, { bold: e.target.checked })} /><span /></div>
               <label className="fp-row"><span>Colour</span><input type="color" value={one.color} onChange={(e) => patchItem(one.id, { color: e.target.value })} /></label>
             </>)}
             {['rect', 'ellipse', 'line', 'arrow'].includes(one.type) && (<>
               <label className="fp-row"><span>Line colour</span><input type="color" value={one.stroke} onChange={(e) => patchItem(one.id, { stroke: e.target.value })} /></label>
-              <label className="fp-row"><span>Line (pt)</span><input type="number" step={0.25} value={one.strokeWidth} onChange={(e) => patchItem(one.id, { strokeWidth: Number(e.target.value) })} /></label>
+              <label className="fp-row"><span>Line (pt)</span><NumInput step={0.25} value={one.strokeWidth ?? 1} onChange={(e) => patchItem(one.id, { strokeWidth: Number(e.target.value) })} /></label>
               {(one.type === 'rect' || one.type === 'ellipse') && <label className="fp-row"><span>Fill</span><span className="colorrow"><input type="color" value={one.fill === 'none' ? '#ffffff' : one.fill} onChange={(e) => patchItem(one.id, { fill: e.target.value })} /><button className="link" onClick={() => patchItem(one.id, { fill: 'none' })}>None</button></span></label>}
             </>)}
             {one.type === 'bracket' && (<>
               <label className="fp-row"><span>Label</span><input value={one.text ?? ''} onChange={(e) => patchItem(one.id, { text: e.target.value })} placeholder="*, **, ns, p = 0.01" /></label>
-              <div className="fp-row three"><span>Size / colour</span><input type="number" value={one.fontSize} onChange={(e) => patchItem(one.id, { fontSize: Number(e.target.value) || 10 })} /><input type="color" value={one.stroke} onChange={(e) => patchItem(one.id, { stroke: e.target.value, color: e.target.value })} /><span /></div>
-              <label className="fp-row"><span>Line (pt)</span><input type="number" step={0.25} value={one.strokeWidth} onChange={(e) => patchItem(one.id, { strokeWidth: Number(e.target.value) })} /></label>
+              <div className="fp-row three"><span>Size / colour</span><NumInput value={one.fontSize ?? 10} onChange={(e) => patchItem(one.id, { fontSize: Number(e.target.value) || 10 })} /><input type="color" value={one.stroke} onChange={(e) => patchItem(one.id, { stroke: e.target.value, color: e.target.value })} /><span /></div>
+              <label className="fp-row"><span>Line (pt)</span><NumInput step={0.25} value={one.strokeWidth ?? 1} onChange={(e) => patchItem(one.id, { strokeWidth: Number(e.target.value) })} /></label>
             </>)}
             {one.type === 'icon' && (<>
               <label className="fp-row"><span>Icon</span><select value={one.icon} onChange={(e) => patchItem(one.id, { icon: e.target.value })}>{ICONS.map((ic) => <option key={ic.name} value={ic.name}>{ic.label}</option>)}</select></label>
@@ -601,7 +609,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
               <label className="fp-row"><span>Contrast</span><input type="range" min={0.3} max={3} step={0.01} value={one.contrast ?? 1} onChange={(e) => patchItem(one.id, { contrast: Number(e.target.value) })} /></label>
               <div className="row-btns"><button onClick={() => { const c = one.crop ?? { l: 0, t: 0, r: 0, b: 0 }; const pw = one.pxW ?? 1, ph = one.pxH ?? 1; patchItem(one.id, { h: (one.w * ph * (1 - c.t - c.b)) / (pw * (1 - c.l - c.r)) }); }}>Keep proportions</button>
                 <button onClick={() => patchItem(one.id, { crop: undefined, brightness: 0, contrast: 1 })}>Reset image</button></div>
-              <div className="fp-row three"><span>µm per pixel / bar (µm)</span><input type="number" step={0.001} value={one.umPerPx ?? ''} placeholder="e.g. 0.325" onChange={(e) => patchItem(one.id, { umPerPx: Number(e.target.value) || undefined })} /><input type="number" value={one.scaleBarUm ?? ''} placeholder="e.g. 50" onChange={(e) => patchItem(one.id, { scaleBarUm: Number(e.target.value) || undefined })} /><span /></div>
+              <div className="fp-row three"><span>µm per pixel / bar (µm)</span><NumInput step={0.001} value={one.umPerPx ?? ''} placeholder="e.g. 0.325" onChange={(e) => patchItem(one.id, { umPerPx: Number(e.target.value) || undefined })} /><NumInput value={one.scaleBarUm ?? ''} placeholder="e.g. 50" onChange={(e) => patchItem(one.id, { scaleBarUm: Number(e.target.value) || undefined })} /><span /></div>
               {one.scaleBarUm && <label className="fp-row"><span>Bar colour</span><input type="color" value={one.scaleBarColor ?? '#ffffff'} onChange={(e) => patchItem(one.id, { scaleBarColor: e.target.value })} /></label>}
               <Tip line="Whole-image adjustments only">Brightness and contrast change only how the image is shown — the same for the whole image, as journals require. The scale bar is calculated from the pixel size, so it stays correct when you crop or resize.</Tip>
             </>)}

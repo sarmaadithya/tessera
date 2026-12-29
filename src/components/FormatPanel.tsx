@@ -9,6 +9,7 @@ import { seriesNames } from '../model/extract';
 import { allSlots, MAIN, markable, patchSlot } from '../model/slots';
 import PaletteEditor from './PaletteEditor';
 import Tip from './Tip';
+import NumInput from './NumInput';
 
 interface Props {
   sheet: Sheet;
@@ -248,8 +249,8 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               {g.type === 'heatmap' && <Row label="Colour scale"><select value={g.heatPalette ?? 'viridis'} onChange={(e) => set('heatPalette', e.target.value as GraphSpec['heatPalette'])}><option value="viridis">Viridis</option><option value="magma">Magma</option><option value="blues">Blues</option><option value="rdbu">Blue–red (diverging)</option></select></Row>}
               {g.type === 'heatmap' && <Row label="Values in cells"><input type="checkbox" checked={g.valueLabels !== 'none'} onChange={(e) => set('valueLabels', e.target.checked ? 'mean' : 'none')} /></Row>}
               {g.type === 'histogram' && <>
-                <Row label="Bin width"><input type="number" placeholder="automatic" value={g.histBin ?? ''} onChange={(e) => set('histBin', e.target.value === '' ? null : Math.max(1e-9, Number(e.target.value)))} /></Row>
-                <Row label="First bin starts at"><input type="number" placeholder="automatic" value={g.histStart ?? ''} onChange={(e) => set('histStart', e.target.value === '' ? null : Number(e.target.value))} /></Row>
+                <Row label="Bin width"><NumInput placeholder="automatic" value={g.histBin ?? ''} onChange={(e) => set('histBin', e.target.value === '' ? null : Math.max(1e-9, Number(e.target.value)))} /></Row>
+                <Row label="First bin starts at"><NumInput placeholder="automatic" value={g.histStart ?? ''} onChange={(e) => set('histStart', e.target.value === '' ? null : Number(e.target.value))} /></Row>
                 <Row label="Show"><Seg value={g.histMode ?? 'count'} options={[{ v: 'count', label: 'Counts' }, { v: 'percent', label: 'Percent' }, { v: 'cumulative', label: 'Cumulative %' }]} onChange={(v) => set('histMode', v as GraphSpec['histMode'])} /></Row>
               </>}
               {g.type === 'raster' && <Tip line="Raster plot">Raster: each column is a trial or cell, each value is an event time. Use “Change graph type” to go back to dots or bars.</Tip>}
@@ -298,8 +299,8 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               <Row label={g.mvPlot === 'volcano' ? 'P value' : 'Y variable'}><select value={g.mvY} onChange={(e) => onChange({ ...g, mvY: Number(e.target.value), yTitle: g.mvPlot === 'volcano' ? `−log₁₀ ${names[Number(e.target.value)]}` : names[Number(e.target.value)] })}>{names.map((n, i) => <option key={i} value={i}>{n}</option>)}</select></Row>
               {g.mvPlot === 'bubble' && <Row label="Bubble size"><select value={g.mvSize ?? 2} onChange={(e) => set('mvSize', Number(e.target.value))}>{names.map((n, i) => <option key={i} value={i}>{n}</option>)}</select></Row>}
               {g.mvPlot === 'volcano' && <>
-                <Row label="|Fold change| ≥"><input type="number" step={0.1} value={g.volcanoFC ?? 1} onChange={(e) => set('volcanoFC', Number(e.target.value))} /></Row>
-                <Row label="P below"><input type="number" step={0.01} value={g.volcanoP ?? 0.05} onChange={(e) => set('volcanoP', Number(e.target.value))} /></Row>
+                <Row label="|Fold change| ≥"><NumInput step={0.1} value={g.volcanoFC ?? 1} onChange={(e) => set('volcanoFC', Number(e.target.value))} /></Row>
+                <Row label="P below"><NumInput step={0.01} value={g.volcanoP ?? 0.05} onChange={(e) => set('volcanoP', Number(e.target.value))} /></Row>
               </>}
               <Tip line="Changes with the analysis">A correlation-matrix analysis shows a heatmap here; PCA has its own graphs; clustering colours the points. A volcano plot takes log₂ fold change and raw P values; hits are labelled from the first text column.</Tip>
             </Section>
@@ -442,8 +443,8 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
             <Row label="Grid lines"><Seg value={g.grid} options={[{ v: 'none', label: 'None' }, { v: 'y', label: 'Y' }, { v: 'xy', label: 'X & Y' }]} onChange={(v) => set('grid', v)} /></Row>
             <Row label="Frame"><input type="checkbox" checked={g.frame} onChange={(e) => set('frame', e.target.checked)} /></Row>
             <div className="fp-row three"><span>Axis length (cm)</span>
-              <input type="number" min={2} max={40} step={0.5} value={g.widthCm} onChange={(e) => set('widthCm', Number(e.target.value) || 8)} title="X axis length" />
-              <input type="number" min={2} max={40} step={0.5} value={g.heightCm} onChange={(e) => set('heightCm', Number(e.target.value) || 8)} title="Y axis length" /><span />
+              <NumInput min={2} max={40} step={0.5} value={g.widthCm} onChange={(e) => set('widthCm', Number(e.target.value) || 8)} title="X axis length" />
+              <NumInput min={2} max={40} step={0.5} value={g.heightCm} onChange={(e) => set('heightCm', Number(e.target.value) || 8)} title="Y axis length" /><span />
             </div>
           </Section>
           {kind !== 'parts' && (
@@ -535,7 +536,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               <option value="Arial, Helvetica, sans-serif">Arial</option><option value="Helvetica, Arial, sans-serif">Helvetica</option>
               <option value="'Times New Roman', Times, serif">Times New Roman</option><option value="Verdana, sans-serif">Verdana</option><option value="'Courier New', monospace">Courier New</option>
             </select></Row>
-            <Row label="Size (pt)"><input type="number" min={6} max={32} value={g.fontSize} onChange={(e) => set('fontSize', Number(e.target.value) || 12)} /></Row>
+            <Row label="Size (pt)"><NumInput min={6} max={32} value={g.fontSize} onChange={(e) => set('fontSize', Number(e.target.value) || 12)} /></Row>
             <Row label="Bold titles"><input type="checkbox" checked={g.boldTitles} onChange={(e) => set('boldTitles', e.target.checked)} /></Row>
           </Section>
         </>

@@ -2,6 +2,7 @@
 import type { AnalysisRequest, Sheet } from '../types';
 import { EQUATIONS, customParams, eqGroups } from '../model/equations';
 import Tip from './Tip';
+import NumInput from './NumInput';
 
 type Rule = NonNullable<AnalysisRequest['constraints']>[number];
 
@@ -68,8 +69,8 @@ export default function FitOptions({ sheet, a, set }: { sheet: Sheet; a: Analysi
                         <option value="lt">Must be less than</option>
                       </select>
                     </td>
-                    <td>{['constant', 'gt', 'lt'].includes(r.mode) && <input type="number" className="fo-num" value={r.value ?? 0} onChange={(e) => setRule({ ...r, value: Number(e.target.value) })} />}</td>
-                    {a.model === 'custom' && <td><span className="muted small">start</span> <input type="number" className="fo-num" value={a.eqStarts?.[i] ?? 1} onChange={(e) => { const s = params.map((_, k) => a.eqStarts?.[k] ?? 1); s[i] = Number(e.target.value); set({ eqStarts: s }); }} /></td>}
+                    <td>{['constant', 'gt', 'lt'].includes(r.mode) && <NumInput className="fo-num" value={r.value ?? 0} onChange={(e) => setRule({ ...r, value: Number(e.target.value) })} />}</td>
+                    {a.model === 'custom' && <td><span className="muted small">start</span> <NumInput className="fo-num" value={a.eqStarts?.[i] ?? 1} onChange={(e) => { const s = params.map((_, k) => a.eqStarts?.[k] ?? 1); s[i] = Number(e.target.value); set({ eqStarts: s }); }} /></td>}
                   </tr>
                 );
               })}

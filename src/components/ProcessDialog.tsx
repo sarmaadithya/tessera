@@ -6,6 +6,7 @@ import { seriesNames } from '../model/extract';
 import { rCall } from '../engine';
 import { cellKey, effectiveData } from '../model/extract';
 import Tip from './Tip';
+import NumInput from './NumInput';
 
 export type ProcessKind = 'transform' | 'normalize' | 'outliers' | 'baseline' | 'curve' | 'transpose';
 
@@ -66,11 +67,11 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
               <input className="mono" style={{ width: '100%' }} value={formula} onChange={(e) => setFormula(e.target.value)} />
               <p className={formulaErr ? 'warn small' : 'muted small'}>{formulaErr ?? `Use Y, ${isXY ? 'X (the X value)' : 'X (the row number)'}, K, numbers, + − × ÷ ^ and log, ln, exp, sqrt, abs, sin, min, max.`}</p>
             </>)}
-            {(t === 'times' || t === 'plus' || t === 'formula') && <label className="radio">K = <input type="number" value={k} onChange={(e) => setK(Number(e.target.value))} /></label>}
+            {(t === 'times' || t === 'plus' || t === 'formula') && <label className="radio">K = <NumInput value={k} onChange={(e) => setK(Number(e.target.value))} /></label>}
             {isXY && (
               <label className="radio">X values: <select value={tx} onChange={(e) => setTx(e.target.value as typeof tx)}>
                 <option value="none">leave unchanged</option><option value="log10">X = log10(X)</option><option value="ln">X = ln(X)</option><option value="reciprocal">X = 1/X</option><option value="times">X = X × K</option>
-              </select>{tx === 'times' && <> K = <input type="number" value={kx} onChange={(e) => setKx(Number(e.target.value))} style={{ width: 70 }} /></>}</label>
+              </select>{tx === 'times' && <> K = <NumInput value={kx} onChange={(e) => setKx(Number(e.target.value))} style={{ width: 70 }} /></>}</label>
             )}
             <Tip line="Makes a new linked table">Creates a new table with the transformed values, linked by name to this one. X values are not changed.</Tip>
           </>
@@ -86,7 +87,7 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
         {kind === 'baseline' && (
           <>
             <label className="radio"><input type="radio" checked={bk === 'first'} onChange={() => setBk('first')} /> Baseline = the first value of each data set</label>
-            <label className="radio"><input type="radio" checked={bk === 'firstK'} onChange={() => setBk('firstK')} /> Baseline = the mean of the first <input type="number" min={1} value={k} onChange={(e) => setK(Number(e.target.value))} style={{ width: 56 }} /> rows</label>
+            <label className="radio"><input type="radio" checked={bk === 'firstK'} onChange={() => setBk('firstK')} /> Baseline = the mean of the first <NumInput min={1} value={k} onChange={(e) => setK(Number(e.target.value))} style={{ width: 56 }} /> rows</label>
             {names.length > 1 && <label className="radio"><input type="radio" checked={bk === 'column'} onChange={() => setBk('column')} /> Baseline = the data set <select value={bcol} onChange={(e) => setBcol(Number(e.target.value))}>{names.map((n, i) => <option key={i} value={i}>{n}</option>)}</select>, row by row</label>}
             <label className="radio">Result: <select value={bhow} onChange={(e) => setBhow(e.target.value as typeof bhow)}><option value="subtract">value − baseline</option><option value="ratio">value ÷ baseline</option><option value="percent">% of baseline</option></select></label>
           </>
@@ -94,7 +95,7 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
         {kind === 'curve' && (
           <>
             {!isXY && <p className="error-box">This works on tables with X values (Along an axis).</p>}
-            <label className="radio"><input type="radio" checked={cop === 'smooth'} onChange={() => setCop('smooth')} /> Smooth: average each point with <input type="number" min={1} max={20} value={Math.max(1, Math.round(k))} onChange={(e) => setK(Number(e.target.value))} style={{ width: 52 }} /> neighbours on each side</label>
+            <label className="radio"><input type="radio" checked={cop === 'smooth'} onChange={() => setCop('smooth')} /> Smooth: average each point with <NumInput min={1} max={20} value={Math.max(1, Math.round(k))} onChange={(e) => setK(Number(e.target.value))} style={{ width: 52 }} /> neighbours on each side</label>
             <label className="radio"><input type="radio" checked={cop === 'derivative'} onChange={() => setCop('derivative')} /> Derivative (slope between neighbouring points)</label>
             <label className="radio"><input type="radio" checked={cop === 'integral'} onChange={() => setCop('integral')} /> Integral (cumulative area under the curve)</label>
             <p className="muted small">Uses the mean of the replicates at each X.</p>
@@ -105,7 +106,7 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
           <>
             <label className="radio"><input type="radio" checked={method === 'rout'} onChange={() => { setMethod('rout'); setLevel(1); }} /> ROUT method (robust fit, false discovery rate Q)</label>
             <label className="radio"><input type="radio" checked={method === 'grubbs'} onChange={() => { setMethod('grubbs'); setLevel(5); }} /> Grubbs' method (iterative, alpha)</label>
-            <label className="radio">{method === 'rout' ? 'Q (%)' : 'Alpha (%)'} <input type="number" min={0.1} max={10} step={0.1} value={level} onChange={(e) => setLevel(Number(e.target.value))} /></label>
+            <label className="radio">{method === 'rout' ? 'Q (%)' : 'Alpha (%)'} <NumInput min={0.1} max={10} step={0.1} value={level} onChange={(e) => setLevel(Number(e.target.value))} /></label>
             <button onClick={runOutliers}>Find outliers</button>
             {found && (
               <table className="results compact">

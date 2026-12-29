@@ -5,6 +5,7 @@ import type { Project, TableData } from '../types';
 import { rCall } from '../engine';
 import { allSlots, slotSheet } from '../model/slots';
 import Tip from './Tip';
+import NumInput from './NumInput';
 
 const f = (x: number | null | undefined, d = 3) => (x === null || x === undefined || !Number.isFinite(x) ? '—' : Number(x.toPrecision(d)).toString());
 const P = (p: number | null | undefined) => (p === null || p === undefined ? '—' : p < 0.0001 ? '< 0.0001' : p.toFixed(4));
@@ -66,19 +67,19 @@ export function PowerDialog({ onClose }: { onClose: () => void }) {
             {design !== 'proportions' && <option value="d">the smallest effect I can detect</option>}
           </select>
         </label>
-        {design === 'anova' && <label>Number of groups<input type="number" min={2} max={20} value={groups} onChange={(e) => setGroups(Number(e.target.value))} /></label>}
+        {design === 'anova' && <label>Number of groups<NumInput min={2} max={20} value={groups} onChange={(e) => setGroups(Number(e.target.value))} /></label>}
         {design === 'proportions' ? (
           <>
-            <label>Proportion in group 1<input type="number" step={0.05} min={0} max={1} value={p1} onChange={(e) => setP1(Number(e.target.value))} /></label>
-            <label>Proportion in group 2<input type="number" step={0.05} min={0} max={1} value={p2} onChange={(e) => setP2(Number(e.target.value))} /></label>
+            <label>Proportion in group 1<NumInput step={0.05} min={0} max={1} value={p1} onChange={(e) => setP1(Number(e.target.value))} /></label>
+            <label>Proportion in group 2<NumInput step={0.05} min={0} max={1} value={p2} onChange={(e) => setP2(Number(e.target.value))} /></label>
           </>
         ) : solve !== 'd' && (
-          <label>{esName}<input type="number" step={0.1} min={0.01} value={d} onChange={(e) => setD(Number(e.target.value))} />
+          <label>{esName}<NumInput step={0.1} min={0.01} value={d} onChange={(e) => setD(Number(e.target.value))} />
             <span className="muted small">{design === 'anova' ? 'small 0.1, medium 0.25, large 0.4' : 'small 0.2, medium 0.5, large 0.8'} — or the difference divided by the SD you expect</span></label>
         )}
-        {solve !== 'n' && <label>N {design === 'two_sample' || design === 'anova' || design === 'proportions' ? 'per group' : design === 'paired' ? '(pairs)' : ''}<input type="number" min={2} value={n} onChange={(e) => setN(Number(e.target.value))} /></label>}
-        {solve !== 'power' && <label>Power<input type="number" step={0.05} min={0.1} max={0.99} value={power} onChange={(e) => setPower(Number(e.target.value))} /></label>}
-        <label>α (significance level)<input type="number" step={0.01} min={0.001} max={0.5} value={alpha} onChange={(e) => setAlpha(Number(e.target.value))} /></label>
+        {solve !== 'n' && <label>N {design === 'two_sample' || design === 'anova' || design === 'proportions' ? 'per group' : design === 'paired' ? '(pairs)' : ''}<NumInput min={2} value={n} onChange={(e) => setN(Number(e.target.value))} /></label>}
+        {solve !== 'power' && <label>Power<NumInput step={0.05} min={0.1} max={0.99} value={power} onChange={(e) => setPower(Number(e.target.value))} /></label>}
+        <label>α (significance level)<NumInput step={0.01} min={0.001} max={0.5} value={alpha} onChange={(e) => setAlpha(Number(e.target.value))} /></label>
         <div className="tool-actions"><button className="primary" onClick={run}>Calculate</button></div>
       </div>
       {err && <p className="error">{err}</p>}

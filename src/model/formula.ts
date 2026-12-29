@@ -111,6 +111,19 @@ export function compileCalc(text: string): (c: Ctx) => V {
   if (pos < toks.length) throw new Error(`Unexpected “${toks[pos]}”`);
   return root;
 }
+/** The formula after columns were deleted or moved (`at`: new place of a column, null when it is gone) or one was renamed. */
+export function moveFormula(f: string, names: string[], at: (i: number) => number | null, rename?: { from: string; to: string }): string {
+  return f.replace(/\[[^\]]*\]|"[^"]*"|[A-Za-z_][A-Za-z0-9_]*(\s*\()?/g, (t, call: string | undefined) => {
+    if (t.startsWith('"') || call) return t;
+    if (t.startsWith('[')) return rename && t.slice(1, -1) === rename.from && !/[[\]]/.test(rename.to) ? `[${rename.to}]` : t;
+    if (!/^[A-Z]{1,2}$/.test(t) || ['PI', 'NA', 'OR', 'IF'].includes(t) || names.includes(t)) return t;
+    const i = letterIndex(t);
+    if (i >= names.length) return t;
+    const j = at(i);
+    return j === null ? `[${names[i].replace(/[[\]]/g, '')} (deleted)]` : lettersOf(j);
+  });
+}
+const lettersOf = (i: number) => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 const truthy = (v: V) => v !== null && v !== 0 && v !== '' && v !== '0';
 
 /** Recomputes every calculated column. Columns are referred to by letter (their position) or name; text columns by name.

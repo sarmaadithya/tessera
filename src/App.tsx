@@ -31,6 +31,7 @@ import { templates } from './model/templates';
 import { allPalettes } from './palettes';
 import { exportPDF, exportPNG, exportSheetTIFF, exportSVG } from './export';
 import { journalStyle, undoJournalStyle } from './components/FormatPanel';
+import { applyTableChange } from './model/tableChange';
 import GraphSVG from './graph/GraphSVG';
 import { defaultAnalysis } from './model/defaults';
 import { suggestTests } from './model/suggest';
@@ -164,9 +165,12 @@ export default function App() {
       return value;
     });
   }, []);
+  // automated tests of the whole app read the project here (tests/e2e); nothing else uses it
+  useEffect(() => { const t = (window as unknown as { __tesseraTest?: { project?: Project; id?: string } }).__tesseraTest; if (t) { t.project = project; t.id = currentId; } });
   const undo = () => { const p = past.current.pop(); if (!p) return; future.current.push(project); lastPush.current = 0; setProject(p); };
   const redo = () => { const p = future.current.pop(); if (!p) return; past.current.push(project); lastPush.current = 0; setProject(p); };
 
+  useEffect(() => { const f = (e: Event) => notify((e as CustomEvent<string>).detail); window.addEventListener('tessera-notify', f); return () => window.removeEventListener('tessera-notify', f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const notify = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2600); };
   // what the significance symbols mean is a project setting; edits in the format panel are saved with the project (and undoable)
   setStarScale(project.starScale, false);
@@ -445,17 +449,7 @@ export default function App() {
     setLayoutId(l.id); setView('layout');
   };
   const deleteLayout = (id: string) => { commit((p) => ({ ...p, layouts: (p.layouts ?? []).filter((l) => l.id !== id) })); if (layoutId === id) { setLayoutId(null); setView('graph'); } };
-  const renameGroup = (index: number, name: string) => {
-    updateSheet(sheet.id, (s) => {
-      const old = seriesNames(s.data)[index];
-      const overrides = { ...s.graph.colorOverrides };
-      const styles = { ...s.graph.seriesStyle };
-      if (old in overrides) { overrides[name] = overrides[old]; delete overrides[old]; }
-      if (old in styles) { styles[name] = styles[old]; delete styles[old]; }
-      const order = s.graph.seriesOrder?.map((n) => (n === old ? name : n)) ?? null;
-      return { data: renameSeries(s.data, index, name), graph: { ...s.graph, colorOverrides: overrides, seriesStyle: styles, seriesOrder: order } };
-    });
-  };
+  const renameGroup = (index: number, name: string) => updateSheet(sheet.id, (s) => applyTableChange(s, renameSeries(s.data, index, name)));
   const doSave = async () => {
     const used = new Set(project.sheets.map((x) => x.graph.palette));
     const r = await saveProject({ ...project, palettes: userPalettes().filter((p) => used.has(p.name)) }, fileName);
@@ -1010,7 +1004,7 @@ export default function App() {
                     <div key={l.id} className={`nav-item${layoutId === l.id ? ' current' : ''}${dropFig === l.id ? ' drop' : ''}`} onClick={() => { setLayoutId(l.id); setView('layout'); }}
                       onDragOver={(e) => { if (e.dataTransfer.types.includes('application/x-tessera-sheet')) { e.preventDefault(); setDropFig(l.id); } }} onDragLeave={() => setDropFig(null)}
                       onDrop={(e) => { setDropFig(null); const sid = e.dataTransfer.getData('application/x-tessera-sheet'); if (sid) { e.preventDefault(); addSheetToFigure(sid, l.id); } }}>
-                      <span className="kind"><Icon name="layout" size={14} /></span><span className="nm">{l.name}</span><span className="of">{l.items.filter((i) => i.type === 'graph').length} panels</span>
+                      <span className="kind"><Icon name="layout" size={14} /></span><span className="nm">{l.name}</span><span className="of">{l.items.filter((i) => i.type === 'graph').length === 1 ? '1 panel' : `${l.items.filter((i) => i.type === 'graph').length} panels`}</span>
                       <span className="sheet-btns"><button title="Delete figure" onClick={(e) => { e.stopPropagation(); deleteLayout(l.id); }}><Icon name="trash" size={13} /></button></span>
                     </div>
                   ))}
@@ -1053,7 +1047,7 @@ export default function App() {
                   <div className={`exp-body pane-${pane}`} style={pane === 'split' ? { gridTemplateColumns: `${dataW}px 0 minmax(0, 1fr)` } : pane === 'stack' ? { gridTemplateRows: `${dataH}px 0 auto` } : undefined}>
                     {pane !== 'graph' && (
                       <section className="exp-data" data-tour="table">
-                        <DataGrid data={sheet.data} excluded={sheet.excluded ?? []} onChange={(data) => updateSheet(sheet.id, { data })} onExcluded={(excluded) => updateSheet(sheet.id, { excluded })} />
+                        <DataGrid data={sheet.data} excluded={sheet.excluded ?? []} onChange={(data, change) => updateSheet(sheet.id, (s) => applyTableChange(s, data, change))} onExcluded={(excluded) => updateSheet(sheet.id, { excluded })} />
                       </section>
                     )}
                     {pane === 'split' && <Splitter onDrag={resizer(() => dataW, setDataW)} onReset={resetDataW} title="Drag to give the table or the graph more room. Double-click for the usual size." />}
