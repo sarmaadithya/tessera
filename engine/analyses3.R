@@ -837,6 +837,8 @@ run_user_r <- function(args) {
   }), check.names = FALSE)
   if (length(cols)) names(d) <- vapply(cols, function(c) as.character(c$name), "")
   assign("d", d, envir = env)
+  # the code names the table as the console does: d <- experiments[["Weights"]]
+  if (!is.null(args$name)) assign("experiments", stats::setNames(list(d), as.character(args$name)), envir = env)
   if (!is.null(args$long)) {
     lg <- args$long
     assign("long", data.frame(group = factor(vapply(lg$group, as.character, ""), levels = unique(vapply(lg$group, as.character, ""))),

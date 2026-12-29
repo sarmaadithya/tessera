@@ -1469,3 +1469,7 @@ html[data-theme=dark] .agent-snippet pre { background: rgba(255,255,255,.06); }
 .td-typed { animation: tdType 3.4s steps(22) infinite; clip-path: inset(0 100% 0 0); }
 @keyframes tdType { 0%, 10% { clip-path: inset(0 100% 0 0); } 70%, 100% { clip-path: inset(0 0 0 0); } }
 html[data-theme=dark] .td-code { fill: #8db4ff; }
+
+.code-style { display: flex; align-items: center; gap: 12px; margin: 2px 0 10px; }
+.code-style .seg { flex: none; }
+.code-warn { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(214, 158, 46, .55); background: rgba(214, 158, 46, .12); }

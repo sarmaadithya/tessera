@@ -16,7 +16,7 @@ export function columnRefs(d: TableData, n: number): string[] {
     return d.groups.map((g, i) => (d.groups.indexOf(g) === d.groups.lastIndexOf(g) ? `d[[${q(g)}]]` : `d[[${i + 1}]]`));
   }
   if (d.kind === 'grouped') {
-    const cell = (r: number, c: number) => (d.reps > 1 ? `unlist(d[${r + 1}, c(${Array.from({ length: d.reps }, (_, k) => q(`${d.cols[c]}_${k + 1}`)).join(', ')})])` : `d[${r + 1}, ${q(d.cols[c])}]`);
+    const cell = (r: number, c: number) => (d.reps > 1 ? `unlist(d[${r + 1}, paste0(${q(`${d.cols[c]}_`)}, 1:${d.reps})])` : `d[${r + 1}, ${q(d.cols[c])}]`);
     return d.rows.length === 1 ? d.cols.map((_, c) => cell(0, c)) : d.rows.map((_, r) => cell(r, 0));
   }
   return Array(n).fill('');

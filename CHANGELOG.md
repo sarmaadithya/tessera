@@ -2,7 +2,11 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [1.1.1]
+
+- **Clearer R code for graphs.** The code starts by naming your table (`d <- experiments[["Body weight"]]`) and shows how its one-row-per-value form is made. The list of colours and positions is now called `bar_style`, with a note that it holds no measurements. Long lists of column names are shortened to one expression.
+- **A short version of the code.** Beside the exact copy, most graphs now also have a short version in ordinary ggplot2, for reading and changing. It says clearly that it isn't an exact copy. The exact copy stays the standard one, and is what exports contain.
+- **The exact copy is more exact.** It was compared with Tessera's own picture for 52 graphs, and these differences are gone: rows of labels under the axis (such as Drug − − + +) and row-number labels on points were missing, two-line labels under the axis sat too low, PCA arrows had no arrowheads, and the mean line of dot plots was behind the points.
 
 - **Check for Updates** now shows what it is doing: that it is checking, how much of the new version has been downloaded, and any problem. Before, it stayed silent until the download had finished.
 

@@ -123,7 +123,7 @@ export interface GraphSpec {
   /** draw a line at Y = 0 when the axis goes below zero (default on for bar graphs) */
   zeroLine?: boolean;
   /** code mode: this graph drawn by the user's R code instead of by Tessera */
-  rPlot?: { code: string; image?: string; width: number; height: number; on: boolean; /** true when the code is Tessera's own (not edited), so the picture is redrawn whenever the graph's settings change */ auto?: boolean };
+  rPlot?: { code: string; image?: string; width: number; height: number; on: boolean; /** true when the code is Tessera's own (not edited), so the picture is redrawn whenever the graph's settings change */ auto?: boolean; /** which of Tessera's two versions the code is (or was edited from): ordinary ggplot2, or the exact copy (unset = exact) */ style?: 'short' | 'exact' };
   /** frequency histogram: bin width (unset = automatic), first bin edge, and what the bars show */
   histBin?: number | null;
   histStart?: number | null;

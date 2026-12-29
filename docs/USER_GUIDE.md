@@ -595,7 +595,11 @@ Tick **With R code** to save the R code with every PDF, SVG and PNG.
 
 Switch on **</> Code** at the top right to see the R code of every analysis and graph.
 
-- **The code uses your data by name.** `d` is the table, with one column per group. `long` is the same data with one row per value (`group`, `value`, `row`; Two factors tables also have `col` and `subject`).
+- **The code uses your data by name.** The first lines say which table it is, for example `d <- experiments[["Body weight"]]`. `d` is that table, with one column per group. `long` is the same data with one row per value (`group`, `value`, `row`; Two factors tables also have `col` and `subject`).
+- **The style list holds no data.** In the code of a graph, `bar_style` says how each bar looks: its place, width and colours. The heights, error bars and points are worked out from `long`.
+- **Exact copy and Short version.** The code of a graph comes in two versions:
+  - **Exact copy** draws the same picture as Tessera. It is long, because every position and size is written out. Use this one for a paper. It is what you see first, and what exports contain.
+  - **Short version** is the same graph in ordinary ggplot2, easy to read and change. **It is not an exact copy:** the numbers come from the same table, but the spacing, point positions, axis ticks and any single bars or points you formatted can differ. A few graphs, such as estimation plots, PCA graphs and graphs with two Y axes, only have the exact copy.
 - **Copy** the code, or **edit** and run it right there.
 - **Use R's version of this graph instead** shows R's own drawing in place of Tessera's, also in figures and exports. A bar above the graph says so. Changes in **Format** are redrawn by R a moment later. If you edited the code yourself, click **Redraw with my changes**. **Use Tessera's graph** goes back.
 

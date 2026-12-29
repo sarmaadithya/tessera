@@ -16,8 +16,8 @@ import { copyGraph, exportPDF, exportPNG, exportSheetTIFF, exportSVG, exportRCod
 import { graphFiles, fileSafe } from '../model/rscript';
 import { moveOnGraph, addView, copiedFormat, copyFormat, pasteFormat, removeView, renameView, switchView, viewList } from '../model/views';
 import CodeBox, { runR, useCodeMode } from './CodeBox';
-import { ggplotCode, marksToComparisons, plotInches } from '../model/rcode';
-import { exactGgplot, exactInches } from '../model/rexact';
+import { marksToComparisons } from '../model/rcode';
+import { graphCode, graphInches } from '../model/rscript';
 
 interface Props {
   sheet: Sheet;
@@ -302,8 +302,22 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
     else { await saveScriptsBeside(null, files); notify('R script and data downloaded'); }
   };
   // the R code that redraws this graph exactly as Tessera does (when it can), and the picture size it draws at
-  const rExact = codeMode.on && codePanel ? (() => { try { return exactGgplot(sheet); } catch { return null; } })() : null;
-  const rSize = rExact ? exactInches(sheet) : plotInches(sheet);
+  // two versions: a short one in ordinary ggplot2, and a long one that copies Tessera's picture exactly
+  const [codeStyle, setCodeStyle0] = useState<'short' | 'exact'>(() => { try { return localStorage.getItem('tessera.codeStyle') === 'short' ? 'short' : 'exact'; } catch { return 'exact'; } });
+  const rShort = useMemo(() => (codeMode.on && codePanel ? graphCode(sheet, 'short') : null), [codeMode.on, codePanel, sheet]);
+  const rExact = useMemo(() => (codeMode.on && codePanel ? graphCode(sheet, 'exact') : null), [codeMode.on, codePanel, sheet]);
+  // while R draws the graph, the panel shows the code that drew it
+  const wantStyle = sheet.graph.rPlot?.on && sheet.graph.rPlot.image ? sheet.graph.rPlot.style ?? 'exact' : codeStyle;
+  const style: 'short' | 'exact' = rShort ? wantStyle : 'exact';
+  const rCode = (style === 'short' ? rShort : rExact) ?? '';
+  const rSize = graphInches(sheet);
+  const setCodeStyle = (v: 'short' | 'exact') => {
+    setCodeStyle0(v); try { localStorage.setItem('tessera.codeStyle', v); } catch { /* ignore */ }
+    const p = sheet.graph.rPlot;
+    if (!p?.on || !p.image || (p.style ?? 'exact') === v) return;
+    if (p.auto === false) { setRWanted(false); onGraph({ ...sheet.graph, rPlot: { ...p, on: false } }); } // edited code belongs to the other version
+    else onGraph({ ...sheet.graph, rPlot: { ...p, style: v } }); // redrawn below
+  };
   // ---- R's version of the graph: keep the picture in step with the settings
   // When the R code is Tessera's own, any formatting change redraws the picture with R a moment later.
   // When the user edited the code (or it is not known), a bar on the graph says so and offers to redraw or go back.
@@ -311,7 +325,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   const rOn = !!(rp?.on && rp.image);
   const genCode = useMemo(() => {
     if (!rOn) return null;
-    try { const plain = { ...sheet, graph: { ...sheet.graph, rPlot: undefined } }; return exactGgplot(plain) ?? ggplotCode(plain); } catch { return null; }
+    return (rp!.style === 'short' ? graphCode(sheet, 'short') : null) ?? graphCode(sheet, 'exact');
   }, [rOn, sheet.graph, sheet.data, sheet.excluded, sheet.result, sheet.extra]); // eslint-disable-line react-hooks/exhaustive-deps
   const rOutdated = rOn && genCode !== null && genCode !== rp!.code;
   // pictures saved before this flag existed were all drawn from Tessera's own code
@@ -321,13 +335,12 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   const redrawR = useCallback(async () => {
     if (!genCode) return;
     const seq = ++rSeq.current; setRBusy(true);
-    const plain = { ...sheet, graph: { ...sheet.graph, rPlot: undefined } };
-    let size = plotInches(plain); try { if (exactGgplot(plain)) size = exactInches(plain); } catch { /* use the general size */ }
+    const size = graphInches(sheet), style = sheet.graph.rPlot?.style;
     const r = await runR(sheet, genCode, { ...size, res: 300 });
     if (seq !== rSeq.current) return;
     setRBusy(false);
-    if (!r.image) { notify('R could not redraw the graph, so Tessera\'s own graph is shown'); onGraph({ ...sheet.graph, rPlot: { code: genCode, width: size.width, height: size.height, on: false, auto: true } }); return; }
-    onGraph({ ...sheet.graph, rPlot: { code: genCode, image: r.image, width: r.width ?? size.width, height: r.height ?? size.height, on: true, auto: true } });
+    if (!r.image) { notify('R could not redraw the graph, so Tessera\'s own graph is shown'); onGraph({ ...sheet.graph, rPlot: { code: genCode, width: size.width, height: size.height, on: false, auto: true, style } }); return; }
+    onGraph({ ...sheet.graph, rPlot: { code: genCode, image: r.image, width: r.width ?? size.width, height: r.height ?? size.height, on: true, auto: true, style } });
   }, [genCode, sheet, onGraph, notify]);
   useEffect(() => {
     if (!rOutdated || !rAuto) return;
@@ -409,19 +422,27 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
               <label className="cb-switch"><input type="checkbox" checked={rWanted || (!!sheet.graph.rPlot?.on && !!sheet.graph.rPlot?.image)}
                 onChange={(e) => {
                   if (!e.target.checked) { setRWanted(false); rSeq.current++; setRBusy(false); if (sheet.graph.rPlot) onGraph({ ...sheet.graph, rPlot: { ...sheet.graph.rPlot, on: false } }); }
-                  else if (sheet.graph.rPlot?.image) onGraph({ ...sheet.graph, rPlot: { ...sheet.graph.rPlot, on: true } });
+                  else if (sheet.graph.rPlot?.image && (sheet.graph.rPlot.style ?? 'exact') === style) onGraph({ ...sheet.graph, rPlot: { ...sheet.graph.rPlot, on: true } });
                   else { setRWanted(true); setRunSig((x) => x + 1); }
                 }} /> Use R's version of this graph instead (also in figures and exports){rWanted && !sheet.graph.rPlot?.image && <span className="muted small"> (drawing with R…)</span>}</label>
-              <CodeBox sheet={sheet} runSignal={runSig} title="ggplot2" original={rExact ?? ggplotCode(sheet)} saved={sheet.graph.rPlot?.code} size={{ ...rSize, res: 300 }} runLabel="Run and draw"
+              {rShort
+                ? <div className="code-style"><div className="seg">
+                    <button className={style === 'exact' ? 'on' : ''} onClick={() => setCodeStyle('exact')}>Exact copy</button>
+                    <button className={style === 'short' ? 'on' : ''} onClick={() => setCodeStyle('short')}>Short version</button></div>
+                    {style === 'short'
+                      ? <span className="small code-warn"><b>Not an exact copy.</b> The numbers come from the same table, but spacing, point positions, axis ticks and single bars or points you formatted can differ from your graph. Use the exact copy for a paper.</span>
+                      : <span className="muted small">Draws the same picture as Tessera, from your table.</span>}</div>
+                : null}
+              <CodeBox sheet={sheet} runSignal={runSig} title="ggplot2" original={rCode} saved={sheet.graph.rPlot?.auto === false && (sheet.graph.rPlot.style ?? 'exact') === style ? sheet.graph.rPlot.code : undefined} size={{ ...rSize, res: 300 }} runLabel="Run and draw"
                 onSave={() => {}}
                 onRun={(r, c) => {
                   const marks = r.marks && sheet.analysis ? marksToComparisons(sheet, r.marks) : null;
                   setRWanted(false);
                   if (!r.image && r.error) notify('R could not draw the graph — see the message under the code');
-                  onGraph({ ...sheet.graph, rPlot: { code: c, image: r.image ?? sheet.graph.rPlot?.image, width: r.width ?? rSize.width, height: r.height ?? rSize.height, on: !!r.image, auto: c.trim() === (rExact ?? ggplotCode(sheet)).trim() } });
+                  onGraph({ ...sheet.graph, rPlot: { code: c, image: r.image ?? sheet.graph.rPlot?.image, width: r.width ?? rSize.width, height: r.height ?? rSize.height, on: !!r.image, auto: c.trim() === rCode.trim(), style } });
                   if (marks && sheet.analysis) onSheet?.({ analysis: { ...sheet.analysis, codeMarks: marks } });
                 }}
-                help={<>Tessera draws its graphs itself (R does the statistics). This is the same graph written as ggplot2 code{rExact ? ': it puts every bar, point, tick, label, bracket and legend entry exactly where Tessera does, and computes the bar heights and error bars from your data in R' : ' — same order, colours, symbols, error bars, axis and brackets'}. It draws from your table (<code>d</code>, and <code>long</code> with group, value, row). Edit it and press “Run and draw”: the picture replaces Tessera's graph here, in figures and in exports. Untick “Draw this graph with R” to go back to Tessera's own graph, which you can still format by clicking. A <code>marks</code> data frame (group1, group2, p) sets the brackets on Tessera's graph.</>} />
+                help={<>Tessera draws its graphs itself (R does the statistics). This is the same graph written as ggplot2 code. It takes its data from your table: the first lines name it (<code>d</code>), and <code>long</code> is the same table with one row per value. Edit it and press “Run and draw”: the picture replaces Tessera's graph here, in figures and in exports. Untick “Use R's version” to go back to Tessera's own graph, which you can still format by clicking. A <code>marks</code> data frame (group1, group2, p) sets the brackets on Tessera's graph.</>} />
             </div>
           </section>
         )}

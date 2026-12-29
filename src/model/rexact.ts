@@ -122,8 +122,9 @@ fam <- ${q(fam)}
 
 ${STAT_HELPERS(g.errorBar)}`);
   // ---- items
-  out.push(`# ---- the bars Tessera drew: position, width and colours (one row per bar) ----------
-bars <- data.frame(
+  out.push(`# ---- how each bar looks: its place, width and colours. No measurements are in here: the heights,
+# error bars and points are worked out further down, from your table (long) -----------
+bar_style <- data.frame(
   set = ${vec(it.map((i) => i.set))},
   row = ${vec(it.map((i) => i.row))},
   x = ${vec(it.map((i) => i.x))}, w = ${vec(it.map((i) => i.w))},
@@ -144,21 +145,21 @@ ${sheet.graph.pointSpread === 'column' ? '  ((((seq_along(y) - 1) * 0.6180339887
   x`}
 }
 long$key <- ${grouped ? 'paste(long$group, long$row, sep = "\\001")' : 'as.character(long$group)'}
-bars$key <- ${grouped ? 'paste(bars$set, bars$row, sep = "\\001")' : 'bars$set'}
+bar_style$key <- ${grouped ? 'paste(bar_style$set, bar_style$row, sep = "\\001")' : 'bar_style$set'}
 long$dx <- NA_real_
-${it.some((i) => i.drawPoints) ? `for (i in seq_len(nrow(bars))) {
-  j <- which(long$key == bars$key[i] & (!y_log | long$value > 0))
-  long$dx[j] <- spread(Yv(long$value[j]), bars$pt_size[i], bars$w[i] * ${sheet.graph.pointSpread === 'column' ? (g.type === 'bar' ? '0.28' : '0.28') : g.type === 'bar' ? '0.4' : '0.48'})
+${it.some((i) => i.drawPoints) ? `for (i in seq_len(nrow(bar_style))) {
+  j <- which(long$key == bar_style$key[i] & (!y_log | long$value > 0))
+  long$dx[j] <- spread(Yv(long$value[j]), bar_style$pt_size[i], bar_style$w[i] * ${sheet.graph.pointSpread === 'column' ? (g.type === 'bar' ? '0.28' : '0.28') : g.type === 'bar' ? '0.4' : '0.48'})
 }
 ` : ''}`);
   const over = it.flatMap((i) => (i.pOver ?? []).map((o, k) => (o ? { set: i.set, k: k + 1, ...o } : null)).filter(Boolean)) as { set: string; k: number; color?: string; shape?: string; size?: number; label?: string }[];
   if (over.length) out.push(`# single points formatted on their own (k = the k-th value of that column)
 point_over <- data.frame(set = ${vec(over.map((o) => o.set))}, k = ${vec(over.map((o) => o.k))}, color = ${vec(over.map((o) => o.color ?? null))}, shape = ${vec(over.map((o) => o.shape ?? null))}, size = ${vec(over.map((o) => o.size ?? null))}, label = ${vec(over.map((o) => o.label ?? null))}, stringsAsFactors = FALSE)
 `);
-  out.push(`# heights from the data
-st <- lapply(bars$key, function(k) summ(long$value[long$key == k]))
+  out.push(`# the heights and error bars, from the data; bars is then the looks and the heights together
+st <- lapply(bar_style$key, function(k) summ(long$value[long$key == k]))
 ce <- t(sapply(st, centre_err))
-bars$centre <- ce[, 1]; bars$lo <- ce[, 2]; bars$hi <- ce[, 3]
+bars <- cbind(bar_style, centre = ce[, 1], lo = ce[, 2], hi = ce[, 3])
 ${g.errorDirection === 'up' ? 'bars$lo <- bars$centre  # error bars drawn upwards only\n' : ''}base_y <- Yv(${n(g.baseVal)})
 `);
   // ---- drawing
@@ -171,6 +172,23 @@ p <- ggplot() + annotate("rect", xmin = 0, xmax = W, ymin = 0, ymax = H, fill = 
   if (g.grid !== 'none') out.push(`for (tk in ${vec(g.ticks.map((x) => x.v))}) p <- p + seg(left, Yv(tk), left + plotW, Yv(tk), colour = "#dedede", width = 0.8)\n`);
   if (g.frame) out.push(`p <- p + annotate("rect", xmin = left, xmax = left + plotW, ymin = up(top + plotH), ymax = up(top), fill = NA, colour = axis_ink, linewidth = lin(lw))\n`);
   if (g.zero.on) out.push(`p <- p + seg(left, Yv(0), left + plotW, Yv(0)${g.zero.dotted ? ', linetype = "dotted"' : ''})\n`);
+  // points: under the mean line and error bar in a dot plot, on top of the bars and boxes otherwise
+  const drawPoints = () => {
+    const anyPoints = it.some((i) => i.drawPoints);
+    if (anyPoints || g.type === 'meanerr') out.push(`# points
+pts <- merge(long[is.finite(long$dx), ], bars, by = "key")
+${over.length ? `pts$k <- ave(seq_len(nrow(pts)), pts$key, FUN = seq_along)
+` : ''}if (nrow(pts)) for (j in seq_len(nrow(pts))) {
+  pp <- pts[j, ]; fill <- pp$pt_fill; shape <- pp$pt_shape; size <- pp$pt_size; lab <- NA
+${over.length ? `  o <- point_over[point_over$set == pp$set & point_over$k == pp$k, ]
+  if (nrow(o)) { if (!is.na(o$color)) fill <- o$color; if (!is.na(o$shape)) shape <- o$shape; if (!is.na(o$size)) size <- o$size; lab <- o$label }
+` : ''}  draw_point(left + pp$x + pp$dx, Yv(pp$value), size, shape, fill, pp$pt_border)
+  if (!is.na(lab)) p <- p + label(left + pp$x + pp$dx + size * 0.8, Yv(pp$value), lab, size = fs * 0.7, hjust = 0)
+}
+flush_points()
+`);
+  };
+  if (g.type === 'dot') drawPoints();
   // bars / boxes / centre lines
   out.push(`for (i in seq_len(nrow(bars))) {
   b <- bars[i, ]; cx <- left + b$x; hw <- b$w / 2
@@ -203,20 +221,7 @@ p <- ggplot() + annotate("rect", xmin = 0, xmax = W, ymin = 0, ymax = H, fill = 
   }
 }
 `);
-  // points
-  const anyPoints = it.some((i) => i.drawPoints);
-  if (anyPoints || g.type === 'meanerr') out.push(`# points
-pts <- merge(long[is.finite(long$dx), ], bars, by = "key")
-${over.length ? `pts$k <- ave(seq_len(nrow(pts)), pts$key, FUN = seq_along)
-` : ''}if (nrow(pts)) for (j in seq_len(nrow(pts))) {
-  pp <- pts[j, ]; fill <- pp$pt_fill; shape <- pp$pt_shape; size <- pp$pt_size; lab <- NA
-${over.length ? `  o <- point_over[point_over$set == pp$set & point_over$k == pp$k, ]
-  if (nrow(o)) { if (!is.na(o$color)) fill <- o$color; if (!is.na(o$shape)) shape <- o$shape; if (!is.na(o$size)) size <- o$size; lab <- o$label }
-` : ''}  draw_point(left + pp$x + pp$dx, Yv(pp$value), size, shape, fill, pp$pt_border)
-  if (!is.na(lab)) p <- p + label(left + pp$x + pp$dx + size * 0.8, Yv(pp$value), lab, size = fs * 0.7, hjust = 0)
-}
-flush_points()
-`);
+  if (g.type !== 'dot') drawPoints();
   if (g.type === 'meanerr') out.push(`for (i in seq_len(nrow(bars))) if (is.finite(bars$centre[i])) draw_point(left + bars$x[i], Yv(bars$centre[i]), bars$pt_size[i] * 1.3, bars$pt_shape[i], bars$pt_fill[i], bars$pt_border[i])\nflush_points()\n`);
   // y axis
   const yX = g.left - g.off;
@@ -239,6 +244,11 @@ for (k in seq_along(cats)) p <- p + seg(cat_x[k], xy, cat_x[k], xy + ${n(g.tickL
   if (g.xAngle === 0) out.push(`for (k in seq_along(cats)) p <- p + label(cat_x[k], ${n(g.top + g.xLabelY + g.fs * 0.15)}, cats[k], vjust = 1)\n`);
   else out.push(`for (k in seq_along(cats)) p <- p + label(cat_x[k], ${n(g.top + g.xLabelY + 2)}, cats[k], hjust = 1, vjust = 0.5, angle = ${g.xAngle})\n`);
   void lines;
+  g.xRows.forEach((row) => out.push(`# the row of labels under the axis${row.label ? `: ${rSafe(row.label).replace(/[\r\n]+/g, ' ')}` : ''}
+p <- p + label(left - 8, ${n(g.top + row.y + g.fs * 0.15)}, ${ql(row.label)}, hjust = 1, vjust = 1)
+row_text <- ${vec(row.cells.map((c) => rSafe(c)))}
+for (k in seq_along(row_text)) if (nzchar(row_text[k])) p <- p + label(cat_x[k], ${n(g.top + row.y + g.fs * 0.15)}, row_text[k], vjust = 1)
+`));
   if (g.xTitle) out.push(`p <- p + label(left + plotW / 2, H - ${n(g.fs * 0.6)}, ${ql(g.xTitle)}, size = ${n(titleSize('x'))}, face = ${q(titleFace('x'))}, vjust = 0)\n`);
   if (g.title) out.push(`p <- p + label(left + plotW / 2, ${n(g.fs * 1.3)}, ${ql(g.title)}, size = ${n(titleSize('title'))}, face = ${q(titleFace('title'))}, vjust = 0)\n`);
   // significance
@@ -252,7 +262,7 @@ for (k in seq_along(cats)) p <- p + seg(cat_x[k], xy, cat_x[k], xy + ${n(g.tickL
       const line = b.x2 - b.x1 > 2 ? `seg(${x1}, ${yt}, ${x1}, ${y}, width = ${w}) + seg(${x1}, ${y}, ${x2}, ${y}, width = ${w}) + seg(${x2}, ${y}, ${x2}, ${yt}, width = ${w}) +\n  ` : '';
       out.push(`p <- p + ${line}label(left + ${n((b.x1 + b.x2) / 2)}, ${n(g.top + b.y - b.gap)}, ${ql(b.label)}, size = ${n(b.size)}, face = ${q(b.bold ? 'bold' : 'plain')}, vjust = 0)\n`);
     }
-    for (const m of g.marks) out.push(`p <- p + label(left + ${n(m.x)}, ${n(g.top + m.y)}, ${ql(m.label)}, size = ${n(m.size)}, face = ${q(m.bold ? 'bold' : 'plain')})\n`);
+    for (const m of g.marks) out.push(`p <- p + label(left + ${n(m.x)}, ${n(g.top + m.y - m.size * 0.1)}, ${ql(m.label)}, size = ${n(m.size)}, face = ${q(m.bold ? 'bold' : 'plain')})\n`);
     for (const l of g.letters) out.push(`p <- p + label(left + ${n(l.x)}, ${n(g.top + l.y)}, ${ql(l.text)}, size = fs * 1.05, face = "bold", vjust = 0)\n`);
   }
   if (g.valueLabels !== 'none') out.push(`# numbers above the columns
@@ -288,7 +298,7 @@ p
   if (kind == "horizontal") for (y in seq(ceiling(y0 / g) * g + 3, y1, by = g)) s[[length(s) + 1]] <- c(x0, y, x1, y)
   if (kind == "vertical") for (x in seq(ceiling(x0 / g) * g + 3, x1, by = g)) s[[length(s) + 1]] <- c(x, y0, x, y1)
   if (kind == "dots") { d <- expand.grid(x = seq(ceiling(x0 / g) * g + 3, x1, by = g), y = seq(ceiling(y0 / g) * g + 3, y1, by = g))
-    return(annotate("point", x = d$x, y = up(d$y), size = 2.2 * gscale / ggplot2::.pt, colour = ink)) }
+    return(annotate("point", x = d$x, y = up(d$y), shape = 16, stroke = 0, size = 2.2 * gscale / ggplot2::.pt, colour = ink)) }
   if (!length(s)) return(NULL)
   m <- do.call(rbind, s)
   annotate("segment", x = m[, 1], y = up(m[, 2]), xend = m[, 3], yend = up(m[, 4]), colour = ink, linewidth = lin(1.1))

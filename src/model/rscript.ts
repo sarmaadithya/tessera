@@ -8,6 +8,7 @@ import { effectiveData } from './extract';
 import { tableForR } from '../components/Tools';
 import { ggplotCode, plotInches } from './rcode';
 import { exactGgplot, exactInches } from './rexact';
+import { simpleGgplot } from './rsimple';
 import { allSlots } from './slots';
 import { viewList } from './views';
 import { plainSummary } from './plain';
@@ -106,6 +107,33 @@ ${tidy}`;
   return '';
 }
 
+/** The first lines of the graph code inside Tessera: which table it uses, and how the one-row-per-value form is made. */
+export function tableHeader(sheet: Sheet, code: string): string {
+  const uses = /\blong\b/.test(code) ? longCode(sheet.data).trim() : '';
+  return `# the table "${sheet.name.replace(/[\r\n]+/g, ' ')}" in Tessera\nd <- experiments[[${q(sheet.name)}]]\n${uses ? '\n' + uses + '\n' : ''}\n`;
+}
+
+const SHORT_NOTE = `# SHORT VERSION, NOT AN EXACT COPY of the graph in Tessera. The data are the same, but ggplot2 chooses the spacing,
+# point positions and axis ticks, and single bars or points formatted by hand are left out. For the exact graph, use "Exact copy".
+
+`;
+/** Tessera's R code for a graph: 'short' is ordinary ggplot2 (null when the graph has no short version), 'exact' copies the picture. */
+export function graphCode(sheet: Sheet, style: 'short' | 'exact'): string | null {
+  const s: Sheet = { ...sheet, graph: { ...sheet.graph, rPlot: undefined } };
+  try {
+    const code = style === 'short' ? simpleGgplot(s) : exactGgplot(s) ?? ggplotCode(s);
+    return code ? (style === 'short' ? SHORT_NOTE : '') + tableHeader(s, code) + code.trimStart() : null;
+  } catch { return null; }
+}
+/** the size R draws a graph at, in inches */
+export function graphInches(sheet: Sheet) {
+  const s: Sheet = { ...sheet, graph: { ...sheet.graph, rPlot: undefined } };
+  try { return exactInches(s); } catch { return plotInches(s); }
+}
+/** the code the user edited, when that is what draws the graph */
+const editedCode = (sheet: Sheet) => { const r = sheet.graph.rPlot; return r?.code && r.auto === false ? r.code : null; };
+const drawsShort = (sheet: Sheet) => { const r = sheet.graph.rPlot; return !!(r?.on && r.style === 'short' && r.auto !== false); };
+
 /** the R code of each analysis shown under the graph, with the result Tessera reported, so the two can be compared */
 function statsCode(sheet: Sheet): string {
   const parts = allSlots(sheet).filter((s) => s.analysis && s.result && (s.result as { rcode?: string }).rcode).map((s) => {
@@ -138,9 +166,18 @@ export function graphFiles(sheet: Sheet, base: string, opts: { project?: string;
 export function graphScript(sheet: Sheet, opts: { project?: string; panel?: string; base?: string } = {}): string {
   const base = opts.base ?? fileSafe(sheet.name);
   const view = viewList(sheet)[sheet.viewIndex ?? 0]?.name ?? 'Graph 1';
-  const exact = sheet.graph.rPlot?.code ? null : exactGgplot(sheet);
-  const size = exact ? exactInches(sheet) : plotInches(sheet);
-  const graph = sheet.graph.rPlot?.code ?? exact ?? ggplotCode(sheet);
+  const edited = editedCode(sheet);
+  const plain: Sheet = { ...sheet, graph: { ...sheet.graph, rPlot: undefined } };
+  let main: string | null = null; // the short version, when that is what Tessera shows
+  if (drawsShort(sheet)) try { main = simpleGgplot(plain); } catch { /* use the exact copy */ }
+  const size = edited ? { width: sheet.graph.rPlot!.width, height: sheet.graph.rPlot!.height } : graphInches(sheet);
+  const graph = edited ?? (main && SHORT_NOTE + main) ?? exactGgplot(plain) ?? ggplotCode(plain);
+  const section = edited ? `## 3. The graph (ggplot2), with the code as edited in Tessera -----------------------
+# the edited code looks its table up by name
+experiments <- setNames(list(d), ${q(sheet.name)})
+
+${edited.trim()}` : `## 3. The graph (ggplot2)${main ? '' : ', drawn as Tessera draws it'} ${'-'.repeat(main ? 52 : 30)}
+${graph.trim()}`;
   const out = `${base} (drawn by R)`; // never over the picture Tessera exported
   return `# ${opts.panel ? `Panel ${opts.panel}: ` : ''}${sheet.name} — ${view}
 # Reproducible R script exported from Tessera ${VERSION} on ${new Date().toISOString().slice(0, 10)}${opts.project ? ` (project: ${opts.project})` : ''}.
@@ -155,8 +192,7 @@ export function graphScript(sheet: Sheet, opts: { project?: string; panel?: stri
 ${dataCode(sheet, dataFileName(base))}
 ## 2. Statistics shown with the graph -------------------------------------------
 ${statsCode(sheet)}
-## 3. The graph (ggplot2), drawn as Tessera draws it ------------------------------
-${graph.trim()}
+${section}
 
 # save the graph when this script is run on its own (a figure script sets in_figure to skip this)
 if (!exists("in_figure") || !isTRUE(in_figure)) {
@@ -177,7 +213,7 @@ export function figureScripts(layout: FigureLayout, sheets: Sheet[], itemHeight:
     if (!files.some((f) => f.name === fname)) files.push(...graphFiles(s, base, { project, panel: letter || undefined }));
     const W = layout.widthMm, H = layout.heightMm, h = itemHeight(it);
     // graphs drawn exactly as in Tessera are scaled to the panel like Tessera scales them (text and lines too)
-    const scale = !s.graph.rPlot?.code ? it.w / (exactInches(s).width * 25.4) : 1;
+    const scale = !editedCode(s) ? it.w / (exactInches(s).width * 25.4) : 1;
     panels.push(`  list(file = ${q(fname)}, letter = ${q(letterOf(layout, it))}, x = ${(it.x / W).toFixed(4)}, y = ${(1 - it.y / H).toFixed(4)}, w = ${(it.w / W).toFixed(4)}, h = ${(h / H).toFixed(4)}, scale = ${scale.toFixed(4)})`);
   });
   const others = layout.items.filter((i) => i.type !== 'graph').length;

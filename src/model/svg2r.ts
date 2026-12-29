@@ -267,7 +267,15 @@ export function svgShapes(svg: string): { W: number; H: number; shapes: Shape[];
         if (w > 0 && h > 0) addPoly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true); return;
       }
       case 'circle': case 'ellipse': { const cx = px(a.cx), cy = px(a.cy), rx = px(a.r ?? a.rx), ry = px(a.r ?? a.ry); if (rx > 0) addPoly(Array.from({ length: 28 }, (_, i) => [cx + rx * Math.cos((i / 28) * 2 * Math.PI), cy + ry * Math.sin((i / 28) * 2 * Math.PI)] as [number, number]), true); return; }
-      case 'line': addPoly([[px(a.x1), px(a.y1)], [px(a.x2), px(a.y2)]], false); return;
+      case 'line': {
+        const x1 = px(a.x1), y1 = px(a.y1), x2 = px(a.x2), y2 = px(a.y2);
+        addPoly([[x1, y1], [x2, y2]], false);
+        if (a['marker-end'] && strokeC) { // the arrowhead: 6 line widths long, its tip just past the end of the line
+          const u = Math.atan2(y2 - y1, x2 - x1), k = 0.6 * st.sw;
+          shapes.push({ k: 'poly', pts: ([[-9, -5], [1, 0], [-9, 5]] as [number, number][]).map(([p, q0]) => ap(m, x2 + k * (p * Math.cos(u) - q0 * Math.sin(u)), y2 + k * (p * Math.sin(u) + q0 * Math.cos(u)))), fill: strokeC, alpha: st.op, stroke: null, lwd: 0, dash: '' });
+        }
+        return;
+      }
       case 'polyline': case 'polygon': { const v = (a.points ?? '').trim().split(/[\s,]+/).map(Number); const pts: [number, number][] = []; for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]); addPoly(pts, n.tag === 'polygon'); return; }
       case 'path': for (const sp of pathPoints(a.d ?? '')) addPoly(sp.pts, sp.closed || (!!fillC.c && !strokeC)); return;
       case 'text': textNode(n, m, st); return;
@@ -282,7 +290,9 @@ export function svgShapes(svg: string): { W: number; H: number; shapes: Shape[];
     const em = (v: string | undefined, fs: number) => (!v ? 0 : v.endsWith('em') ? parseFloat(v) * fs : parseFloat(v));
     const x0 = parseFloat(n.attrs.x ?? '0'), y0 = parseFloat(n.attrs.y ?? '0');
     const lines: { x: number; y: number; text: string; fs: number; fw: string; fstyle: string; fill: string }[] = [];
-    let cx = x0, cy = y0 + em(n.attrs.dy, st.fs);
+    // a dy on the first line's own tspan replaces the text's dy
+    const first = n.children.find((c) => typeof c !== 'string' || c.trim());
+    let cx = x0, cy = y0 + (first && typeof first !== 'string' && first.attrs.dy !== undefined ? 0 : em(n.attrs.dy, st.fs));
     let cur: (typeof lines)[number] | null = null;
     const push = (t: string, s: St, nx?: number, dy?: number) => {
       if (nx !== undefined || (dy && cur)) { if (cur) lines.push(cur); cur = null; if (nx !== undefined) cx = nx; }
@@ -304,7 +314,7 @@ export function svgShapes(svg: string): { W: number; H: number; shapes: Shape[];
       if (!l.text.trim()) continue;
       // SVG places the baseline; ggplot2 centres the text: move up by about a third of the font size
       const mid = st.baseline === 'middle' || st.baseline === 'central';
-      const [x, y] = ap(m, l.x, mid ? l.y : l.y - l.fs * 0.35);
+      const [x, y] = ap(m, l.x, mid ? l.y - l.fs * 0.1 : l.y - l.fs * 0.35);
       const c = colour(l.fill) ?? '#111111';
       shapes.push({ k: 'text', x, y, label: l.text, size: l.fs * scale, face: (/bold|[6-9]00/.test(l.fw) ? 'bold' : 'plain') + (l.fstyle === 'italic' ? (/bold|[6-9]00/.test(l.fw) ? '.italic' : 'italic') : '') .replace('plainitalic', 'italic'),
         colour: c, hjust: st.anchor === 'middle' ? 0.5 : st.anchor === 'end' ? 1 : 0, angle: -angle, alpha: st.op, family: st.family });
@@ -419,7 +429,7 @@ hatch_poly <- function(px, py, kind, ink = "#333333") {
   if (kind %in% c("diagonal-back", "cross")) for (cc in seq(floor((y0 - x1) / g) * g, y1 - x0, by = g)) { a <- max(x0, y0 - cc); b <- min(x1, y1 - cc); if (a < b) s[[length(s) + 1]] <- c(a, a + cc, b, b + cc) }
   if (kind == "horizontal") for (y in seq(ceiling(y0 / g) * g + 3, y1, by = g)) s[[length(s) + 1]] <- c(x0, y, x1, y)
   if (kind == "vertical") for (x in seq(ceiling(x0 / g) * g + 3, x1, by = g)) s[[length(s) + 1]] <- c(x, y0, x, y1)
-  if (kind == "dots") { d <- expand.grid(x = seq(ceiling(x0 / g) * g + 3, x1, by = g), y = seq(ceiling(y0 / g) * g + 3, y1, by = g)); return(annotate("point", x = d$x, y = up(d$y), size = 2.2 * gscale / ggplot2::.pt, colour = ink)) }
+  if (kind == "dots") { d <- expand.grid(x = seq(ceiling(x0 / g) * g + 3, x1, by = g), y = seq(ceiling(y0 / g) * g + 3, y1, by = g)); return(annotate("point", x = d$x, y = up(d$y), shape = 16, stroke = 0, size = 2.2 * gscale / ggplot2::.pt, colour = ink)) }
   if (!length(s)) return(NULL)
   m <- do.call(rbind, s)
   annotate("segment", x = m[, 1], y = up(m[, 2]), xend = m[, 3], yend = up(m[, 4]), colour = ink, linewidth = lin(1.1))

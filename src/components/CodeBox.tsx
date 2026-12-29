@@ -20,7 +20,7 @@ export interface RRun { output: string; error: string | null; image: string | nu
 export async function runR(sheet: Sheet, code: string, size?: { width: number; height: number; res?: number }): Promise<RRun> {
   try {
     const t = tableForR(effectiveData(sheet));
-    const r: any = await rCall('run_r', { code, ...t, ...(size ?? {}) });
+    const r: any = await rCall('run_r', { code, name: sheet.name, ...t, ...(size ?? {}) });
     return { output: r.output ?? '', error: r.error ?? null, image: r.image ?? null, marks: r.marks ?? null, width: r.width, height: r.height };
   } catch (e) { return { output: '', error: (e as Error).message, image: null }; }
 }

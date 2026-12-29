@@ -609,6 +609,17 @@ export default function GraphSVG(props: Props) {
 }
 
 // ------------------------------------------------------------------------------------------------ geometry for R
+/** The brackets, symbols and letters on a column or grouped graph, with heights in data units and the columns they
+ *  belong to (position among the data sets shown, and row), for the short ggplot2 code (src/model/rsimple.ts). */
+export function columnMarks(raw: Sheet) {
+  const sheet = withEffectiveData(raw), M = columnModel(sheet);
+  const order = [...new Set(M.items.map((i) => i.colIndex))];
+  const at = (x: number) => { const it = M.items.reduce((a, b) => (Math.abs(b.cx - x) < Math.abs(a.cx - x) ? b : a)); return { pos: order.indexOf(it.colIndex), row: it.rowIndex }; };
+  const texts = M.marks.map((m) => ({ at: at(m.x), y: M.iT(m.y), label: m.label }));
+  if (M.letters) M.items.forEach((it, i) => { const t = M.letters![it.name]; if (t && Number.isFinite(M.tops[i])) texts.push({ at: at(it.cx), y: M.iT(M.tops[i]), label: t }); });
+  return { brackets: M.brackets.map((b) => ({ a: at(b.x1), b: at(b.x2), y: M.iT(b.y!), label: b.label })), texts };
+}
+
 /** Everything Tessera draws for a column or grouped graph, in page units (1/96 inch), so R can draw the very same
  *  picture (src/model/rexact.ts). Bar heights and error bars are left to R, which computes them from the data
  *  with the same formulas; the rest (layout, axis, point positions, colours, brackets, legend) comes from here. */
@@ -618,6 +629,8 @@ export interface ColumnGeometry {
   font: string; boldTitles: boolean; axisStyle: 'offset' | 'standard'; axisColor: string;
   domain: [number, number]; log: boolean; ticks: { v: number; label: string }[]; minor: number[];
   xLabels: { x: number; lines: string[] }[]; xAngle: number; xLabelY: number;
+  /** extra rows of labels under the axis (e.g. Drug − − + +) */
+  xRows: { label: string; y: number; cells: string[] }[];
   title: string; xTitle: string; yTitle: string; titleStyles: GraphSpec['titleStyles'];
   type: string; errorBar: string; errorDirection: 'both' | 'up'; whiskers: string; baseVal: number; zero: { on: boolean; dotted: boolean };
   grid: string; frame: boolean;
@@ -673,7 +686,7 @@ export function columnGeometry(raw: Sheet): ColumnGeometry {
     const dotStyle = spec.type === 'dot';
     const f = it.pointCol ?? (d.kind === 'grouped' && spec.type === 'dot' ? groupedDotFill(spec, color) : dotStyle ? (spec.pointColor === 'darker' ? color : pc) : pc);
     const rows = d.kind === 'column' && usable.length === it.values.length ? it.rowIds : undefined;
-    const pOver = rows ? rows.map((r) => spec.pointOverrides?.[`${it.groupIndex}:${r}`] ?? null) : undefined;
+    const pOver = rows ? rows.map((r) => { const o = spec.pointOverrides?.[`${it.groupIndex}:${r}`] ?? null; return spec.pointLabels === 'row' ? { ...o, label: String(r + 1) } : o; }) : undefined;
     return {
       key: d.kind === 'grouped' ? `${it.name}\u0001${rowName(it)}` : it.name, set: it.name, row: rowName(it), x: it.cx, w: it.width,
       fill: outline ? '#ffffff' : color, fillOn: !outline, pattern: bo.pattern && bo.pattern !== 'none' ? bo.pattern : undefined, patternInk: outline ? color : bo.border ?? darken(color, 0.45),
@@ -712,6 +725,7 @@ export function columnGeometry(raw: Sheet): ColumnGeometry {
     font: spec.fontFamily, boldTitles: spec.boldTitles, axisStyle: spec.axisStyle, axisColor: spec.axisColor || INK,
     domain: [d0, d1], log: yAxis.log, ticks: yAxis.ticks.map((t) => ({ v: t, label: yAxis.fmt(t) })), minor: yAxis.log || spec.yMinor ? yAxis.minor : [],
     xLabels: M.xAxis.labels.map((l, i) => ({ x: l.x, lines: L.xLines[i] ?? [l.text] })), xAngle: L.xAngle, xLabelY,
+    xRows: (spec.xRows ?? []).map((row, k) => ({ label: row.label, y: xLabelY + L.xLabH + k * fs * 1.35, cells: M.xAxis.labels.map((l) => row.values[l.text] ?? '') })),
     title: spec.title, xTitle: spec.xTitle, yTitle: spec.yTitle, titleStyles: spec.titleStyles,
     type: spec.type, errorBar: spec.errorBar, errorDirection: spec.errorDirection, whiskers: spec.whiskers, baseVal, zero: { on: showZero, dotted: spec.zeroLineStyle === 'dotted' },
     grid: spec.grid, frame: spec.frame, items: geomItems, brackets, marks, letters, valueLabels: spec.valueLabels, legend, legendBox,
