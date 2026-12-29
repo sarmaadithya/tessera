@@ -67,6 +67,7 @@ See [STATISTICS.md](STATISTICS.md) for every test and the R behind it.
   - Set what * to **** mean (default * P ≤ 0.05 … **** P ≤ 0.0001) and whether multiple comparisons use the adjusted P.
   - Tests against a value use # and comparisons between groups use *, by default.
   - **Add the key to the graph** places a legend for the symbols.
+- **Before-after graphs** join each subject's values with a line. Choose **Before-after with group mean** under **Graph type** to add each group's mean and error bar; in **Format** you can put them beside the points or on them, choose SEM, SD or 95% CI, and separate points of nearly equal value.
 - **Export** as PDF, SVG, PNG or TIFF, or copy the graph to paste into slides. Each export also saves two files next to the picture (switch this off in the Export menu), so anyone can reproduce the graph in R without Tessera:
   - **the data** as a CSV file (`<name> - Tessera data.csv`): the whole table as you entered it, which also opens in Excel;
   - **an R script** (`<name>.R`) that reads that file, repeats the statistics and draws the graph with ggplot2. Keep the two together in one folder. Values you excluded in Tessera are still in the data file; the script leaves them out in lines you can see, such as `d[3, "KO"] <- NA  # excluded, was 9.1`. If the data file is changed later, the script warns you.
@@ -88,7 +89,7 @@ See [STATISTICS.md](STATISTICS.md) for every test and the R behind it.
 
 **</> Code** (top right) shows the R code behind every analysis and graph:
 
-- The code **names your data** instead of copying the numbers: `d` is the table, one column per data set, and `long` is the same with one row per value (`group`, `value`, `row`; Two factors tables also have `col` and `subject`). For bar, dot, box, mean-with-error and XY graphs, R works out every bar, error bar and point from the data. For other graphs (violins, survival curves, heat maps, pies and so on), and for fitted curves, the statistics come from the data and the shapes are written in where Tessera drew them.
+- The code **names your data** instead of copying the numbers: `d` is the table, one column per data set, and `long` is the same with one row per value (`group`, `value`, `row`; Two factors tables also have `col` and `subject`). For bar, dot, box, mean-with-error and XY graphs, R works out every bar, error bar and point from the data. For other graphs (before-after, violins, survival curves, heat maps, pies and so on), and for fitted curves, the statistics come from the data and the shapes are written in where Tessera drew them.
 - **Copy** it into a script or a methods supplement.
 - **Edit** it and run it right there, on the current table.
 - **Use R's version of this graph instead** runs the graph's ggplot2 code and shows R's picture in place of Tessera's (also in figures and exports). The code draws the graph exactly as Tessera lays it out, so the two look the same. While it's on, a bar above the graph says so. Formatting changes are redrawn by R a moment later; if you edited the R code yourself, the bar offers **Redraw with my changes** instead. **Use Tessera's graph** (also on right-click) switches back.

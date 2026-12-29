@@ -21,7 +21,8 @@ const columnTabs: { name: string; items: Choice[] }[] = [
   { name: 'Individual values', items: [
     { type: 'dot', label: 'Scatter dot plot', icon: I(<g>{dots(14, 10)}{dots(32, 6)}<path d="M9 14h10M27 10h10" stroke="currentColor" strokeWidth="1.6" /></g>) },
     { type: 'bar', label: 'Scatter with bar', showPoints: true, icon: I(<g><rect x="9" y="12" width="10" height="18" fill="none" stroke="currentColor" /><rect x="27" y="8" width="10" height="22" fill="none" stroke="currentColor" />{dots(14, 14)}{dots(32, 10)}</g>) },
-    { type: 'paired', label: 'Before-after', icon: I(<g stroke="currentColor"><path d="M12 22L32 10M12 16L32 8M12 26L32 18" /></g>) }
+    { type: 'paired', label: 'Before-after', patch: { pairedMean: 'none' }, icon: I(<g stroke="currentColor"><path d="M12 22L32 10M12 16L32 8M12 26L32 18" /></g>) },
+    { type: 'paired', label: 'Before-after with group mean', patch: { pairedMean: 'beside', pairedNudge: true }, icon: I(<g stroke="currentColor"><path d="M15 22L29 10M15 16L29 8M15 26L29 18" opacity=".6" /><path d="M7 15v12M37 6v12" /><circle cx="7" cy="21" r="2.6" fill="currentColor" /><circle cx="37" cy="12" r="2.6" fill="currentColor" /></g>) }
   ] },
   { name: 'Box and violin', items: [
     { type: 'box', label: 'Box & whiskers', icon: I(<g stroke="currentColor" fill="none"><rect x="9" y="12" width="10" height="10" /><path d="M9 17h10M14 6v6M14 22v6" /><rect x="27" y="8" width="10" height="10" /><path d="M27 13h10M32 3v5M32 18v7" /></g>) },
@@ -70,7 +71,7 @@ export default function GraphGallery({ sheet, onApply, onClose }: { sheet: Sheet
   const startTab = Math.max(0, tabs.findIndex((t) => t.items.some((i) => i.type === g0.type && !!i.patch?.horizontal === !!g0.horizontal && (i.patch?.stack ?? 'none') === (g0.stack ?? 'none'))), tabs.findIndex((t) => t.items.some((i) => i.type === g0.type)));
   const [tab, setTab] = useState(startTab);
   const [g, setG] = useState<GraphSpec>(sheet.graph);
-  const matches = (i: Choice) => i.type === g.type && (i.showPoints === undefined || i.showPoints === g.showPoints) && !!(i.patch?.horizontal) === !!g.horizontal && (i.patch?.stack ?? 'none') === (g.stack ?? 'none');
+  const matches = (i: Choice) => i.type === g.type && (i.showPoints === undefined || i.showPoints === g.showPoints) && !!(i.patch?.horizontal) === !!g.horizontal && (i.patch?.stack ?? 'none') === (g.stack ?? 'none') && (g.type !== 'paired' || (i.patch?.pairedMean ?? 'none') === (g.pairedMean === 'on' ? 'beside' : g.pairedMean ?? 'none'));
   const current = tabs[tab].items.find(matches) ?? null;
   return (
     <div className="modal-bg" onClick={onClose}>
@@ -84,7 +85,7 @@ export default function GraphGallery({ sheet, onApply, onClose }: { sheet: Sheet
             </button>
           ))}
         </div>
-        {(g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr') && (
+        {(g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr' || (g.type === 'paired' && g.pairedMean && g.pairedMean !== 'none')) && (
           <label className="plotsel">Plot: <select value={g.errorBar} onChange={(e) => setG({ ...g, errorBar: e.target.value as ErrorBar })}>{plots.map((p) => <option key={p.v} value={p.v}>{p.label}</option>)}</select></label>
         )}
         <div className="preview"><GraphSVG sheet={{ ...sheet, graph: g }} forExport zoom={0.9} /></div>

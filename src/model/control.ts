@@ -155,7 +155,7 @@ const internal = new Set(['rPlot', 'beforeJournal']);
 export function checkGraphPatch(g: GraphSpec, patch: Record<string, unknown>): { patch: Partial<GraphSpec>; unknown: string[] } {
   const out: Record<string, unknown> = {}; const unknown: string[] = [];
   for (const [k, v] of Object.entries(patch)) {
-    if (internal.has(k) || !(k in g || ['yBreak', 'horizontal', 'barBase', 'zeroLine', 'fitBand', 'stack', 'legendBox', 'connectMeans', 'pointSpread', 'histBin', 'histStart', 'histMode', 'heatPalette', 'pointLabels', 'pcaPlot', 'mvPlot', 'showAtRisk', 'y2Title', 'y2Min', 'y2Max', 'rightSeries', 'notes', 'bracket', 'gapsAfter', 'titleStyles'].includes(k))) { unknown.push(k); continue; }
+    if (internal.has(k) || !(k in g || ['yBreak', 'pairedMean', 'pairedNudge', 'horizontal', 'barBase', 'zeroLine', 'fitBand', 'stack', 'legendBox', 'connectMeans', 'pointSpread', 'histBin', 'histStart', 'histMode', 'heatPalette', 'pointLabels', 'pcaPlot', 'mvPlot', 'showAtRisk', 'y2Title', 'y2Min', 'y2Max', 'rightSeries', 'notes', 'bracket', 'gapsAfter', 'titleStyles'].includes(k))) { unknown.push(k); continue; }
     const cur = (g as unknown as Record<string, unknown>)[k];
     // R sends one-element vectors as plain values; keep objects merged so bracket = list(tip = 4) changes only the tip
     out[k] = cur && typeof cur === 'object' && !Array.isArray(cur) && v && typeof v === 'object' && !Array.isArray(v) ? { ...cur, ...v } : v;

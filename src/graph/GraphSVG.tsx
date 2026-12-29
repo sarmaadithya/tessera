@@ -114,6 +114,15 @@ export function markLabel(p: number | null | undefined, symbol: string, spec: Gr
 }
 const isSymbolic = (t: string) => /^[^\sA-Za-z0-9=<>.]+$/.test(t);
 
+const showsPairedMean = (g: GraphSpec) => !!g.pairedMean && g.pairedMean !== 'none';
+/** sideways position of each value of a before-after column (0 = on the column) */
+function pairedDx(it: { values: number[]; size: number; width: number }, spec: GraphSpec, Y: (v: number) => number): number[] {
+  const idx = it.values.map((v, k) => (!spec.yLog || v > 0 ? k : -1)).filter((k) => k >= 0);
+  const out = it.values.map(() => 0);
+  if (spec.pairedNudge) swarm(idx.map((k) => Y(it.values[k])), it.size, it.width * 0.3).forEach((x, j) => { out[idx[j]] = x; });
+  return out;
+}
+
 /** Data sets in display order, hidden ones removed. Returns original indices. */
 export function visibleOrder(names: string[], spec: GraphSpec): number[] {
   const order = spec.seriesOrder ? [...spec.seriesOrder.filter((n) => names.includes(n)), ...names.filter((n) => !spec.seriesOrder!.includes(n))] : names;
@@ -204,7 +213,7 @@ function columnModel(sheet: Sheet) {
     const vals = [...it.values];
     if (it.stackBase !== undefined) { vals.push(it.stackBase, it.stackBase + c); }
     else if (type === 'bar' || type === 'meanerr' || type === 'lines') vals.push(c);
-    if (e && it.stackBase === undefined && (type === 'bar' || type === 'dot' || type === 'meanerr' || type === 'lines')) vals.push(spec.errorDirection === 'up' ? c : e[0], e[1]);
+    if (e && it.stackBase === undefined && ((type === 'paired' && showsPairedMean(spec)) || type === 'bar' || type === 'dot' || type === 'meanerr' || type === 'lines')) vals.push(spec.errorDirection === 'up' ? c : e[0], e[1]);
     let top = -Infinity;
     for (const v of vals) if (ok(v)) { const t = T(v); lo = Math.min(lo, t); hi = Math.max(hi, t); top = Math.max(top, t); }
     tops.push(top);
@@ -408,7 +417,7 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
       if (drawPoints) {
         const ys = usable.map((v) => Y(v));
         const maxHalf = spec.type === 'bar' ? w * 0.4 : w * 0.48;
-        const xs = spec.type === 'paired' ? ys.map(() => 0) : spec.pointSpread === 'column' ? columnScatter(ys.length, Math.min(maxHalf, w * 0.28)) : swarm(ys, it.size, maxHalf);
+        const xs = spec.type === 'paired' ? pairedDx(it, spec, Y).filter((_, k) => !spec.yLog || it.values[k] > 0) : spec.pointSpread === 'column' ? columnScatter(ys.length, Math.min(maxHalf, w * 0.28)) : swarm(ys, it.size, maxHalf);
         const pc = pointFill(spec, color);
         const dotStyle = spec.type === 'dot' || spec.type === 'paired' || sheet.data.kind === 'nested';
         const rows = sheet.data.kind === 'column' && usable.length === it.values.length ? it.rowIds : undefined;
@@ -432,6 +441,22 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
             </g>
           );
         })}</g>);
+      }
+      // before-after graphs: the group's mean and error, on the outer side of the first column and to the right of the others
+      if (spec.type === 'paired' && showsPairedMean(spec) && Number.isFinite(centre) && (!spec.yLog || centre > 0)) {
+        const col = isLight(color) ? INK : color, far = Math.max(it.size * 2, ...pairedDx(it, spec, Y).map((x) => Math.abs(x) + it.size * 1.6));
+        const mx = spec.pairedMean === 'on' ? cx : cx + (i === 0 ? -1 : 1) * far;
+        const ec = bo.errorColor ?? own.errorColor ?? (spec.pairedMean === 'on' ? INK : col), cap = it.size * 1.1;
+        parts.push(
+          <g key="pmean">
+            {e && <g stroke={ec} strokeWidth={lw * 1.15} fill="none">
+              <line x1={mx} x2={mx} y1={Y(spec.errorDirection === 'up' ? centre : e[0])} y2={Y(e[1])} />
+              <line x1={mx - cap / 2} x2={mx + cap / 2} y1={Y(e[1])} y2={Y(e[1])} />
+              {spec.errorDirection === 'both' && <line x1={mx - cap / 2} x2={mx + cap / 2} y1={Y(e[0])} y2={Y(e[0])} />}
+            </g>}
+            <Mk k="pm" x={mx} y={Y(centre)} size={it.size * 1.7} shape={it.shape} fill={it.pointCol ?? col} stroke={spec.pairedMean === 'on' ? INK : own.pointBorder ?? darken(col, 0.35)} />
+          </g>
+        );
       }
       if (it.unitMeans) {
         it.unitMeans.forEach((u, k) => parts.push(<Mk key={`um${k}`} k={`um${k}`} x={cx + (k - (it.unitMeans!.length - 1) / 2) * Math.min(10, w / (it.unitMeans!.length + 1))} y={Y(u.mean)} size={it.size * 1.7} shape="diamond" fill={unitColors[u.unit % unitColors.length]} stroke={INK} />));
@@ -473,8 +498,9 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
   const pairLines: ReactNode[] = [];
   if (spec.type === 'paired' && sheet.data.kind === 'column') {
     const maxRow = Math.max(0, ...items.map((it) => Math.max(-1, ...(it.rowIds ?? []))));
+    const nudge = items.map((it) => pairedDx(it, spec, Y));
     for (let r = 0; r <= maxRow; r++) {
-      const pts = items.map((it) => { const k = it.rowIds?.indexOf(r) ?? -1; return k >= 0 && (!spec.yLog || it.values[k] > 0) ? `${it.cx},${Y(it.values[k])}` : null; });
+      const pts = items.map((it, j) => { const k = it.rowIds?.indexOf(r) ?? -1; return k >= 0 && (!spec.yLog || it.values[k] > 0) ? `${it.cx + nudge[j][k]},${Y(it.values[k])}` : null; });
       const segs: string[][] = [[]];
       pts.forEach((p) => { if (p) segs[segs.length - 1].push(p); else segs.push([]); });
       segs.filter((sg) => sg.length > 1).forEach((sg, k) => pairLines.push(<path key={`${r}-${k}`} d={'M' + sg.join('L')} fill="none" stroke="#9a9a9a" strokeWidth={lw * 0.8} />));

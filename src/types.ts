@@ -193,6 +193,10 @@ export interface GraphSpec {
   beforeJournal?: Partial<GraphSpec>;
   /** internal: leave the points, error bars and joining lines out of an XY picture, because the R code draws them from the data */
   marksInR?: boolean;
+  /** before-after graphs: the group's mean and error bar, beside the points or on them (default: not shown) */
+  pairedMean?: 'none' | 'beside' | 'on';
+  /** before-after graphs: move points of nearly equal value sideways so none hides another */
+  pairedNudge?: boolean;
   seriesOrder: string[] | null;
   // annotations
   valueLabels: 'none' | 'mean' | 'median' | 'n';

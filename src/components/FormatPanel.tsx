@@ -225,7 +225,9 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               {g.beforeJournal
                 ? <button className="style-preset on" onClick={() => onChange(undoJournalStyle(g))} title="Put back the settings that Journal style replaced">✓ Journal style is on — switch off</button>
                 : <button className="style-preset" onClick={() => onChange(journalStyle(g))} title="Mean ± SEM, small black points in a narrow column, thin black outlines, a line at zero">✦ Journal style</button>}
-              {(g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr' || kind === 'nested') && (
+              {g.type === 'paired' && <Row label="Group mean"><Seg value={g.pairedMean ?? 'none'} options={[{ v: 'none', label: 'Off' }, { v: 'beside', label: 'Beside points' }, { v: 'on', label: 'On points' }]} onChange={(v) => set('pairedMean', v as GraphSpec['pairedMean'])} /></Row>}
+              {g.type === 'paired' && <Row label="Separate equal points"><input type="checkbox" checked={!!g.pairedNudge} title="Moves points of nearly equal value sideways so none hides another" onChange={(e) => set('pairedNudge', e.target.checked)} /></Row>}
+              {(g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr' || (g.type === 'paired' && (g.pairedMean ?? 'none') !== 'none') || kind === 'nested') && (
                 <Row label="Plot">
                   <select value={g.errorBar} onChange={(e) => set('errorBar', e.target.value as GraphSpec['errorBar'])}>
                     <option value="sd">Mean with SD</option><option value="sem">Mean with SEM</option><option value="ci95">Mean with 95% CI</option>
@@ -233,7 +235,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
                   </select>
                 </Row>
               )}
-              {(g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr') && <Row label="Error bars"><Seg value={g.errorDirection} options={[{ v: 'both', label: 'Both' }, { v: 'up', label: 'Above only' }]} onChange={(v) => set('errorDirection', v)} /></Row>}
+              {(g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr' || (g.type === 'paired' && (g.pairedMean ?? 'none') !== 'none')) && <Row label="Error bars"><Seg value={g.errorDirection} options={[{ v: 'both', label: 'Both' }, { v: 'up', label: 'Above only' }]} onChange={(v) => set('errorDirection', v)} /></Row>}
               {g.type === 'box' && <Row label="Whiskers"><Seg value={g.whiskers} options={[{ v: 'minmax', label: 'Min–max' }, { v: 'tukey', label: 'Tukey' }]} onChange={(v) => set('whiskers', v)} /></Row>}
               {(g.type === 'bar' || g.type === 'box' || g.type === 'violin') && <Row label="Show points"><input type="checkbox" checked={g.showPoints} onChange={(e) => set('showPoints', e.target.checked)} /></Row>}
               <Row label="Column width"><input type="range" min={0.2} max={0.95} step={0.01} value={g.barWidth} onChange={(e) => set('barWidth', Number(e.target.value))} /></Row>
