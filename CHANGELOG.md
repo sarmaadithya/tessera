@@ -2,6 +2,10 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+- **Check for Updates** now shows what it is doing: that it is checking, how much of the new version has been downloaded, and any problem. Before, it stayed silent until the download had finished.
+
 ## [1.1.0]
 
 - **R console.** A console along the bottom of the window (**Console** in the toolbar, or ⇧⌘R), like the one in RStudio. The experiment on screen is the data frame `d` (and `long`), every experiment is in `experiments`, variables stay between commands, plots appear in the console, ↑ and ↓ go through earlier commands, and Tab completes names. It runs in an R of its own, so long code never holds up the analyses; **Stop** and **Restart R** start that R again.

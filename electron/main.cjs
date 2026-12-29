@@ -330,6 +330,7 @@ const readSettings = () => { try { return JSON.parse(fs.readFileSync(settingsFil
 const writeSettings = (patch) => { try { fs.writeFileSync(settingsFile(), JSON.stringify({ ...readSettings(), ...patch })); } catch { /* ignore */ } };
 const updatesOn = () => readSettings().checkUpdates !== false;
 let update = { state: 'idle' };
+let manualCheck = false; // the person asked for this check, so its outcome is always shown
 const tellUpdate = (u) => { update = u; win && !win.isDestroyed() && win.webContents.send('update', u); };
 const newer = (a, b) => { const pa = String(a).replace(/^v/, '').split(/[.-]/).map(Number), pb = String(b).replace(/^v/, '').split(/[.-]/).map(Number); for (let i = 0; i < 3; i++) { if ((pa[i] || 0) > (pb[i] || 0)) return true; if ((pa[i] || 0) < (pb[i] || 0)) return false; } return false; };
 // Full automatic updates (download in the background, install on restart) need a properly signed app:
@@ -351,18 +352,24 @@ function getAutoUpdater() {
   try {
     autoUpd = require('electron-updater').autoUpdater;
     autoUpd.autoDownload = true; autoUpd.autoInstallOnAppQuit = true;
-    autoUpd.on('update-available', (i) => tellUpdate({ state: 'downloading', version: i.version }));
+    autoUpd.on('update-available', (i) => tellUpdate({ state: 'downloading', version: i.version, percent: update.state === 'downloading' ? update.percent : 0 }));
+    autoUpd.on('download-progress', (p) => { const percent = Math.floor(p.percent || 0); if (update.state === 'downloading' && percent !== update.percent) tellUpdate({ ...update, percent }); });
     autoUpd.on('update-downloaded', (i) => tellUpdate({ state: 'ready', version: i.version }));
-    autoUpd.on('update-not-available', () => { if (update.manual) tellUpdate({ state: 'none', version: app.getVersion() }); });
-    autoUpd.on('error', (e) => { if (update.manual) tellUpdate({ state: 'error', error: String(e && e.message || e) }); });
+    autoUpd.on('update-not-available', () => { if (manualCheck) tellUpdate({ state: 'none', version: app.getVersion() }); });
+    autoUpd.on('error', (e) => { if (manualCheck || update.state === 'downloading') tellUpdate({ state: 'error', error: String(e && e.message || e) }); });
   } catch { autoUpd = null; }
   return autoUpd;
 }
 async function checkForUpdates(manual = false) {
   if (!app.isPackaged || smokeOut) { if (manual) tellUpdate({ state: 'none', version: app.getVersion(), dev: true }); return; }
-  update = { ...update, manual };
+  manualCheck = manual;
+  if (manual) {
+    // already downloaded or on its way: show that again instead of starting over
+    if (update.state === 'ready' || update.state === 'downloading') { tellUpdate({ ...update, again: Date.now() }); return; }
+    tellUpdate({ state: 'checking' });
+  }
   const u = getAutoUpdater();
-  if (u) { try { await u.checkForUpdates(); } catch (e) { if (manual) tellUpdate({ state: 'error', error: String(e.message || e) }); } return; }
+  if (u) { try { await u.checkForUpdates(); } catch { /* the 'error' event above reports it */ } return; }
   try {
     const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'Tessera', Accept: 'application/vnd.github+json' } });
     if (!r.ok) throw new Error(`GitHub answered ${r.status}`);

@@ -949,7 +949,7 @@ export default function App() {
                   <button onClick={() => { setMore(false); setAckOpen(true); }}>Acknowledgements</button>
                   {desktop()?.updateCheck && <>
                     <div className="dm-sec">Updates</div>
-                    <button onClick={() => { setMore(false); notify('Checking for updates…'); desktop()!.updateCheck!(); }}>Check for updates now</button>
+                    <button onClick={() => { setMore(false); desktop()!.updateCheck!(); }}>Check for updates now</button>
                     <label className="dm-check" title="Tessera asks GitHub once a day whether there is a newer version. Nothing about you or your data is sent."><input type="checkbox" checked={autoUpdates} onChange={(e) => { setAutoUpdates(e.target.checked); desktop()!.updateSetAuto!(e.target.checked); }} /> Check automatically</label>
                   </>}
                   <div className="dm-sec">Appearance</div>
