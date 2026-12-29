@@ -20,13 +20,14 @@ Tessera is made by Adithya Sarma.
 
 ## See it in action
 
-https://github.com/user-attachments/assets/ea97ef08-b972-4d98-aece-a1e9f5a3cc46
+https://github.com/user-attachments/assets/326b50ac-01f3-4cb9-a762-b2e9f41031c6
 
 The intro video (under two minutes) shows pasting data from Excel, formatting the graph, styling the significance brackets, the command bar, exporting with the data and R code, building a figure, reading the full analysis, and the R console with an AI agent connected. The same video is in the app under **Help**, and you can [download it](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4).
 
 **Reproducible in R.** A second video (under two minutes) shows the R code behind a graph and an analysis, R drawing the same graph, exporting a graph together with its data file and the R script that rebuilds it, and the R console ([download](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4)).
 
-https://github.com/user-attachments/assets/7db1ccf0-fe51-4df3-9176-bb04704477e4
+https://github.com/user-attachments/assets/6f9c33ac-d138-420a-9fe7-82a31e5adfc1
+
 
 | | |
 |---|---|
