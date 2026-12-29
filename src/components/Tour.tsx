@@ -42,6 +42,14 @@ const Demo = {
       <circle cx="44" cy="50" r="7" className="td-tap" /><circle cx="52" cy="50" r="7" className="td-tap" />
     </svg>
   ),
+  console: (
+    <svg viewBox="0 0 220 90" className="td">
+      <rect x="8" y="8" width="204" height="74" rx="7" className="td-card" />
+      <text x="18" y="28" className="td-code"><tspan className="td-prompt">&gt; </tspan>summary(d)</text>
+      <rect x="30" y="36" width="120" height="6" rx="3" className="td-line" /><rect x="30" y="46" width="96" height="6" rx="3" className="td-line" />
+      <text x="18" y="70" className="td-code td-typed"><tspan className="td-prompt">&gt; </tspan>tessera_do("box plot")</text>
+    </svg>
+  ),
   results: (
     <svg viewBox="0 0 220 90" className="td">
       <rect x="10" y="10" width="200" height="70" rx="8" className="td-card" />
@@ -62,6 +70,8 @@ const STEPS: Step[] = [
   { target: '[data-tour="graph-tools"]', place: 'below', title: 'Graph type, text and export', body: <>Change the kind of graph, add text, and export a PDF, SVG, PNG or TIFF. Exports also save an <b>R script</b> that rebuilds the graph and its statistics in R.</> },
   { target: '[data-tour="results"]', place: 'left', title: 'Results in plain words', body: <>Tessera suggests tests that fit your table and runs them in R. Open <b>Details & settings</b> to change the test, see the full tables, the assumptions and the R code. The <b>*</b> button sets how stars are drawn.</>, demo: Demo.results },
   { target: '[data-tour="code"]', place: 'below', title: 'See the R behind everything', body: <>Switch on <b>Code</b> to see the R code behind every graph and every result. You can copy it, edit and run it, or tick <b>Use R’s version of this graph</b> to let R draw the same picture.</> },
+  { target: '[data-tour="console-button"]', place: 'below', title: 'The R console', body: <>Open the <b>Console</b> ({key('⇧⌘R')}) to type R code yourself. The experiment on screen is the data frame <b>d</b>, so <b>summary(d)</b> or any R package just works. Commands like <b>tessera_do("box plot")</b> or <b>tessera_analyse("anova1")</b> change Tessera itself, and {key('⌘Z')} undoes them.</>, demo: Demo.console },
+  { target: '[data-tour="console-button"]', place: 'below', title: 'Let an AI agent help, if you want', body: <>Tessera has no AI of its own. If you use an assistant such as Claude Desktop or Claude Code, you can let it work in Tessera through the console: in the console choose <b>Connect an agent</b>. It is off until you switch it on, and everything the agent does shows up in the console.</> },
   { target: '[data-tour="layout"]', place: 'below', title: 'Arrange the window', body: <>Show the table beside the graph, the graph <b>below</b> the table, or either one alone ({key('⌘1')}–{key('⌘4')}).</> },
   { target: '[data-tour="figure"]', place: 'below', title: 'Build a figure', body: <>Put graphs side by side in a multi-panel figure with panel letters, at journal sizes. You choose which figure each graph goes into.</> },
   { target: '[data-tour="command"]', place: 'below', title: 'Or just ask', body: <>Type what you want, such as “log scale”, “paired t test” or “bar graph with SEM”, and Tessera does it ({key('⌘K')}). It works with built-in rules on your computer: no AI and nothing sent anywhere.</> },

@@ -217,7 +217,8 @@ function buildMenu() {
       { label: 'Correct P Values Across Analyses…', click: send('adjust') },
       { label: 'Write Methods Paragraph', click: send('methods') },
       { type: 'separator' },
-      { label: 'R Console', accelerator: 'CmdOrCtrl+Shift+R', click: send('rconsole') }
+      { label: 'R Console', accelerator: 'CmdOrCtrl+Shift+R', click: send('rconsole') },
+      { label: 'Connect an AI Agent…', click: send('agent') }
     ] },
     { label: 'Insert', submenu: [
       { label: 'New Layout (Figure)', click: send('layout') }
@@ -379,15 +380,120 @@ ipcMain.handle('update:set-auto', (_e, on) => { writeSettings({ checkUpdates: !!
 ipcMain.handle('update:install', () => { const u = getAutoUpdater(); if (u && update.state === 'ready') { setImmediate(() => u.quitAndInstall()); return true; } return false; });
 ipcMain.handle('update:open', () => { const url = update.url && update.url.startsWith(`https://github.com/${REPO}/`) ? update.url : `https://github.com/${REPO}/releases/latest`; shell.openExternal(url); return true; });
 
+// ---------------------------------------------------------------- R console
+// A second R process for the console, so long or broken code there never holds up the analyses. It starts in the
+// user's home folder, so relative paths in their code mean what they would in R.
+const consoleEngine = new REngine({ engineDir, script: 'console_engine.R', timeoutMs: 60 * 60 * 1000, cwd: require('os').homedir(),
+  bundledRDirs: app.isPackaged ? [path.join(process.resourcesPath, 'R')] : [] });
+ipcMain.handle('console:call', async (_e, cmd, args) => {
+  try { return { ok: true, result: await consoleEngine.call(cmd, args) }; } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('console:restart', async () => { try { await consoleEngine.restart(); return true; } catch { return false; } });
+async function svgToPdf(svg, widthPx, heightPx) {
+  const pdfWin = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
+  const html = `<!doctype html><html><head><style>@page{size:${widthPx}px ${heightPx}px;margin:0}html,body{margin:0;padding:0}svg{display:block}</style></head><body>${svg}</body></html>`;
+  await pdfWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  const data = await pdfWin.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } });
+  pdfWin.destroy();
+  return data;
+}
+// tessera_export() in the console and export_graph for agents: graph files only, to a full path
+ipcMain.handle('console:write-export', async (_e, { path: p, base64, svg, widthPx, heightPx }) => {
+  try {
+    if (typeof p !== 'string' || !path.isAbsolute(p) || !/\.(pdf|svg|png|tiff?)$/i.test(p)) return { ok: false, error: 'Give a full path ending in .pdf, .svg, .png or .tiff' };
+    if (!fs.existsSync(path.dirname(p))) return { ok: false, error: `The folder ${path.dirname(p)} does not exist` };
+    fs.writeFileSync(p, /\.pdf$/i.test(p) ? await svgToPdf(svg, widthPx, heightPx) : Buffer.from(base64 || '', 'base64'));
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+});
+
+// ---------------------------------------------------------------- agent connection (optional, off by default)
+const { createAgentServer } = require('./agent.cjs');
+const agentTools = require(path.join(engineDir, 'agent-tools.cjs'));
+const pendingAgent = new Map();
+let agentSeq = 0;
+const agentServer = createAgentServer({
+  version: app.getVersion(),
+  toolsModule: agentTools,
+  onActivity: () => sendAgentState(),
+  call: (tool, args) => new Promise((resolve, reject) => {
+    if (!win || win.isDestroyed()) return reject(new Error('Tessera has no window open'));
+    const id = ++agentSeq;
+    const timer = setTimeout(() => { pendingAgent.delete(id); reject(new Error('Tessera took too long to answer')); }, 30 * 60 * 1000);
+    pendingAgent.set(id, { resolve, reject, timer });
+    win.webContents.send('agent:call', { id, tool, args });
+  })
+});
+ipcMain.on('agent:reply', (_e, id, r) => {
+  const p = pendingAgent.get(id); if (!p) return;
+  pendingAgent.delete(id); clearTimeout(p.timer);
+  if (r && r.ok) p.resolve(r.content || []); else p.reject(new Error((r && r.error) || 'Failed'));
+});
+const AGENT_PORT = 47815;
+let agentError = null;
+const newKey = () => require('crypto').randomBytes(24).toString('base64url');
+const bridgePath = () => path.join(engineDir, 'mcp-stdio.cjs');
+const claudeConfigPath = () => process.platform === 'win32' ? path.join(process.env.APPDATA || '', 'Claude', 'claude_desktop_config.json') : path.join(app.getPath('home'), 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json');
+function agentState() {
+  const s = readSettings();
+  const on = !!s.agentOn && agentServer.running();
+  const port = agentServer.port || s.agentPort || AGENT_PORT;
+  const url = `http://127.0.0.1:${port}/mcp`;
+  const token = s.agentToken || '';
+  const desktopEntry = { command: process.execPath, args: [bridgePath()], env: { ELECTRON_RUN_AS_NODE: '1', TESSERA_MCP_URL: url, TESSERA_MCP_TOKEN: token } };
+  const q = (x) => (process.platform === 'win32' ? `"${x}"` : `'${x}'`);
+  return {
+    on, port, url, token, clients: on ? agentServer.clients() : 0, error: agentError || undefined,
+    claudeDesktop: JSON.stringify({ mcpServers: { tessera: desktopEntry } }, null, 2),
+    claudeCode: `claude mcp add --scope user --transport http tessera ${url} --header ${q(`Authorization: Bearer ${token}`)}`,
+    generic: `Address: ${url}\nTransport: Streamable HTTP (JSON-RPC over POST)\nHeader: Authorization: Bearer ${token}\n\nFor agents that start tools as a program:\n${JSON.stringify(desktopEntry, null, 2)}`,
+    configPath: claudeConfigPath()
+  };
+}
+function sendAgentState() { if (win && !win.isDestroyed()) win.webContents.send('agent:state', agentState()); }
+async function startAgent() {
+  const s = readSettings();
+  agentError = null;
+  try {
+    if (!s.agentToken) writeSettings({ agentToken: newKey() });
+    const port = await agentServer.start(s.agentPort || AGENT_PORT, readSettings().agentToken);
+    if (port !== s.agentPort) writeSettings({ agentPort: port });
+  } catch (e) { agentError = String(e.message || e); }
+}
+ipcMain.handle('agent:state', () => agentState());
+ipcMain.handle('agent:set', async (_e, { on, newToken }) => {
+  if (newToken) { writeSettings({ agentToken: newKey() }); agentServer.setToken(readSettings().agentToken); }
+  writeSettings({ agentOn: !!on });
+  if (on) await startAgent(); else agentServer.stop();
+  const st = agentState(); sendAgentState(); return st;
+});
+// "Add Tessera to Claude Desktop": put Tessera into Claude Desktop's own settings file (keeping a copy of the old one)
+ipcMain.handle('agent:add-claude', async () => {
+  try {
+    const f = claudeConfigPath();
+    let cfg = {};
+    if (fs.existsSync(f)) {
+      const raw = fs.readFileSync(f, 'utf8');
+      try { cfg = raw.trim() ? JSON.parse(raw) : {}; } catch { return { ok: false, error: `Claude Desktop’s settings file could not be read (${f}). Copy the settings by hand instead.` }; }
+      fs.writeFileSync(f + '.before-tessera', raw);
+    } else if (!fs.existsSync(path.dirname(f))) return { ok: false, error: 'Claude Desktop does not seem to be installed on this computer (its settings folder is missing).' };
+    const entry = JSON.parse(agentState().claudeDesktop).mcpServers.tessera;
+    cfg.mcpServers = { ...(cfg.mcpServers || {}), tessera: entry };
+    fs.writeFileSync(f, JSON.stringify(cfg, null, 2));
+    return { ok: true, path: f };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+});
+
 app.whenReady().then(() => {
-  app.setAboutPanelOptions({ applicationName: 'Tessera', applicationVersion: app.getVersion(), copyright: 'Made by Adithya Sarma. Free software under the GPL-3.0-or-later. Your data stays on your computer: no AI, no accounts, no data collection.', credits: 'Statistics by R (R Core Team) and its packages, with Electron, React and other open-source software. Full list: Acknowledgements in the Tessera menu.' });
+  app.setAboutPanelOptions({ applicationName: 'Tessera', applicationVersion: app.getVersion(), copyright: 'Made by Adithya Sarma. Free software under the GPL-3.0-or-later. Your data stays on your computer: no built-in AI, no accounts, no data collection.', credits: 'Statistics by R (R Core Team) and its packages, with Electron, React and other open-source software. Full list: Acknowledgements in the Tessera menu.' });
   engine.start().catch(() => {}); // warm up R in the background
   buildMenu();
   createWindow();
   const arg = process.argv.find((a) => /\.tessera$/i.test(a));
   if (arg) openPath(arg);
   startUpdateChecks();
+  if (readSettings().agentOn && !smokeOut) startAgent().then(sendAgentState);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => engine.stop());
+app.on('before-quit', () => { engine.stop(); consoleEngine.stop(); agentServer.stop(); });

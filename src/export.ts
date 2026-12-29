@@ -222,3 +222,17 @@ export async function saveBinary(name: string, bytes: Uint8Array, filter: { name
   if (d) return d.saveFile({ defaultName: name, content: toBase64(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer), encoding: 'base64', filters: [filter] });
   download(name, new Blob([bytes.buffer as ArrayBuffer])); return name;
 }
+
+/** The graph as a file's contents, for the console and agents: PNG or TIFF bytes, SVG text, or SVG to print as PDF. */
+export async function graphFile(sheet: Sheet, fmt: string, dpi = 300): Promise<{ base64?: string; svg?: string; widthPx?: number; heightPx?: number }> {
+  const { width, height } = graphSize(sheet);
+  if (fmt === 'pdf') return { svg: svgMarkup(sheet).replace(/^<\?xml[^>]*>\n/, ''), widthPx: width, heightPx: height };
+  if (fmt === 'svg') return { base64: btoa(unescape(encodeURIComponent(svgMarkup(sheet)))) };
+  const c = await rasterize(svgMarkup(sheet), width, height, dpi);
+  if (fmt === 'tif' || fmt === 'tiff') {
+    const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    return { base64: toBase64(encodeTIFF(data, c.width, c.height, dpi).buffer as ArrayBuffer) };
+  }
+  const blob: Blob = await new Promise((res) => c.toBlob((b) => res(b!), 'image/png'));
+  return { base64: toBase64(await blob.arrayBuffer()) };
+}

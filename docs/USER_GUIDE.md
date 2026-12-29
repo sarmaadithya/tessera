@@ -87,19 +87,67 @@ See [STATISTICS.md](STATISTICS.md) for every test and the R behind it.
 **</> Code** (top right) shows the R code behind every analysis and graph:
 
 - **Copy** it into a script or a methods supplement.
-- **Edit** it and run it in the built-in R console, which works on the current table.
+- **Edit** it and run it right there, on the current table.
 - **Use R's version of this graph instead** runs the graph's ggplot2 code and shows R's picture in place of Tessera's (also in figures and exports). The code draws the graph exactly as Tessera lays it out, so the two look the same. While it's on, a bar above the graph says so. Formatting changes are redrawn by R a moment later; if you edited the R code yourself, the bar offers **Redraw with my changes** instead. **Use Tessera's graph** (also on right-click) switches back.
 - **Methods text:** Tessera can write a methods paragraph from your analyses.
 
-## 7. Asking in words
+## 7. The R console
+
+**Console** in the toolbar (or ⇧⌘R) opens an R console along the bottom of the window. Type R code and press Return; Shift+Return starts a new line, ↑ and ↓ go through what you typed before, and Tab completes names. Unfinished code (an open bracket or quote) waits for the rest, shown with a `+`.
+
+Your data is already there:
+
+| Name | What it is |
+|---|---|
+| `d` | the experiment on screen, as a data frame (one column per group or variable) |
+| `long` | the same in long form: `group`, `value`, `row` (for Groups, Two factors and Samples per animal tables) |
+| `experiments` | every experiment, by name: `experiments[["Body weight"]]` |
+
+They are updated whenever the data changes or you show another experiment. Your own variables stay until you click **Restart R**. Plots appear in the console. Every R package that comes with Tessera can be used (for example `library(lme4)`).
+
+Functions that change Tessera itself (each one shows up straight away, and ⌘Z undoes it):
+
+| Function | What it does |
+|---|---|
+| `tessera_help()` | lists all of these |
+| `tessera_experiments()` | the experiments, their tables and analyses |
+| `tessera_data("name")` | one experiment's data (`long = TRUE` for long form) |
+| `tessera_results()` | the results of the analyses on screen, as a list you can work with |
+| `tessera_do("box plot, SEM")` | anything you could type in the command bar |
+| `tessera_graph(type = "bar", yLog = TRUE)` | change graph settings by name; `tessera_graph()` lists them all |
+| `tessera_analyse("anova1", posthoc = "dunnett", control = "Vehicle")` | choose the main analysis (`add = TRUE` adds another) |
+| `tessera_new(df, "Simulated", type = "column")` | a new experiment from a data frame |
+| `tessera_set_data(df)` | replace the data on screen |
+| `tessera_select("name")` | show another experiment |
+| `tessera_export("~/Desktop/figure.pdf")` | save the graph as PDF, SVG, PNG or TIFF |
+| `tessera_undo()`, `tessera_redo()` | undo or redo |
+
+Every function takes `experiment = "name"` to work on an experiment that isn't on screen. Changes are made when your code has finished running. Analyses use the same names as everywhere else in Tessera, for example `unpaired_t`, `welch_t`, `paired_t`, `mann_whitney`, `wilcoxon`, `anova1`, `kruskal`, `rm_anova`, `friedman`, `anova2`, `one_sample` (with `mu = 0`), `normality`, `chisq`, `fisher` and `survival`.
+
+The console runs in an R of its own, so long code never holds up the analyses. **Stop** (while code is running) or **Restart R** start that R again; your experiments are not touched.
+
+## 8. Connecting an AI agent (optional)
+
+Tessera has no AI in it. If you already use an AI assistant on your computer, you can let it work in Tessera: it can read your experiments and results, run R in the console, choose analyses, change graphs and save figures, while you watch.
+
+1. Click **Connect an agent** in the console (or ⋯ → **Connect an AI agent…**).
+2. Read the note, then tick **Let agents on this computer use Tessera**.
+3. For **Claude Desktop**, click **Add Tessera to Claude Desktop**, then quit Claude Desktop and open it again. For **Claude Code**, copy the command and paste it into a terminal once. Other agents that support MCP (the Model Context Protocol) get an address and a key under **Other agents**.
+4. Ask your agent something like “What experiments are open in Tessera?” or “Make the body weight graph a box plot with SEM and run a one-way ANOVA with Dunnett against Vehicle.”
+
+Everything the agent does appears in the console, marked **Agent**, and ⌘Z undoes it. When an agent is connected, the toolbar says so. The connection only accepts programs on your own computer that have the key; **Make a new key** shuts out any program using the old one. Untick the box to close the connection.
+
+Whatever the agent reads, including your data, goes to the company that runs the agent. See [PRIVACY.md](../PRIVACY.md).
+
+## 9. Asking in words
 
 Type in **Tell Tessera what to do…** (⌘K): “bar graph”, “show individual points”, “mean and SEM”, “log scale”, “y axis 0 to 100”, “ticks every 20”, “no legend”, “triangles”, “KO red”, “black and white”, “journal style”, “8 x 6 cm”, “two-way RM ANOVA”, “one sample t test vs 0.5”… Tessera lists what it understood; click to apply. It is rule-based and works offline.
 
-## 8. Updates
+## 10. Updates
 
 Tessera checks for a new version once a day (⋯ menu → Updates to switch this off or check now). The update downloads in the background and installs the next time you restart Tessera.
 
-## 9. Dark mode
+## 11. Dark mode
 
 Tessera follows the system's light or dark mode, and you can also set it in the app. Graphs and figures stay on white, as they will be printed.
 
@@ -107,4 +155,4 @@ Tessera follows the system's light or dark mode, and you can also set it in the 
 
 ## Privacy
 
-Everything happens on your computer. Tessera uses no AI, collects no data and has no accounts; the only network request is the optional daily update check. See [PRIVACY.md](../PRIVACY.md).
+Everything happens on your computer. Tessera has no built-in AI, collects no data and has no accounts; the only network request is the optional daily update check. An AI agent can only use Tessera if you switch on the agent connection. See [PRIVACY.md](../PRIVACY.md).

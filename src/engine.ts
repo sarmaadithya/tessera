@@ -22,7 +22,17 @@ interface DesktopApi {
   updateState?: () => Promise<{ state: string; auto: boolean; version: string; platform: string }>;
   updateSetAuto?: (on: boolean) => Promise<boolean>;
   writeClipboard?: (t: string) => Promise<boolean>;
+  consoleCall?: (cmd: string, args: unknown) => Promise<{ ok: boolean; result?: unknown; error?: string }>;
+  consoleRestart?: () => Promise<boolean>;
+  writeExport?: (o: { path: string; base64?: string; svg?: string; widthPx?: number; heightPx?: number }) => Promise<{ ok: boolean; error?: string }>;
+  agentState?: () => Promise<AgentState>;
+  agentSet?: (o: { on: boolean; newToken?: boolean }) => Promise<AgentState>;
+  onAgentCall?: (cb: (c: { id: number; tool: string; args: Record<string, unknown> }) => void) => void;
+  onAgentState?: (cb: (s: AgentState) => void) => void;
+  agentReply?: (id: number, reply: { ok: boolean; content?: unknown[]; error?: string }) => void;
 }
+
+export interface AgentState { on: boolean; port: number; url: string; token: string; clients: number; error?: string; claudeDesktop?: string; claudeCode?: string; generic?: string; configPath?: string }
 
 declare global {
   interface Window { tessera?: DesktopApi }
@@ -51,4 +61,20 @@ export async function rStatus(): Promise<{ ready: boolean; error?: string; r_ver
   } catch (e) {
     return { ready: false, error: (e as Error).message };
   }
+}
+
+// The R console runs in an R process of its own (so it never holds up the analyses).
+async function consoleHttp(cmd: string, args: unknown) {
+  const res = await fetch('/api/console', { method: 'POST', body: JSON.stringify({ cmd, args }) });
+  return (await res.json()) as { ok: boolean; result?: unknown; error?: string };
+}
+export async function consoleCall<T = unknown>(cmd: string, args: unknown = {}): Promise<T> {
+  const d = desktop();
+  const r = d?.consoleCall ? await d.consoleCall(cmd, args) : await consoleHttp(cmd, args);
+  if (!r.ok) throw new Error(r.error || 'R error');
+  return r.result as T;
+}
+export async function consoleRestart(): Promise<void> {
+  const d = desktop();
+  if (d?.consoleRestart) await d.consoleRestart(); else await consoleHttp('__restart', {});
 }

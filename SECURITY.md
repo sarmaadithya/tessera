@@ -1,8 +1,10 @@
 # Security
 
-Tessera runs on your computer and does not send your data anywhere. It has no accounts, no telemetry, no AI and no cloud features. Its R engine runs locally. See [PRIVACY.md](PRIVACY.md).
+Tessera runs on your computer and does not send your data anywhere. It has no accounts, no telemetry, no built-in AI and no cloud features. Its R engine runs locally. See [PRIVACY.md](PRIVACY.md).
 
-**Opening projects from other people.** A `.tessera` file can carry model formulas and custom curve equations, which R evaluates. Tessera only lets these use arithmetic, model terms and maths functions (log, exp, sqrt, …), so a file cannot use them to run other code. R code saved in a project's code boxes or console only runs when you click **Run**. Read it first if the project isn't yours.
+**Opening projects from other people.** A `.tessera` file can carry model formulas and custom curve equations, which R evaluates. Tessera only lets these use arithmetic, model terms and maths functions (log, exp, sqrt, …), so a file cannot use them to run other code. R code saved in a project's code boxes only runs when you click **Run**. Read it first if the project isn't yours.
+
+**The agent connection** is off unless you switch it on. When on, it listens only on 127.0.0.1, needs a random key for every request, and refuses requests from web pages. An agent that connects can do what you can do in the R console, including reading and writing files, so only connect agents you trust. **Make a new key** shuts out any program that has the old one.
 
 ## Reporting a vulnerability
 

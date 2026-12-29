@@ -6,8 +6,12 @@
 │   window, menus, file dialogs, recent files               │
 │   R bridge (engine/rbridge.cjs) ── JSON lines ──► R      │
 │                                     stdin/stdout          │
+│  console R (engine/console_engine.R) ◄── JSON lines      │
+│  agent connection (electron/agent.cjs), off by default:  │
+│   MCP over HTTP on 127.0.0.1, key required                │
 │  renderer (src/, React + TypeScript)                       │
-│   tables, graphs (SVG), figures, results, code mode       │
+│   tables, graphs (SVG), figures, results, code mode,      │
+│   R console                                                │
 └───────────────────────────────────────────────────────────┘
                   R process (engine/engine.R)
        analyses.R, analyses2.R, analyses3.R, normality.R
@@ -20,6 +24,20 @@
 - **Which R.** The bundled R inside the app comes first (and then only its own packages are used), then `TESSERA_R_HOME`, then the usual install locations and the PATH.
 - **Commands** (see `dispatch()` in `engine/engine.R`): `column_test`, `grouped_test`, `xy_test` (including curve fits), `contingency_test`, `survival_test`, `nested_test`, `multivar_test` (including models), `outliers`, `power`, `simulate_column`, `simulate_xy`, `monte_carlo`, `adjust_p` and `run_r`. Each is a plain R function that takes a list and returns a list. Every result includes the R code that reproduces it (`rcode`).
 - **No state between requests.** Every request carries its data, so results depend only on the request.
+
+## The R console
+
+- **A second R process** (`engine/console_engine.R`, started by the same bridge with `script: 'console_engine.R'`), so console code can take as long as it likes without holding up analyses. **Stop** and **Restart R** kill and restart only this process.
+- **The workspace is R's global environment**, as in any console. Tessera's own code lives inside a `local()` block and the `tessera_*()` functions are attached on the search path, so `rm(list = ls())` can't break it.
+- **State.** With each command the app sends `state` (from `controlState()` in `src/model/control.ts`): the experiments, their analyses, results and graph settings, and the data of tables that changed since the last command. R rebuilds `d`, `long` and `experiments` only when the data changed.
+- **Actions.** The `tessera_*()` functions don't change anything themselves: they queue actions (`select`, `do`, `graph`, `analyse`, `new`, `set_data`, `export`, `undo`, `redo`) that come back with the command's output. `App.tsx` applies them like any other edit, so they are undoable.
+- **Commands:** `console_eval` (also returns `incomplete: true` for unfinished code), `console_complete` (Tab completion through R's own completion code) and `console_vars`.
+
+## The agent connection
+
+- **Off by default.** When switched on, `electron/agent.cjs` listens on `127.0.0.1` (port 47815, or the next free one) and speaks MCP over HTTP (JSON-RPC in POST requests). It refuses requests without the key (`Authorization: Bearer …`, kept in the app's settings), requests whose `Host` is not local, and requests from web pages (any non-local `Origin`).
+- **Tools** are defined in `engine/agent-tools.cjs`: `list_experiments`, `get_data`, `get_results`, `view_graph`, `get_graph_settings`, `do`, `change_graph`, `set_analysis`, `run_r`, `create_experiment`, `set_data`, `select_experiment`, `export_graph`, `undo`. Each call goes to the window (`agent:call`), which carries it out with the same actions as the console and shows it in the console.
+- **Agents that start tools as a program** (such as Claude Desktop) run `engine/mcp-stdio.cjs` with Tessera's own executable in Node mode (`ELECTRON_RUN_AS_NODE=1`). It passes messages between standard input/output and the local server, and still answers (with "open Tessera") when the app isn't running.
 
 ## The interface
 
@@ -55,5 +73,5 @@ Results are stored so a file opens instantly, and they are recomputed when anyth
 
 | Where | What it checks |
 |---|---|
-| `tests/engine.test.mjs` | runs the R engine directly against reference values |
+| `tests/engine.test.mjs` | runs the R engine directly against reference values, and checks the console's R |
 | `tests/*.test.ts(x)` | vitest: model logic, formulas, dates, rendering every graph type for every table type, figure letters |

@@ -1,10 +1,9 @@
 // Tools that work across the project: power and sample size, correction across analyses,
-// a methods paragraph, and an R console that runs the user's own code on the current table.
+// a methods paragraph, and the table as R sees it (for code mode and the console).
 import { useMemo, useState } from 'react';
-import type { Project, Sheet, TableData } from '../types';
+import type { Project, TableData } from '../types';
 import { rCall } from '../engine';
 import { allSlots, slotSheet } from '../model/slots';
-import { effectiveData } from '../model/extract';
 import Tip from './Tip';
 
 const f = (x: number | null | undefined, d = 3) => (x === null || x === undefined || !Number.isFinite(x) ? '—' : Number(x.toPrecision(d)).toString());
@@ -270,47 +269,3 @@ export function tableForR(data: TableData): { columns: RCol[]; long?: { group: s
   }
 }
 
-const EXAMPLES: { label: string; code: string }[] = [
-  { label: 'Look at the table', code: 'str(d)\nsummary(d)' },
-  { label: 'Linear model', code: 'fit <- lm(value ~ group, data = long)\nsummary(fit)\nanova(fit)' },
-  { label: 'Mixed model', code: 'library(lmerTest)\n# long has columns group, value and row\nfit <- lmer(value ~ group + (1 | row), data = long)\nanova(fit)' },
-  { label: 'Base R plot', code: 'boxplot(value ~ group, data = long, col = "lightblue")\nstripchart(value ~ group, data = long, vertical = TRUE, add = TRUE, pch = 19)' }
-];
-
-export function RConsole({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
-  const key = `tessera.rcode.${sheet.id}`;
-  const [code, setCode] = useState(() => { try { return localStorage.getItem(key) ?? EXAMPLES[0].code; } catch { return EXAMPLES[0].code; } });
-  const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ output: string; error: string | null; image: string | null } | null>(null);
-  const run = async () => {
-    setBusy(true);
-    try { localStorage.setItem(key, code); } catch { /* storage may be unavailable */ }
-    try {
-      const t = tableForR(effectiveData(sheet));
-      const r: any = await rCall('run_r', { code, ...t });
-      setOut({ output: r.output ?? '', error: r.error ?? null, image: r.image ?? null });
-    } catch (e) { setOut({ output: '', error: (e as Error).message, image: null }); }
-    setBusy(false);
-  };
-  return (
-    <div className="rconsole glass">
-      <div className="rc-head">
-        <b>R console</b><span className="muted small">“{sheet.name}” is in <code>d</code>{sheet.data.kind === 'column' || sheet.data.kind === 'grouped' || sheet.data.kind === 'nested' ? <> and in long format in <code>long</code></> : null}</span>
-        <select value="" onChange={(e) => { const ex = EXAMPLES.find((x) => x.label === e.target.value); if (ex) setCode(ex.code); }}>
-          <option value="">Examples…</option>{EXAMPLES.map((x) => <option key={x.label}>{x.label}</option>)}
-        </select>
-        <button className="x" onClick={onClose} title="Close">×</button>
-      </div>
-      <textarea className="rc-code" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)}
-        onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); run(); } }} />
-      <div className="rc-bar"><button className="primary" disabled={busy} onClick={run}>{busy ? 'Running…' : 'Run'}</button><span className="muted small">⌘↩ runs the code. Plots appear below.</span></div>
-      {out && (
-        <div className="rc-out">
-          {out.output && <pre>{out.output}</pre>}
-          {out.error && <pre className="error">Error: {out.error}</pre>}
-          {out.image && <img alt="R plot" src={`data:image/png;base64,${out.image}`} />}
-        </div>
-      )}
-    </div>
-  );
-}

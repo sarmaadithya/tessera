@@ -17,7 +17,13 @@ import VideoDialog from './components/VideoDialog';
 import UpdateBanner from './components/UpdateBanner';
 import CommandBar, { type Command } from './components/CommandBar';
 import { Splitter, resizer, useStoredSize } from './components/Splitter';
-import { AdjustDialog, MethodsDialog, PowerDialog, RConsole } from './components/Tools';
+import { AdjustDialog, MethodsDialog, PowerDialog } from './components/Tools';
+import ConsolePanel, { type ConsoleEntry } from './components/Console';
+import AgentDialog from './components/AgentDialog';
+import { checkGraphPatch, controlState, findSheet, guessKind, tableFromColumns, tableKind, type ControlAction } from './model/control';
+import { consoleCall, consoleRestart, type AgentState } from './engine';
+import { graphFile } from './export';
+import { testTitle } from './components/ResultsView';
 import { shareHTML } from './model/share';
 import { tableFromLinked } from './components/ImportDialog';
 import { parseIntents } from './model/intent';
@@ -110,7 +116,6 @@ export default function App() {
     const t = setTimeout(() => { if (document.querySelector('[data-tour="table"]') || document.querySelector('[data-tour="graph"]')) setTourOn(true); }, 1500);
     return () => clearTimeout(t);
   });
-  const [rconsole, setRconsole] = useState(false);
   /** set when something is started from the home screen: the result becomes a new project of its own */
   const freshNext = useRef(false);
   const startFresh = (list: Sheet[], extra: Partial<Project> = {}) => {
@@ -533,7 +538,8 @@ export default function App() {
       case 'adjust': setTool('adjust'); break;
       case 'methods': setTool('methods'); break;
       case 'acknowledgements': setAckOpen(true); break;
-      case 'rconsole': setRconsole((v) => !v); break;
+      case 'rconsole': setConsoleOpen((v) => !v); break;
+      case 'agent': setAgentOpen(true); break;
       case 'share': doShare(); break;
       case 'theme-light': setTheme('light'); break;
       case 'theme-dark': setTheme('dark'); break;
@@ -604,7 +610,8 @@ export default function App() {
     { id: 'adjust', group: 'Analyze', title: 'Correct P values across analyses…', keywords: 'holm bonferroni benjamini fdr multiple family', run: () => setTool('adjust') },
     { id: 'acknowledgements', group: 'Help', title: 'Acknowledgements', keywords: 'credits licences open source packages thanks about', run: () => setAckOpen(true) },
     { id: 'methods', group: 'Analyze', title: 'Write the methods paragraph', keywords: 'statistics section manuscript text', run: () => setTool('methods') },
-    { id: 'rconsole', group: 'Analyze', title: 'R console — run my own R code', keywords: 'script code r lme4 custom', run: () => setRconsole(true) },
+    { id: 'rconsole', group: 'Analyze', title: 'R console: run my own R code', keywords: 'script code r lme4 custom console terminal repl', run: () => setConsoleOpen(true) },
+    { id: 'agent', group: 'Analyze', title: 'Connect an AI agent…', keywords: 'ai agent claude mcp assistant chatgpt cursor connect llm', run: () => setAgentOpen(true) },
     { id: 'notes', group: 'Go to', title: 'Notes for this experiment', keywords: 'lab notebook comments protocol', run: () => setNotesOpen(true) },
     { id: 'share', group: 'File', title: 'Share as a read-only web page (HTML)…', keywords: 'send collaborator export html', run: () => doShare() },
     { id: 'dark', group: 'View', title: theme === 'dark' ? 'Light appearance' : 'Dark appearance', keywords: 'dark mode theme night', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
@@ -650,6 +657,227 @@ export default function App() {
     ? [{ id: `ia-${i}`, group: `Do this on “${sheet.name}”`, title: `Add: ${it.label}`, hint: 'new analysis', run: () => { addSlot(it.analysis, true); notify(`Added ${it.label}`); } },
        ...(sheet.analysis ? [{ id: `ir-${i}`, group: `Do this on “${sheet.name}”`, title: `Use instead of ${sheet.result?.test_label ?? 'the main analysis'}: ${it.label}`, run: () => { changeSlot(MAIN, it.analysis); notify(`Main analysis: ${it.label}`); } }] : [])]
     : [{ id: `ig-${i}`, group: `Do this on “${sheet.name}”`, title: it.label, hint: 'graph', run: () => applyGraph(it.patch, it.label) }]);
+
+  // ---- R console and agents (model/control.ts): both end in the same actions, applied like any other edit
+  const commandsRef = useRef<Command[]>([]); commandsRef.current = commands;
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [conEntries, setConEntries] = useState<ConsoleEntry[]>([]);
+  const [conBusy, setConBusy] = useState(false);
+  const [consoleH, setConsoleH, resetConsoleH] = useStoredSize('tessera.consoleH', 260, 120, 900);
+  const [agent, setAgent] = useState<AgentState | null>(null);
+  const [agentOpen, setAgentOpen] = useState(false);
+  const projectRef = useRef(project); projectRef.current = project;
+  const currentRef = useRef(currentId); currentRef.current = currentId;
+  const runningRef = useRef(running); runningRef.current = running;
+  const sentKeys = useRef(new Map<string, string>());
+  const conSeq = useRef(0);
+  const conQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const addEntries = (list: Omit<ConsoleEntry, 'id'>[]) => setConEntries((es) => [...es, ...list.map((e) => ({ ...e, id: ++conSeq.current }))].slice(-600));
+  const tick = () => new Promise((r) => setTimeout(r, 30));
+
+  /** Graph change, analysis or command typed in words ("box plot, log scale"), as in the command bar. */
+  const doInWords = (s: Sheet, text: string): string => {
+    const its = parseIntents(text, s);
+    const graphs = its.filter((it): it is Extract<typeof it, { kind: 'graph' }> => it.kind === 'graph');
+    const an = its.find((it): it is Extract<typeof it, { kind: 'analysis' }> => it.kind === 'analysis');
+    if (graphs.length) updateSheet(s.id, (cur) => ({ graph: { ...cur.graph, ...Object.assign({}, ...graphs.map((g) => g.patch)) } }));
+    if (an) {
+      if (s.analysis) updateSheet(s.id, { analysis: an.analysis });
+      else updateSheet(s.id, { analysis: an.analysis });
+    }
+    const done = [...graphs.map((g) => g.label), ...(an ? [an.label] : [])];
+    if (done.length) return `Done on “${s.name}”: ${done.join(', ')}`;
+    // otherwise one of the fixed commands, by its name
+    const q = text.toLowerCase().trim();
+    const c = commandsRef.current.find((x) => x.title.toLowerCase() === q) ?? commandsRef.current.find((x) => x.title.toLowerCase().replace(/…$/, '').includes(q));
+    if (c) { c.run(); return `Done: ${c.title.replace(/…$/, '')}`; }
+    throw new Error(`Tessera did not understand “${text}”. Try words like “bar graph”, “SEM”, “log scale”, “one-way ANOVA” or “palette ocean”, as in the command bar (⌘K).`);
+  };
+
+  const applyActions = async (actions: ControlAction[]): Promise<string[]> => {
+    const notes: string[] = [];
+    for (const a of actions) {
+      await tick();
+      const p = projectRef.current, cur = currentRef.current;
+      const target = 'experiment' in a ? findSheet(p, a.experiment, cur) : findSheet(p, null, cur);
+      try {
+        switch (a.type) {
+          case 'select': if (target) go(target.id, 'graph'); break;
+          case 'undo': undo(); break;
+          case 'redo': redo(); break;
+          case 'do': if (!target) throw new Error('No experiment is open'); if (target.id !== cur) go(target.id, 'graph'); await tick(); notes.push(doInWords(target, a.text)); break;
+          case 'graph': {
+            if (!target) throw new Error('No experiment is open');
+            const { patch, unknown } = checkGraphPatch(target.graph, a.patch ?? {});
+            if (unknown.length) notes.push(`Not graph settings, so left alone: ${unknown.join(', ')}. tessera_graph() lists the settings.`);
+            if (Object.keys(patch).length) updateSheet(target.id, (s) => ({ graph: { ...s.graph, ...patch } }));
+            break;
+          }
+          case 'analyse': {
+            if (!target) throw new Error('No experiment is open');
+            const req: AnalysisRequest = { ...a.analysis };
+            const names = seriesNames(target.data);
+            const idx = (v: unknown): number => { if (typeof v === 'string') { const i = names.findIndex((n) => n.toLowerCase() === v.toLowerCase()); if (i < 0) throw new Error(`No column called “${v}”. The columns are: ${names.join(', ')}`); return i; } return Number(v) - 1; };
+            if (req.columns !== undefined) req.columns = ([] as unknown[]).concat(req.columns).map(idx);
+            if (req.control !== undefined) req.control = idx(req.control);
+            if (req.x !== undefined) req.x = ([] as unknown[]).concat(req.x).map(idx);
+            if (req.y !== undefined) req.y = idx(req.y);
+            if (a.add && target.analysis) updateSheet(target.id, (s) => ({ extra: [...(s.extra ?? []), newSlot(req)] }));
+            else changeSlotOf(target.id, req);
+            break;
+          }
+          case 'new': {
+            const kind = tableKind(a.table) ?? guessKind(a.columns);
+            if (a.table && !tableKind(a.table)) throw new Error(`Unknown kind of table “${a.table}”. Use column, grouped, xy, contingency, survival, parts or multivar.`);
+            const s = newSheet(a.name || 'From R', tableFromColumns(kind, a.columns));
+            commit((pp) => withSheets(pp, [s])); go(s.id, 'graph');
+            break;
+          }
+          case 'set_data': {
+            if (!target) throw new Error('No experiment is open');
+            const data = tableFromColumns(target.data.kind, a.columns);
+            updateSheet(target.id, { data, excluded: [] });
+            break;
+          }
+          case 'export': {
+            if (!target) throw new Error('No experiment is open');
+            const f = await graphFile(target, a.format, a.dpi ?? 300);
+            const r = await desktop()?.writeExport?.({ path: a.file, ...f });
+            if (!r) throw new Error('Saving files from the console needs the desktop app');
+            if (!r.ok) throw new Error(r.error ?? 'Could not save the file');
+            break;
+          }
+        }
+      } catch (e) { notes.push(`Error: ${(e as Error).message}`); }
+    }
+    return notes;
+  };
+  /** set the main analysis of any experiment (changeSlot works on the one on screen) */
+  const changeSlotOf = (id: string, analysis: AnalysisRequest) => updateSheet(id, (s) => {
+    const sym = s.mark?.symbol;
+    return { analysis, mark: s.mark && sym === defaultSymbol(s.analysis) ? { ...s.mark, symbol: defaultSymbol(analysis) } : s.mark };
+  });
+
+  /** Run R code in the console. Calls are queued, so code from you and from an agent never runs at the same time. */
+  const runConsole = (code: string, by: 'you' | 'agent' = 'you') => {
+    const job = conQueue.current.then(async () => {
+      setConsoleOpen(true);
+      setConBusy(true);
+      try {
+        const state = controlState(projectRef.current, currentRef.current, sentKeys.current);
+        const r = await consoleCall<{ incomplete?: boolean; output?: string; error?: string | null; image?: string | null; actions?: ControlAction[] }>('console_eval', { code, state, width: 6.5, height: 4.5 });
+        if (r.incomplete) { if (by === 'agent') addEntries([{ kind: 'input', text: code, by }, { kind: 'error', text: 'The code is not complete (a bracket or quote is not closed).' }]); return { ...r, notes: [] as string[] }; }
+        const list: Omit<ConsoleEntry, 'id'>[] = [{ kind: 'input', text: code, by }];
+        if (r.output) list.push({ kind: 'output', text: r.output });
+        if (r.error) list.push({ kind: 'error', text: r.error.startsWith('in ') ? `Error ${r.error}` : `Error: ${r.error}` });
+        if (r.image) list.push({ kind: 'image', text: r.image });
+        addEntries(list);
+        const notes = r.actions?.length ? await applyActions(r.actions) : [];
+        if (notes.length) addEntries(notes.map((n) => ({ kind: n.startsWith('Error') ? 'error' : 'note', text: n })));
+        return { ...r, notes };
+      } catch (e) {
+        const msg = (e as Error).message;
+        sentKeys.current.clear(); // R may have restarted: send all the data again
+        addEntries([{ kind: 'input', text: code, by }, { kind: 'error', text: /stopped/.test(msg) ? 'Stopped. The console’s R was restarted, so variables you made are gone (your experiments are fine).' : msg }]);
+        return { error: msg, notes: [] as string[] };
+      } finally { setConBusy(false); }
+    });
+    conQueue.current = job.catch(() => {});
+    return job;
+  };
+  const restartConsole = async (quiet = false) => {
+    sentKeys.current.clear();
+    await consoleRestart().catch(() => {});
+    if (!quiet) addEntries([{ kind: 'note', text: 'R restarted. Your variables are gone; your experiments are untouched.' }]);
+  };
+
+  // ---- agents: the main process passes on each request from the local connection (electron/agent.cjs)
+  useEffect(() => {
+    const d = desktop();
+    d?.agentState?.().then(setAgent).catch(() => {});
+    d?.onAgentState?.((s) => setAgent(s));
+    d?.onAgentCall?.((c) => { agentRef.current(c.tool, c.args).then((content) => d.agentReply?.(c.id, { ok: true, content }), (e) => d.agentReply?.(c.id, { ok: false, error: (e as Error).message })); });
+  }, []);
+  const waitForResults = async (id: string) => {
+    await new Promise((r) => setTimeout(r, 500));
+    for (let i = 0; i < 240 && Object.entries(runningRef.current).some(([k, v]) => v && k.startsWith(`${id}:`)); i++) await new Promise((r) => setTimeout(r, 250));
+    await tick();
+  };
+  const text = (t: string) => ({ type: 'text', text: t });
+  const agentRef = useRef<(tool: string, args: Record<string, unknown>) => Promise<unknown[]>>(async () => []);
+  agentRef.current = async (tool, args) => {
+    const exp = (args.experiment as string | undefined) ?? null;
+    const sheetOf = () => { const s = findSheet(projectRef.current, exp, currentRef.current); if (!s) throw new Error(exp ? `No experiment called “${exp}”` : 'No experiment is open'); return s; };
+    const st = () => controlState(projectRef.current, currentRef.current);
+    const one = (s: Sheet) => st().experiments.find((e) => e.id === s.id)!;
+    const csv = (cols: { name: string; values: unknown[] }[]) => {
+      const n = Math.max(0, ...cols.map((c) => c.values.length));
+      const q = (v: unknown) => (v === null || v === undefined ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+      return [cols.map((c) => q(c.name)).join(','), ...Array.from({ length: n }, (_, r) => cols.map((c) => q(c.values[r])).join(','))].join('\n');
+    };
+    const afterChange = async (s: Sheet, notes: string[], wait = false) => {
+      if (wait) await waitForResults(s.id); else await tick();
+      const now = findSheet(projectRef.current, s.id, currentRef.current) ?? s;
+      return [text([...notes, `Done. “${now.name}” now has: ${allSlots(now).filter((x) => x.analysis).map((x) => x.result?.test_label ?? testTitle(x.analysis!.test)).join('; ') || 'no analysis'}.`].join('\n'))];
+    };
+    const on = exp ? ` of “${exp}”` : '';
+    const said: Record<string, string> = {
+      list_experiments: 'looked at the list of experiments', get_data: `read the data${on}`, get_results: `read the results${on}`, view_graph: `looked at the graph${on}`,
+      get_graph_settings: `read the graph settings${on}`, do: `asked for “${String(args.request ?? '')}”${exp ? ` on “${exp}”` : ''}`,
+      change_graph: `changed the graph${on}: ${Object.keys((args.settings as object) ?? {}).join(', ')}`, set_analysis: `chose the analysis${on}: ${String((args.analysis as AnalysisRequest | undefined)?.test ?? '')}`,
+      create_experiment: `created the experiment “${String(args.name ?? '')}”`, set_data: `replaced the data${on}`, select_experiment: `showed “${exp}”`,
+      export_graph: `saved the graph${on} to ${String(args.file ?? '')}`, undo: 'undid the last change'
+    };
+    if (said[tool]) addEntries([{ kind: 'note', text: `Agent ${said[tool]}`, by: 'agent' }]);
+    switch (tool) {
+      case 'list_experiments': {
+        const s = st();
+        return [text(JSON.stringify(s.experiments.map((e) => ({ name: e.name, table: e.table, kind: e.kind, on_screen: e.id === s.current, analyses: e.analyses, columns: e.columns?.map((c) => c.name), rows: Math.max(0, ...(e.columns ?? []).map((c) => c.values.length)) })), null, 1))];
+      }
+      case 'get_data': { const s = sheetOf(); const e = one(s); return [text(`“${s.name}” (${e.table} table)\n${csv(e.columns ?? [])}${e.long ? `\n\nLong form (group, value, row):\n${csv([{ name: 'group', values: e.long.group }, { name: 'value', values: e.long.value }, ...(e.long.row ? [{ name: 'row', values: e.long.row }] : [])])}` : ''}`)]; }
+      case 'get_results': { const s = sheetOf(); await waitForResults(s.id); return [text(JSON.stringify(one(s).results, null, 1))]; }
+      case 'get_graph_settings': return [text(JSON.stringify(one(sheetOf()).graph, null, 1))];
+      case 'view_graph': {
+        const s = sheetOf();
+        const f = await graphFile(s, 'png', Number(args.dpi) || 110);
+        return [{ type: 'image', data: f.base64, mimeType: 'image/png' }, text(`The graph of “${s.name}” as it looks now.`)];
+      }
+      case 'run_r': {
+        const r = await runConsole(String(args.code ?? ''), 'agent');
+        const out: unknown[] = [];
+        const t = [r.output, r.error ? (r.error.startsWith('in ') ? `Error ${r.error}` : `Error: ${r.error}`) : '', ...(r.notes ?? [])].filter(Boolean).join('\n');
+        out.push(text(t || '(no output)'));
+        if (r.image) out.push({ type: 'image', data: r.image, mimeType: 'image/png' });
+        return out;
+      }
+      case 'do': { const s = sheetOf(); if (s.id !== currentRef.current) { go(s.id, 'graph'); await tick(); } const n = doInWords(s, String(args.request ?? '')); return afterChange(s, [n], true); }
+      case 'change_graph': { const s = sheetOf(); const notes = await applyActions([{ type: 'graph', experiment: s.id, patch: (args.settings as Record<string, unknown>) ?? {} }]); return afterChange(s, notes); }
+      case 'set_analysis': { const s = sheetOf(); const notes = await applyActions([{ type: 'analyse', experiment: s.id, analysis: args.analysis as AnalysisRequest, add: !!args.add }]); await waitForResults(s.id); return [...(notes.length ? [text(notes.join('\n'))] : []), text(JSON.stringify(one(findSheet(projectRef.current, s.id, currentRef.current)!).results, null, 1))]; }
+      case 'create_experiment': {
+        const cols = Object.entries((args.columns as Record<string, unknown[]>) ?? {}).map(([name, values]) => ({ name, values: ([] as unknown[]).concat(values) as (number | string | null)[], text: ([] as unknown[]).concat(values).some((v) => typeof v === 'string' && v !== '' && !isFinite(Number(v))) }));
+        const notes = await applyActions([{ type: 'new', name: String(args.name ?? 'From an agent'), table: (args.table as string) ?? null, columns: cols }]);
+        await waitForResults(currentRef.current);
+        return [text([...notes, `Created “${String(args.name ?? 'From an agent')}”. It is on screen now.`].join('\n'))];
+      }
+      case 'set_data': {
+        const s = sheetOf();
+        const cols = Object.entries((args.columns as Record<string, unknown[]>) ?? {}).map(([name, values]) => ({ name, values: ([] as unknown[]).concat(values) as (number | string | null)[], text: ([] as unknown[]).concat(values).some((v) => typeof v === 'string' && v !== '' && !isFinite(Number(v))) }));
+        const notes = await applyActions([{ type: 'set_data', experiment: s.id, columns: cols }]);
+        return afterChange(s, notes, true);
+      }
+      case 'select_experiment': { const s = sheetOf(); go(s.id, 'graph'); return [text(`Showing “${s.name}”.`)]; }
+      case 'export_graph': {
+        const s = sheetOf(); const file = String(args.file ?? '');
+        const fmt = (file.split('.').pop() ?? '').toLowerCase();
+        if (!['pdf', 'svg', 'png', 'tif', 'tiff'].includes(fmt)) throw new Error('Give a full path ending in .pdf, .svg, .png or .tiff');
+        const notes = await applyActions([{ type: 'export', experiment: s.id, file, format: fmt, dpi: Number(args.dpi) || 300 }]);
+        if (notes.length) throw new Error(notes.join('\n').replace(/^Error: /, ''));
+        return [text(`Saved the graph of “${s.name}” to ${file}`)];
+      }
+      case 'undo': undo(); return [text('Undone.')];
+      default: throw new Error(`Unknown tool ${tool}`);
+    }
+  };
 
   const logo = <svg width="18" height="18" viewBox="0 0 18 18"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7aa7ff" /><stop offset="1" stopColor="#7b5cff" /></linearGradient></defs><path d="M9 1.5l6.5 3.75v7.5L9 16.5l-6.5-3.75v-7.5z" fill="url(#lg)" /><path d="M9 1.5v15M2.5 5.25l13 7.5M15.5 5.25l-13 7.5" stroke="#fff" strokeOpacity=".45" strokeWidth=".8" /></svg>;
 
@@ -703,7 +931,8 @@ export default function App() {
                   <button onClick={() => { setMore(false); setTool('power'); }}>Power and sample size…</button>
                   <button onClick={() => { setMore(false); setTool('adjust'); }}>Correct P values across analyses…</button>
                   <button onClick={() => { setMore(false); setTool('methods'); }}>Write the methods paragraph</button>
-                  <button onClick={() => { setMore(false); setRconsole(true); }}>R console…</button>
+                  <button onClick={() => { setMore(false); setConsoleOpen(true); }}>R console <kbd>⇧⌘R</kbd></button>
+                  {desktop()?.agentState && <button onClick={() => { setMore(false); setAgentOpen(true); }}>Connect an AI agent…</button>}
                   <div className="dm-sec">Figures</div>
                   <button onClick={() => { setMore(false); addToFigure(); }}>Add this graph to a figure</button>
                   <button onClick={() => { setMore(false); addLayout(); }}>New figure</button>
@@ -722,7 +951,9 @@ export default function App() {
                 </div>
               )}
             </div>
+            <button data-tour="console-button" className={`code-toggle${consoleOpen ? ' on' : ''}`} onClick={() => setConsoleOpen((v) => !v)} title="R console: type R code with your experiments as data frames (⇧⌘R)">{'>_'} Console</button>
             <button data-tour="code" className={`code-toggle${codeMode.on ? ' on' : ''}`} onClick={() => codeMode.set(!codeMode.on)} title={codeMode.on ? 'Code mode is on: every result and graph shows the R code behind it, which you can edit and run. Click to turn off.' : 'Code mode: see and edit the R code behind every result and graph'}>{'</>'} Code</button>
+            {agent?.on && <button className="tb-agent" onClick={() => setAgentOpen(true)} title="An AI agent on this computer may use Tessera. Click to see or switch this off."><i />{agent.clients ? 'Agent connected' : 'Agent on'}</button>}
             <div className={`rstatus ${rInfo?.ready ? 'ok' : rInfo ? 'bad' : ''}`} title={rInfo?.error ?? rInfo?.r_version ?? 'Starting R…'}><i />R</div>
           </header>
 
@@ -834,6 +1065,10 @@ export default function App() {
                   </div>
                 </div>
               )}
+              {consoleOpen && <Splitter dir="y" onDrag={resizer(() => consoleH, setConsoleH, -1)} onReset={resetConsoleH} title="Drag to make the console taller or shorter. Double-click for the usual size." />}
+              {consoleOpen && <ConsolePanel entries={conEntries} busy={conBusy} sheetName={sheet.name} height={consoleH}
+                onRun={(c) => runConsole(c)} onStop={() => restartConsole(true)} onRestart={() => restartConsole()} onClear={() => setConEntries([])} onClose={() => setConsoleOpen(false)}
+                agent={{ on: !!agent?.on, clients: agent?.clients ?? 0 }} onAgent={() => setAgentOpen(true)} />}
             </main>
           </div>
         </>
@@ -861,7 +1096,7 @@ export default function App() {
       {tool === 'power' && <PowerDialog onClose={() => setTool(null)} />}
       {tool === 'adjust' && <AdjustDialog project={project} onClose={() => setTool(null)} />}
       {tool === 'methods' && <MethodsDialog project={project} rVersion={rInfo?.r_version} onClose={() => setTool(null)} />}
-      {rconsole && screen === 'project' && !layout && <RConsole sheet={sheet} onClose={() => setRconsole(false)} />}
+      {agentOpen && <AgentDialog state={agent} onChange={setAgent} onClose={() => setAgentOpen(false)} />}
       {simOpen && <SimulateDialog onCreate={addSimulated} onClose={() => setSimOpen(false)} />}
       {process && <ProcessDialog kind={process} sheet={sheet} onCreate={addDerived} onExclude={(keys) => { updateSheet(sheet.id, { excluded: Array.from(new Set([...(sheet.excluded ?? []), ...keys])) }); notify(`${keys.length} value(s) excluded`); }} onClose={() => setProcess(null)} />}
       {ackOpen && <Acknowledgements onClose={() => setAckOpen(false)} />}

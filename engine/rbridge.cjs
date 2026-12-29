@@ -57,8 +57,10 @@ function findRscript(extraDirs = []) {
 }
 
 class REngine {
-  constructor({ engineDir, bundledRDirs = [], timeoutMs = 120000 } = {}) {
+  constructor({ engineDir, bundledRDirs = [], timeoutMs = 120000, script = 'engine.R', cwd } = {}) {
     this.engineDir = engineDir || __dirname;
+    this.script = script;
+    this.cwd = cwd;
     this.bundledRDirs = bundledRDirs;
     this.timeoutMs = timeoutMs;
     this.proc = null;
@@ -83,7 +85,7 @@ class REngine {
       return this.readyPromise;
     }
     this.readyPromise = new Promise((resolve, reject) => {
-      const script = path.join(this.engineDir, 'engine.R');
+      const script = path.join(this.engineDir, this.script);
       // force a UTF-8 locale so names like µM, °C or Šídák survive the round trip
       // (R 4.2+ on Windows is UTF-8 throughout, and does not know these locale names)
       const utf8 = process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8';
@@ -97,7 +99,7 @@ class REngine {
         args = process.platform === 'win32' ? ['--vanilla', script] : ['--vanilla', '--no-echo', `--file=${script}`];
       }
       // windowsHide: no console window flashing up on Windows
-      const proc = spawn(rscript, args, { stdio: ['pipe', 'pipe', 'pipe'], env, windowsHide: true });
+      const proc = spawn(rscript, args, { stdio: ['pipe', 'pipe', 'pipe'], env, windowsHide: true, ...(this.cwd ? { cwd: this.cwd } : {}) });
       this.proc = proc;
       let gotReady = false;
       let stderr = '';
@@ -151,6 +153,14 @@ class REngine {
       this.pending.set(id, { resolve, reject, timer });
       this.proc.stdin.write(JSON.stringify({ id, cmd, args }) + '\n');
     });
+  }
+
+  /** Stop R (whatever it is doing) and start a fresh one. */
+  async restart() {
+    const p = this.proc;
+    if (p) await new Promise((resolve) => { p.once('exit', resolve); this.stop(); setTimeout(resolve, 3000); });
+    this.proc = null; this.readyPromise = null;
+    return this.start();
   }
 
   stop() {

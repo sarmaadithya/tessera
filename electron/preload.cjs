@@ -30,5 +30,14 @@ contextBridge.exposeInMainWorld('tessera', {
   updateOpen: () => ipcRenderer.invoke('update:open'),
   onUpdate: (cb) => ipcRenderer.on('update', (_e, u) => cb(u)),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, action) => cb(action)),
+  consoleCall: (cmd, args) => ipcRenderer.invoke('console:call', cmd, args),
+  consoleRestart: () => ipcRenderer.invoke('console:restart'),
+  writeExport: (o) => ipcRenderer.invoke('console:write-export', o),
+  agentState: () => ipcRenderer.invoke('agent:state'),
+  agentSet: (o) => ipcRenderer.invoke('agent:set', o),
+  agentAddClaude: () => ipcRenderer.invoke('agent:add-claude'),
+  onAgentCall: (cb) => ipcRenderer.on('agent:call', (_e, c) => cb(c)),
+  onAgentState: (cb) => ipcRenderer.on('agent:state', (_e, s) => cb(s)),
+  agentReply: (id, r) => ipcRenderer.send('agent:reply', id, r),
   onOpenContent: (cb) => ipcRenderer.on('open-content', (_e, f) => cb(f))
 });

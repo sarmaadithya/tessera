@@ -13,6 +13,21 @@ function rEnginePlugin(): Plugin {
     configureServer(server) {
       const { REngine } = require('./engine/rbridge.cjs');
       const engine = new REngine({ engineDir: path.resolve(__dirname, 'engine') });
+      const con = new REngine({ engineDir: path.resolve(__dirname, 'engine'), script: 'console_engine.R', timeoutMs: 15 * 60 * 1000 });
+      server.middlewares.use('/api/console', (req, res) => {
+        let body = '';
+        req.on('data', (c) => (body += c));
+        req.on('end', async () => {
+          res.setHeader('Content-Type', 'application/json');
+          try {
+            const { cmd, args } = JSON.parse(body || '{}');
+            if (cmd === '__restart') { await con.restart(); res.end(JSON.stringify({ ok: true, result: true })); return; }
+            res.end(JSON.stringify({ ok: true, result: await con.call(cmd, args) }));
+          } catch (e) {
+            res.end(JSON.stringify({ ok: false, error: (e as Error).message }));
+          }
+        });
+      });
       server.middlewares.use('/api/r', (req, res) => {
         let body = '';
         req.on('data', (c) => (body += c));

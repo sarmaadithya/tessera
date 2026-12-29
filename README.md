@@ -9,8 +9,10 @@ Tessera is a free desktop app for scientists who want to analyse data and make f
 - **Statistics in R.** Every test runs in a copy of R bundled inside the app, from t tests and ANOVA to mixed models and curve fitting.
 - **Graphs you edit directly.** Click any part of a graph to change it, and drag labels, brackets and legends.
 - **Figures in the same app.** Combine graphs, microscopy images, text and shapes into multi-panel figures, then export them as vector PDF, SVG, PNG, TIFF or editable PowerPoint.
+- **An R console built in.** Type R code with your experiments ready as data frames, and control Tessera itself from R.
+- **Works with your AI agent, if you want.** Tessera has no AI of its own, but you can let an assistant you already use, such as Claude Desktop or Claude Code, work in Tessera. It is off until you switch it on.
 - **Nothing to install.** R and every package Tessera uses ship inside the app.
-- **Private.** Your data never leaves your computer. No AI, no accounts, no tracking ([more below](#privacy)).
+- **Private.** Your data never leaves your computer. No built-in AI, no accounts, no tracking ([more below](#privacy)).
 
 Tessera is made by Adithya Sarma.
 
@@ -66,7 +68,11 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 
 **Figures:** multi-panel layouts with automatic panel letters on graphs and images, journal presets, smart guides, image cropping and calibrated scale bars, preflight checks for small text and red-green colours, and export of the source data behind each panel.
 
-**Code mode:** see and edit the R code behind every analysis and graph, or run your own R code on the current table.
+**Code mode:** see and edit the R code behind every analysis and graph.
+
+**R console:** a console along the bottom of the window (**Console** in the toolbar, or ⇧⌘R), like the one in RStudio. The experiment on screen is the data frame `d` (and `long`, in long form), and every experiment is in `experiments`. Your variables stay between commands, plots appear in the console, and Tab completes names. Functions such as `tessera_do("box plot, SEM")`, `tessera_graph(yTitle = "Weight (g)")`, `tessera_analyse("anova1", posthoc = "tukey")`, `tessera_new(df, "Simulated")` and `tessera_export("~/Desktop/figure.pdf")` change Tessera itself, and ⌘Z undoes them. Type `tessera_help()` for the full list. The console runs in its own R, so long code never holds up the analyses.
+
+**AI agents (optional):** Tessera contains no AI. If you use an AI assistant on your computer, you can switch on **Connect an agent** (in the console or the ⋯ menu) and add Tessera to Claude Desktop with one click, or to Claude Code, Cursor and other agents that support MCP (the Model Context Protocol). The agent can then read your experiments and results, run R in the console, choose analyses, change graphs and save figures while you watch. The connection is off by default, only accepts programs on your own computer that have its key, and shows everything the agent does in the console.
 
 **Desktop app details:** light and dark mode, autosave and crash recovery, undo and redo, and reordering of experiments by drag and drop.
 
@@ -75,7 +81,8 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 Tessera is private by design.
 
 - **Your data stays on your computer.** Tables, graphs, figures and notes are never uploaded anywhere.
-- **No AI.** Tessera doesn't use AI or machine learning, and it doesn't send anything to an AI service. The statistics are computed by R inside the app, and the command bar works with written rules that run locally.
+- **No built-in AI.** Tessera doesn't use AI or machine learning, and it doesn't send anything to an AI service. The statistics are computed by R inside the app, and the command bar works with written rules that run locally.
+- **Agents only if you choose.** The optional agent connection is off until you switch it on. If you connect an AI assistant, what it reads, including your data, goes to the company that runs that assistant, so only connect one you trust with your data.
 - **No data collection.** No accounts, no analytics, no telemetry, no crash reporting.
 - **Works offline.** The only network request is the optional daily check for a new version on GitHub, which sends nothing about you or your data.
 

@@ -4,7 +4,15 @@ Tessera is private by design. Your data stays on your computer.
 
 **No data collection.** Tessera has no accounts, no analytics, no telemetry and no crash reporting. It doesn't record what you do in the app, and it never uploads your tables, graphs, figures, notes or files.
 
-**No AI.** Tessera doesn't use AI or machine learning, and it doesn't send anything to an AI service. Statistics are computed by R, running inside the app on your computer. The command bar ("Tell Tessera what to do…") works with a fixed set of written rules that run in the app, so what you type is matched locally and goes nowhere.
+**No built-in AI.** Tessera doesn't use AI or machine learning, and it doesn't send anything to an AI service. Statistics are computed by R, running inside the app on your computer. The command bar ("Tell Tessera what to do…") works with a fixed set of written rules that run in the app, so what you type is matched locally and goes nowhere.
+
+**The optional agent connection.** You can let an AI assistant that you already use on your computer (for example Claude Desktop or Claude Code) work in Tessera. This is off until you switch it on (**Connect an agent**, in the console or the ⋯ menu), and you can switch it off again at any time. While it is on:
+
+- Tessera opens a connection that only programs on your own computer can reach (address 127.0.0.1), and only with a secret key that Tessera makes for you. Web pages cannot use it.
+- An agent you connect can read your experiments, data and results, run R code in the console (which, like any R, can read and write files on your computer), and change graphs and analyses. Everything it does is shown in the console, and you can undo its changes.
+- Whatever the agent reads is sent to the company that runs the agent, under that company's terms. Tessera itself still sends nothing. Only connect an agent you would trust with your data.
+
+The R console itself is part of Tessera and runs on your computer; what you type there goes nowhere.
 
 **Works offline.** Everything works without an internet connection.
 
@@ -14,4 +22,4 @@ Tessera is private by design. Your data stays on your computer.
 
 **Your files.** Projects are saved as `.tessera` files wherever you choose. Autosave and settings are kept in the app's own folder on your computer. Nothing is stored anywhere else.
 
-You can check all of this: Tessera is open source, and the code that makes the update check is in [`electron/main.cjs`](electron/main.cjs). For security questions, see [SECURITY.md](SECURITY.md).
+You can check all of this: Tessera is open source. The code that makes the update check is in [`electron/main.cjs`](electron/main.cjs), and the agent connection is in [`electron/agent.cjs`](electron/agent.cjs). For security questions, see [SECURITY.md](SECURITY.md).

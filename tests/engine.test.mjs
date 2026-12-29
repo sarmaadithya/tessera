@@ -270,6 +270,26 @@ try {
   check('a normal custom equation still fits', [].concat(okEq.fits ?? okEq.series ?? [okEq]).length > 0 ? 1 : 0, 1);
 }
 
+// ---- the R console: its own R process, a workspace that persists, and tessera_*() functions that ask the app for changes
+{
+  const con = new REngine({ engineDir: path.join(here, '..', 'engine'), script: 'console_engine.R' });
+  const state = { key: 'k1', current: 'a', experiments: [
+    { id: 'a', name: 'Weights', kind: 'column', columns: [{ name: 'Control', values: [1, 2, 3] }, { name: 'KO', values: [4, 5, 6] }], long: { group: ['Control', 'Control', 'Control', 'KO', 'KO', 'KO'], value: [1, 2, 3, 4, 5, 6] } },
+    { id: 'b', name: 'Dose', kind: 'xy', columns: [{ name: 'x', values: [1, 2] }, { name: 'y', values: [3, 5] }] }] };
+  const ev = (code, s = null) => con.call('console_eval', { code, state: s });
+  check('console: the data on screen is d', Number((await ev('cat(mean(d$KO))', state)).output), 5);
+  await ev('keep <- 41');
+  check('console: variables stay between commands', Number((await ev('cat(keep + 1)')).output), 42);
+  check('console: rm(list = ls()) does not break it', (await ev('rm(list = ls()); cat(mean(tessera_data("dose")$y))')).output.trim() === '4' ? 1 : 0, 1);
+  check('console: unfinished code asks for more', (await ev('f <- function(x) {')).incomplete ? 1 : 0, 1);
+  const err = await ev('stop("nope")');
+  check('console: errors are reported', err.error === 'nope' ? 1 : 0, 1);
+  const acts = (await ev('tessera_graph(type = "box"); tessera_analyse("anova1", posthoc = "tukey"); tessera_new(data.frame(a = 1:3), "New")')).actions;
+  check('console: tessera_*() functions ask the app for changes', acts.map((a) => a.type).join(',') === 'graph,analyse,new' ? 1 : 0, 1);
+  check('console: plots come back as pictures', (await ev('plot(1:10)')).image ? 1 : 0, 1);
+  con.stop();
+}
+
 engine.stop();
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

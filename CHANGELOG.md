@@ -2,6 +2,13 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0]
+
+- **R console.** A console along the bottom of the window (**Console** in the toolbar, or ⇧⌘R), like the one in RStudio. The experiment on screen is the data frame `d` (and `long`), every experiment is in `experiments`, variables stay between commands, plots appear in the console, ↑ and ↓ go through earlier commands, and Tab completes names. It runs in an R of its own, so long code never holds up the analyses; **Stop** and **Restart R** start that R again.
+- **Control Tessera from R.** `tessera_do("box plot, SEM")`, `tessera_graph(...)`, `tessera_analyse("anova1", posthoc = "tukey")`, `tessera_new(df, "name")`, `tessera_set_data(df)`, `tessera_select()`, `tessera_export("figure.pdf")`, `tessera_results()` and more (`tessera_help()` lists them). Every change shows up straight away and can be undone.
+- **Connect an AI agent (optional, off by default).** Tessera still has no AI of its own, but you can now let an assistant you already use, such as Claude Desktop, Claude Code or Cursor, work in Tessera through MCP: read experiments and results, run R, choose analyses, change graphs, look at graphs and save figures. One click adds Tessera to Claude Desktop. The connection is only open to programs on your own computer with its key, and everything an agent does appears in the console. See PRIVACY.md.
+- The Quick Tour has steps for the console and the agent connection, and both videos are re-recorded.
+
 ## [1.0.4]
 
 - The Mac app is signed with a Developer ID and notarised by Apple: it opens with a double-click, without the "unidentified developer" step.
