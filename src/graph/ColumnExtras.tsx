@@ -2,13 +2,19 @@
 // Gardner-Altman estimation plot (two groups plus their difference with its 95% CI on a second axis).
 import type { ColumnData, Selection, Sheet } from '../types';
 import { darken, groupColor, isLight } from '../palettes';
-import { clean, summarize } from '../model/stats';
+import { clean, qt, summarize } from '../model/stats';
 import { Frame, frameLayout, INK, Marker, numAxis, PX_PER_CM, yOpts, type EditTarget, type LegendItem } from './frame';
 
 interface GProps { sheet: Sheet; selection?: Selection; onSelect?: (s: Selection) => void; onEdit?: (t: EditTarget) => void; forExport?: boolean; zoom?: number; onNoteMove?: (id: string, x: number, y: number) => void }
 
 export const EXTRA_COLUMN_TYPES = ['histogram', 'qq', 'estimation'] as const;
 export const isExtraColumn = (sheet: Sheet) => sheet.data.kind === 'column' && (EXTRA_COLUMN_TYPES as readonly string[]).includes(sheet.graph.type);
+
+/** the colour of a data set's points: its own, else the graph's choice ("Auto" is the data set's colour here) */
+const pointCol = (g: Sheet['graph'], name: string, color: string) => g.seriesStyle?.[name]?.pointColor ?? (g.pointColor === 'black' ? '#1a1a1a' : g.pointColor === 'white' ? '#ffffff' : g.pointColor === 'custom' ? g.pointCustom ?? color : color);
+
+/** the plot area, to cut off what lies outside an axis range the user typed */
+const Cut = ({ id, L }: { id: string; L: { plotW: number; plotH: number } }) => <defs><clipPath id={id}><rect x={-4} y={-4} width={L.plotW + 8} height={L.plotH + 8} /></clipPath></defs>;
 
 function groups(sheet: Sheet) {
   const d = sheet.data as ColumnData; const g = sheet.graph;
@@ -66,15 +72,16 @@ export function HistogramGraph({ sheet, selection, onSelect, onEdit, forExport, 
   const n = M.series.length; const interactive = !forExport && !!onSelect;
   return (
     <Frame spec={g} yAxis={M.yAxis} xAxis={M.xAxis} legend={M.legend} L={M.L} selection={selection} onSelect={onSelect} onEdit={onEdit} forExport={forExport} zoom={zoom} onNoteMove={onNoteMove}>
+      <defs><clipPath id={`cut-${sheet.id}`}><rect x={0} y={0} width={M.L.plotW} height={M.L.plotH + 1} /></clipPath></defs>
       {M.series.map((s, si) => {
         const own = g.seriesStyle?.[s.name] ?? {};
         const stroke = own.borderColor ?? (g.borderColor === 'match' ? darken(s.color, 0.35) : INK);
         if (M.mode === 'cumulative') {
           const pts = s.bins.map((b) => `${X(b.x1)},${Y(b.v)}`);
-          return <path key={si} d={`M${X(s.bins[0]?.x0 ?? 0)},${Y(0)}L` + pts.join('L')} fill="none" stroke={s.color} strokeWidth={g.lineWidth * 1.4} />;
+          return <path key={si} clipPath={`url(#cut-${sheet.id})`} onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.({ kind: 'group', index: s.i }); } : undefined} d={`M${X(s.bins[0]?.x0 ?? 0)},${Y(0)}L` + pts.join('L')} fill="none" stroke={s.color} strokeWidth={g.lineWidth * 1.4} />;
         }
         return (
-          <g key={si} onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.({ kind: 'group', index: s.i }); } : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
+          <g key={si} clipPath={`url(#cut-${sheet.id})`} onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.({ kind: 'group', index: s.i }); } : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
             {s.bins.map((b, k) => {
               const x0 = X(b.x0), x1 = X(b.x1), w = (x1 - x0) / (n > 1 ? n : 1);
               const x = n > 1 ? x0 + si * w : x0;
@@ -123,10 +130,11 @@ export function QQGraph({ sheet, selection, onSelect, onEdit, forExport, zoom, o
   const [d0, d1] = [Math.max(M.xAxis.domain[0], M.yAxis.domain[0]), Math.min(M.xAxis.domain[1], M.yAxis.domain[1])];
   return (
     <Frame spec={g} yAxis={M.yAxis} xAxis={M.xAxis} legend={M.legend} L={M.L} selection={selection} onSelect={onSelect} onEdit={onEdit} forExport={forExport} zoom={zoom} onNoteMove={onNoteMove}>
+      <Cut id={`cut-${sheet.id}`} L={M.L} />
       <line x1={X(d0)} y1={Y(d0)} x2={X(d1)} y2={Y(d1)} stroke="#9a9a9a" strokeWidth={g.lineWidth} strokeDasharray="4 3" />
       {M.series.map((s, si) => {
-        const f = g.seriesStyle?.[s.name]?.pointColor ?? s.color;
-        return <g key={si}>{s.pts.map((p, k) => <Marker key={k} x={X(p.pred)} y={Y(p.y)} size={g.seriesStyle?.[s.name]?.size ?? g.pointSize} shape={g.seriesStyle?.[s.name]?.shape ?? 'circle'} fill={f} stroke={isLight(f) ? '#333' : darken(f, 0.35)} />)}</g>;
+        const f = pointCol(g, s.name, s.color);
+        return <g key={si} clipPath={`url(#cut-${sheet.id})`} onClick={!forExport && onSelect ? (e) => { e.stopPropagation(); onSelect({ kind: 'group', index: s.i }); } : undefined} style={!forExport && onSelect ? { cursor: 'pointer' } : undefined}>{s.pts.map((p, k) => <Marker key={k} x={X(p.pred)} y={Y(p.y)} size={g.seriesStyle?.[s.name]?.size ?? g.pointSize} shape={g.seriesStyle?.[s.name]?.shape ?? g.pointShape} fill={f} stroke={isLight(f) ? '#333' : darken(f, 0.35)} />)}</g>;
       })}
     </Frame>
   );
@@ -135,11 +143,7 @@ export function QQGraph({ sheet, selection, onSelect, onEdit, forExport, zoom, o
 // ------------------------------------------------------------------ estimation plot
 /** mean difference B − A with its 95% CI: paired when the analysis is paired, Welch when it is Welch's, else pooled */
 export function meanDifference(a: number[], b: number[], how: 'pooled' | 'welch' | 'paired') {
-  const tq = (df: number) => { // two-sided 95% t quantile, Hill's approximation is enough for a CI on a graph
-    if (!(df > 0)) return NaN;
-    const z = 1.959963984540054, g1 = (z ** 3 + z) / 4, g2 = (5 * z ** 5 + 16 * z ** 3 + 3 * z) / 96, g3 = (3 * z ** 7 + 19 * z ** 5 + 17 * z ** 3 - 15 * z) / 384, g4 = (79 * z ** 9 + 776 * z ** 7 + 1482 * z ** 5 - 1920 * z ** 3 - 945 * z) / 92160;
-    return z + g1 / df + g2 / df ** 2 + g3 / df ** 3 + g4 / df ** 4;
-  };
+  const tq = (df: number) => (df > 0 ? qt(0.975, df) : NaN);
   if (how === 'paired') {
     const n = Math.min(a.length, b.length); const d = Array.from({ length: n }, (_, i) => b[i] - a[i]); const s = summarize(d);
     const h = tq(n - 1) * s.sem; return { diff: s.mean, lo: s.mean - h, hi: s.mean + h };
@@ -157,7 +161,11 @@ function estModel(sheet: Sheet) {
   const g = sheet.graph; const G = groups(sheet).slice(0, 2);
   const test = sheet.analysis?.test ?? '';
   const how: 'pooled' | 'welch' | 'paired' = test === 'paired_t' || test === 'wilcoxon' ? 'paired' : test === 'welch_t' ? 'welch' : 'pooled';
-  const md = G.length === 2 ? meanDifference(G[0].values, G[1].values, how) : null;
+  // pairs are rows of the table with a value in both groups; the means and the difference use only those
+  const d = sheet.data as ColumnData;
+  const pairs = how === 'paired' && G.length === 2 ? (d.values[G[0].i] ?? []).map((a, r) => [a, d.values[G[1].i]?.[r]] as const).filter((p): p is readonly [number, number] => p.every((v) => typeof v === 'number' && Number.isFinite(v))) : [];
+  if (how === 'paired' && G.length === 2) { G[0] = { ...G[0], values: pairs.map((p) => p[0]) }; G[1] = { ...G[1], values: pairs.map((p) => p[1]) }; }
+  const md = G.length === 2 && G.every((x) => x.values.length > 1) ? meanDifference(G[0].values, G[1].values, how) : null;
   const all = G.flatMap((x) => x.values);
   const mA = G[0] ? summarize(G[0].values).mean : 0;
   const ext = md ? [mA + md.lo, mA + md.hi, mA] : [];
@@ -166,7 +174,7 @@ function estModel(sheet: Sheet) {
   const yAxis = numAxis(Math.min(...vals), Math.max(...vals), plotH, 0, yOpts(g, { log: false, zero: false }));
   const band = (plotW - g.fontSize * 4.5) / 3;
   const xAxis = { kind: 'cat' as const, labels: [...G.map((x, k) => ({ text: x.name, x: (k + 0.5) * band })), ...(md ? [{ text: `${G[1].name} − ${G[0].name}`, x: 2.5 * band }] : [])] };
-  return { G, md, mA, band, how, xAxis, yAxis, legend: [] as LegendItem[], L: frameLayout(g, yAxis, xAxis, []) };
+  return { G, pairs, md, mA, band, how, xAxis, yAxis, legend: [] as LegendItem[], L: frameLayout(g, yAxis, xAxis, []) };
 }
 
 export function EstimationGraph({ sheet, selection, onSelect, onEdit, forExport, zoom, onNoteMove }: GProps) {
@@ -200,14 +208,15 @@ export function EstimationGraph({ sheet, selection, onSelect, onEdit, forExport,
   })() : null;
   return (
     <Frame spec={g} yAxis={M.yAxis} xAxis={M.xAxis} legend={M.legend} L={M.L} selection={selection} onSelect={onSelect} onEdit={onEdit} forExport={forExport} zoom={zoom} onNoteMove={onNoteMove}>
-      {M.how === 'paired' && M.G.length === 2 && M.G[0].values.map((a, k) => M.G[1].values[k] !== undefined && <line key={`p${k}`} x1={M.band * 0.5} x2={M.band * 1.5} y1={Y(a)} y2={Y(M.G[1].values[k])} stroke="#c8c8c8" strokeWidth={lw * 0.8} />)}
+      <Cut id={`cut-${sheet.id}`} L={M.L} />
+      {M.how === 'paired' && <g clipPath={`url(#cut-${sheet.id})`}>{M.pairs.map(([a, b], k) => <line key={`p${k}`} x1={M.band * 0.5} x2={M.band * 1.5} y1={Y(a)} y2={Y(b)} stroke="#c8c8c8" strokeWidth={lw * 0.8} />)}</g>}
       {M.G.map((s, gi) => {
-        const f = g.seriesStyle?.[s.name]?.pointColor ?? s.color; const cx = (gi + 0.5) * M.band; const sm = summarize(s.values);
+        const f = pointCol(g, s.name, s.color); const cx = (gi + 0.5) * M.band; const sm = summarize(s.values);
         const sz = g.seriesStyle?.[s.name]?.size ?? g.pointSize;
         const xs = M.how === 'paired' ? s.values.map(() => 0) : swarmX(s.values, sz / 2);
         return (
-          <g key={gi}>
-            {s.values.map((v, k) => <Marker key={k} x={cx + xs[k]} y={Y(v)} size={g.seriesStyle?.[s.name]?.size ?? g.pointSize} shape="circle" fill={f} stroke={isLight(f) ? '#333' : darken(f, 0.35)} />)}
+          <g key={gi} clipPath={`url(#cut-${sheet.id})`} onClick={!forExport && onSelect ? (e) => { e.stopPropagation(); onSelect({ kind: 'group', index: s.i }); } : undefined} style={!forExport && onSelect ? { cursor: 'pointer' } : undefined}>
+            {s.values.map((v, k) => <Marker key={k} x={cx + xs[k]} y={Y(v)} size={g.seriesStyle?.[s.name]?.size ?? g.pointSize} shape={g.seriesStyle?.[s.name]?.shape ?? g.pointShape} fill={f} stroke={isLight(f) ? '#333' : darken(f, 0.35)} />)}
             <line x1={cx - M.band * 0.28} x2={cx + M.band * 0.28} y1={Y(sm.mean)} y2={Y(sm.mean)} stroke={INK} strokeWidth={lw * 1.6} />
           </g>
         );

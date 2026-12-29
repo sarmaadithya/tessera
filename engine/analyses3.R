@@ -98,11 +98,13 @@ special_column <- function(args) {
       v <- vals[[i]]
       if (length(v) < 2) return(list(name = labels[i], error = "Needs at least two values"))
       if (test == "one_sample") {
+        if (no_spread(v)) return(list(name = labels[i], n = length(v), mean = mean(v), error = "All values are the same, so there is no t test"))
         tt <- t.test(v, mu = mu)
         list(name = labels[i], n = length(v), mean = mean(v), diff = mean(v) - mu, ci_low = tt$conf.int[1], ci_high = tt$conf.int[2],
              stat_name = "t", stat = unname(tt$statistic), df = unname(tt$parameter), p = tt$p.value, d = (mean(v) - mu) / sd(v))
       } else {
         wt <- suppressWarnings(wilcox.test(v, mu = mu, exact = anyDuplicated(v) == 0 && !any(v == mu) && length(v) < 50))
+        if (!is.finite(wt$p.value)) return(list(name = labels[i], n = length(v), mean = median(v), error = "All values are equal to the hypothetical value"))
         list(name = labels[i], n = length(v), mean = median(v), diff = median(v) - mu, ci_low = NA_real_, ci_high = NA_real_,
              stat_name = "W", stat = unname(wt$statistic), df = NA_real_, p = wt$p.value)
       }
@@ -209,6 +211,9 @@ multiple_t_code <- function(args, cn, pairs, paired, np, welch, method) {
       "data.frame(row = d$row, p = p, p_adjusted = p_adj)\n"), ""), collapse = ""))
 }
 
+# t tests need some spread: with identical values (or identical differences) there is no t, so that test is left out
+no_spread <- function(...) { v <- list(...); all(vapply(v, function(x) { s <- sd(x); !is.finite(s) || s < 10 * .Machine$double.eps * max(abs(x), 1e-300) }, TRUE)) }
+
 multiple_t <- function(args) {
   rn <- vapply(args$rows, as.character, ""); cn <- vapply(args$cols, as.character, "")
   if (length(cn) < 2) stop("Multiple t tests compare two column groups (data sets)")
@@ -232,9 +237,11 @@ multiple_t <- function(args) {
         d <- if (paired) a - b else NULL
         ex <- if (paired) anyDuplicated(d) == 0 && !any(d == 0) && length(d) < 50 else anyDuplicated(c(a, b)) == 0 && length(a) + length(b) < 50
         wt <- suppressWarnings(wilcox.test(a, b, paired = paired, exact = ex))
+        if (!is.finite(wt$p.value)) return(list(row = rn[i], pair = pl, error = if (paired) "no differences" else "no variation"))
         return(list(row = rn[i], pair = pl, a = cn[A], b = cn[B], mean_a = median(a), mean_b = median(b), diff = if (paired) median(d) else median(a) - median(b), ci_low = NA_real_, ci_high = NA_real_,
              t = unname(wt$statistic), df = NA_real_, p = wt$p.value, fold = NA_real_))
       }
+      if (if (paired) no_spread(a - b) else no_spread(a, b)) return(list(row = rn[i], pair = pl, error = if (paired) "all differences are the same" else "no variation"))
       tt <- if (paired) t.test(a, b, paired = TRUE) else t.test(a, b, var.equal = !welch)
       list(row = rn[i], pair = pl, a = cn[A], b = cn[B], mean_a = mean(a), mean_b = mean(b), diff = mean(a) - mean(b), ci_low = tt$conf.int[1], ci_high = tt$conf.int[2],
            t = unname(tt$statistic), df = unname(tt$parameter), p = tt$p.value, fold = if (mean(a) != 0) mean(b) / mean(a) else NA_real_)
@@ -270,9 +277,11 @@ grouped_one_sample <- function(args) {
     if (length(v) < 2) { rows[[length(rows) + 1]] <- list(name = nm, ri = i - 1, ci = j - 1, n = length(v), error = "too few values"); next }
     if (wil) {
       wt <- suppressWarnings(wilcox.test(v, mu = mu, exact = anyDuplicated(v) == 0 && !any(v == mu) && length(v) < 50))
+      if (!is.finite(wt$p.value)) { rows[[length(rows) + 1]] <- list(name = nm, ri = i - 1, ci = j - 1, n = length(v), error = "all values equal the hypothetical value"); next }
       rows[[length(rows) + 1]] <- list(name = nm, ri = i - 1, ci = j - 1, n = length(v), mean = median(v), diff = median(v) - mu, ci_low = NA_real_, ci_high = NA_real_,
         stat_name = "W", stat = unname(wt$statistic), df = NA_real_, p = wt$p.value)
     } else {
+      if (no_spread(v)) { rows[[length(rows) + 1]] <- list(name = nm, ri = i - 1, ci = j - 1, n = length(v), error = "all values are the same"); next }
       tt <- t.test(v, mu = mu)
       rows[[length(rows) + 1]] <- list(name = nm, ri = i - 1, ci = j - 1, n = length(v), mean = mean(v), diff = mean(v) - mu, ci_low = tt$conf.int[1], ci_high = tt$conf.int[2],
         stat_name = "t", stat = unname(tt$statistic), df = unname(tt$parameter), p = tt$p.value, d = (mean(v) - mu) / sd(v))

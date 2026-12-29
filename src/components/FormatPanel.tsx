@@ -104,6 +104,12 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
   const move = (i: number, to: number) => { const o = [...order]; const [x] = o.splice(i, 1); o.splice(Math.max(0, Math.min(o.length, to)), 0, x); set('seriesOrder', o); };
   // settings are offered only on graphs where they change something
   const hasFill = kind === 'contingency' || kind === 'parts' || (categorical && ['bar', 'box', 'violin', 'histogram'].includes(g.type));
+  const special = categorical && ['histogram', 'qq', 'estimation', 'heatmap'].includes(g.type); // graphs with a layout of their own
+  const stacked = kind === 'grouped' && g.type === 'bar' && (g.stack ?? 'none') !== 'none';
+  const brackets = categorical && !special && g.type !== 'raster' && !stacked;
+  const drawsPoints = !categorical || ['dot', 'paired', 'meanerr', 'lines', 'qq', 'estimation'].includes(g.type) || kind === 'nested' || (['bar', 'box', 'violin'].includes(g.type) && g.showPoints && !stacked);
+  const spreads = categorical && drawsPoints && !['paired', 'meanerr', 'lines', 'qq', 'estimation'].includes(g.type);
+  const numericX = g.type === 'histogram' || g.type === 'qq';
   const canHide = categorical || kind === 'xy' || kind === 'survival';
   const hasPoints = kind !== 'survival' && kind !== 'contingency' && kind !== 'parts';
 
@@ -232,7 +238,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
                 : <button className="style-preset" onClick={() => onChange(journalStyle(g))} title="Mean ± SEM, small black points in a narrow column, thin black outlines, a line at zero">✦ Journal style</button>}
               {g.type === 'paired' && <Row label="Group mean"><Seg value={g.pairedMean ?? 'none'} options={[{ v: 'none', label: 'Off' }, { v: 'beside', label: 'Beside points' }, { v: 'on', label: 'On points' }]} onChange={(v) => set('pairedMean', v as GraphSpec['pairedMean'])} /></Row>}
               {g.type === 'paired' && <Row label="Separate equal points"><input type="checkbox" checked={!!g.pairedNudge} title="Moves points of nearly equal value sideways so none hides another" onChange={(e) => set('pairedNudge', e.target.checked)} /></Row>}
-              {(g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr' || (g.type === 'paired' && (g.pairedMean ?? 'none') !== 'none') || kind === 'nested') && (
+              {!stacked && (g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr' || g.type === 'lines' || (g.type === 'paired' && (g.pairedMean ?? 'none') !== 'none') || kind === 'nested') && (
                 <Row label="Plot">
                   <select value={g.errorBar} onChange={(e) => set('errorBar', e.target.value as GraphSpec['errorBar'])}>
                     <option value="sd">Mean with SD</option><option value="sem">Mean with SEM</option><option value="ci95">Mean with 95% CI</option>
@@ -240,16 +246,16 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
                   </select>
                 </Row>
               )}
-              {(g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr' || (g.type === 'paired' && (g.pairedMean ?? 'none') !== 'none')) && <Row label="Error bars"><Seg value={g.errorDirection} options={[{ v: 'both', label: 'Both' }, { v: 'up', label: 'Above only' }]} onChange={(v) => set('errorDirection', v)} /></Row>}
+              {!stacked && (g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr' || g.type === 'lines' || (g.type === 'paired' && (g.pairedMean ?? 'none') !== 'none')) && <Row label="Error bars"><Seg value={g.errorDirection} options={[{ v: 'both', label: 'Both' }, { v: 'up', label: 'Above only' }]} onChange={(v) => set('errorDirection', v)} /></Row>}
               {g.type === 'box' && <Row label="Whiskers"><Seg value={g.whiskers} options={[{ v: 'minmax', label: 'Min–max' }, { v: 'tukey', label: 'Tukey' }]} onChange={(v) => set('whiskers', v)} /></Row>}
-              {(g.type === 'bar' || g.type === 'box' || g.type === 'violin') && <Row label="Show points"><input type="checkbox" checked={g.showPoints} onChange={(e) => set('showPoints', e.target.checked)} /></Row>}
-              <Row label="Column width"><input type="range" min={0.2} max={0.95} step={0.01} value={g.barWidth} onChange={(e) => set('barWidth', Number(e.target.value))} /></Row>
-              {g.type === 'bar' && <Row label="Bars start at"><Seg value={g.barBase ?? 'zero'} options={[{ v: 'zero', label: 'Y = 0' }, { v: 'axis', label: 'Axis bottom' }]} onChange={(v) => set('barBase', v)} /></Row>}
-              <Row label="Line at Y = 0"><input type="checkbox" checked={g.zeroLine ?? (g.type === 'bar' && g.barBase !== 'axis')} onChange={(e) => set('zeroLine', e.target.checked)} />{(g.zeroLine ?? (g.type === 'bar' && g.barBase !== 'axis')) && <Seg value={g.zeroLineStyle ?? 'solid'} options={[{ v: 'solid', label: 'Solid' }, { v: 'dotted', label: 'Dotted' }]} onChange={(v) => set('zeroLineStyle', v as GraphSpec['zeroLineStyle'])} />}</Row>
-              {g.type !== 'heatmap' && <Row label="Direction"><Seg value={g.horizontal || g.type === 'raster' ? 'h' : 'v'} options={[{ v: 'v', label: 'Vertical' }, { v: 'h', label: 'Horizontal' }]} onChange={(v) => set('horizontal', v === 'h')} /></Row>}
+              {!stacked && (g.type === 'bar' || g.type === 'box' || g.type === 'violin') && <Row label="Show points"><input type="checkbox" checked={g.showPoints} onChange={(e) => set('showPoints', e.target.checked)} /></Row>}
+              {!special && g.type !== 'paired' && g.type !== 'lines' && <Row label="Column width"><input type="range" min={0.2} max={0.95} step={0.01} value={g.barWidth} onChange={(e) => set('barWidth', Number(e.target.value))} /></Row>}
+              {g.type === 'bar' && !stacked && <Row label="Bars start at"><Seg value={g.barBase ?? 'zero'} options={[{ v: 'zero', label: 'Y = 0' }, { v: 'axis', label: 'Axis bottom' }]} onChange={(v) => set('barBase', v)} /></Row>}
+              {!special && !stacked && g.type !== 'raster' && <Row label="Line at Y = 0"><input type="checkbox" checked={g.zeroLine ?? (g.type === 'bar' && g.barBase !== 'axis')} onChange={(e) => set('zeroLine', e.target.checked)} />{(g.zeroLine ?? (g.type === 'bar' && g.barBase !== 'axis')) && <Seg value={g.zeroLineStyle ?? 'solid'} options={[{ v: 'solid', label: 'Solid' }, { v: 'dotted', label: 'Dotted' }]} onChange={(v) => set('zeroLineStyle', v as GraphSpec['zeroLineStyle'])} />}</Row>}
+              {!special && g.type !== 'raster' && <Row label="Direction"><Seg value={g.horizontal ? 'h' : 'v'} options={[{ v: 'v', label: 'Vertical' }, { v: 'h', label: 'Horizontal' }]} onChange={(v) => set('horizontal', v === 'h')} /></Row>}
               {kind === 'grouped' && g.type === 'bar' && <Row label="Bars"><Seg value={g.stack ?? 'none'} options={[{ v: 'none', label: 'Side by side' }, { v: 'stacked', label: 'Stacked' }, { v: 'percent', label: '100%' }]} onChange={(v) => set('stack', v)} /></Row>}
-              {g.type !== 'heatmap' && g.type !== 'raster' && <Row label="Connect means"><input type="checkbox" checked={!!g.connectMeans} onChange={(e) => onChange({ ...g, connectMeans: e.target.checked, connectMeansChosen: true })} /></Row>}
-              {kind === 'column' && hasPoints && <Row label="Point labels"><Seg value={g.pointLabels ?? 'none'} options={[{ v: 'none', label: 'None' }, { v: 'row', label: 'Row number' }, { v: 'custom', label: 'My labels' }]} onChange={(v) => set('pointLabels', v)} /></Row>}
+              {brackets && <Row label="Connect means"><input type="checkbox" checked={!!g.connectMeans} onChange={(e) => onChange({ ...g, connectMeans: e.target.checked, connectMeansChosen: true })} /></Row>}
+              {kind === 'column' && !special && ['dot', 'paired', 'bar', 'box', 'violin'].includes(g.type) && drawsPoints && <Row label="Point labels"><Seg value={g.pointLabels ?? 'none'} options={[{ v: 'none', label: 'None' }, { v: 'row', label: 'Row number' }, { v: 'custom', label: 'My labels' }]} onChange={(v) => set('pointLabels', v)} /></Row>}
               {g.type === 'heatmap' && <Row label="Colour scale"><select value={g.heatPalette ?? 'viridis'} onChange={(e) => set('heatPalette', e.target.value as GraphSpec['heatPalette'])}><option value="viridis">Viridis</option><option value="magma">Magma</option><option value="blues">Blues</option><option value="rdbu">Blue–red (diverging)</option></select></Row>}
               {g.type === 'heatmap' && <Row label="Values in cells"><input type="checkbox" checked={g.valueLabels !== 'none'} onChange={(e) => set('valueLabels', e.target.checked ? 'mean' : 'none')} /></Row>}
               {g.type === 'histogram' && <>
@@ -310,7 +316,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
             </Section>
           )}
 
-          <Section title="Colours">
+          {g.type !== 'heatmap' && <Section title="Colours">
             <div className="seg pal-tabs">
               {([['categorical', 'Distinct'], ['sequential', 'Graded'], ['user', 'Yours']] as const).map(([k, l]) => <button key={k} className={palGroup === k ? 'on' : ''} onClick={() => setPalGroup(k)}>{l}</button>)}
             </div>
@@ -332,7 +338,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
             {hasFill && kind !== 'parts' && <Row label="Fill"><Seg value={g.fillMode} options={[{ v: 'filled', label: 'Filled' }, { v: 'outline', label: 'Outline' }]} onChange={(v) => set('fillMode', v)} /></Row>}
             {hasFill && kind !== 'parts' && <Row label="Border"><Seg value={g.borderColor} options={[{ v: 'black', label: 'Black' }, { v: 'match', label: 'Match fill' }]} onChange={(v) => set('borderColor', v)} /></Row>}
             {hasFill && <Row label="Opacity"><input type="range" min={0.1} max={1} step={0.05} value={g.fillOpacity} onChange={(e) => set('fillOpacity', Number(e.target.value))} /></Row>}
-          </Section>
+          </Section>}
 
           {hasPoints && sel !== null && (
             <Section title="Symbols (all data sets)">
@@ -341,17 +347,21 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
           )}
           {hasPoints && sel === null && (
             <Section title="Symbols (all data sets)">
-              <div className="fp-row col"><span>Shape</span><ShapePicker value={g.pointShape} onChange={(v) => set('pointShape', v)} /></div>
-              <Row label="Size"><input type="range" min={2} max={16} step={0.5} value={g.pointSize} onChange={(e) => set('pointSize', Number(e.target.value))} /></Row>
-              <Row label="Colour"><Seg value={g.pointColor} options={[{ v: 'darker', label: 'Auto' }, { v: 'match', label: 'Fill' }, { v: 'black', label: 'Black' }, { v: 'white', label: 'White' }, { v: 'custom', label: 'Pick' }]} onChange={(v) => onChange({ ...g, pointColor: v, pointCustom: v === 'custom' ? g.pointCustom ?? '#1a1a1a' : g.pointCustom })} /></Row>
-              {g.pointColor === 'custom' && <Row label="Point colour"><input type="color" value={g.pointCustom ?? '#1a1a1a'} onChange={(e) => set('pointCustom', e.target.value)} /></Row>}
+              {!drawsPoints && <p className="muted small">{['bar', 'box', 'violin'].includes(g.type) && !stacked ? <>No points on this graph. <button className="link" onClick={() => set('showPoints', true)}>Show points</button></> : 'This type of graph has no symbols.'}</p>}
+              {drawsPoints && <div className="fp-row col"><span>Shape</span><ShapePicker value={g.pointShape} onChange={(v) => set('pointShape', v)} /></div>}
+              {drawsPoints && <Row label="Size"><input type="range" min={2} max={16} step={0.5} value={g.pointSize} onChange={(e) => set('pointSize', Number(e.target.value))} /></Row>}
+              {drawsPoints && !(g.type === 'meanerr' && kind === 'column') && <Row label="Colour"><Seg value={g.pointColor} options={[{ v: 'darker', label: 'Auto' }, { v: 'match', label: 'Fill' }, { v: 'black', label: 'Black' }, { v: 'white', label: 'White' }, { v: 'custom', label: 'Pick' }]} onChange={(v) => onChange({ ...g, pointColor: v, pointCustom: v === 'custom' ? g.pointCustom ?? '#1a1a1a' : g.pointCustom })} /></Row>}
+              {drawsPoints && g.pointColor === 'custom' && <Row label="Point colour"><input type="color" value={g.pointCustom ?? '#1a1a1a'} onChange={(e) => set('pointCustom', e.target.value)} /></Row>}
               <Tip line="One data set: click it first">To colour one data set’s points differently, click it on the graph and use “Point colour”.</Tip>
-              <Row label="Spread"><Seg value={g.pointSpread ?? 'swarm'} options={[{ v: 'swarm', label: 'No overlap' }, { v: 'column', label: 'Narrow column' }]} onChange={(v) => set('pointSpread', v)} /></Row>
+              {spreads && <Row label="Spread"><Seg value={g.pointSpread ?? 'swarm'} options={[{ v: 'swarm', label: 'No overlap' }, { v: 'column', label: 'Narrow column' }]} onChange={(v) => set('pointSpread', v)} /></Row>}
               <Row label="Line width"><input type="range" min={0.5} max={4} step={0.25} value={g.lineWidth} onChange={(e) => set('lineWidth', Number(e.target.value))} /></Row>
             </Section>
           )}
 
-          {(categorical || kind === 'survival' || kind === 'contingency') && (
+          {categorical && !brackets && (
+            <Section title="Significance & labels"><p className="muted small">This type of graph shows no significance brackets. The results are in the cards below the graph.</p></Section>
+          )}
+          {(brackets || kind === 'survival' || kind === 'contingency') && (
             <Section title="Significance & labels" highlight={selection?.kind === 'sig'}>
               {categorical && allSlots(sheet).filter((l) => markable(l.analysis?.test)).length > 0 && (
                 <div className="marklist">
@@ -453,18 +463,18 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
           </Section>
           {kind !== 'parts' && (
             <Section title="Left Y axis" highlight={selection?.kind === 'yaxis'}>
-              {kind !== 'survival' && kind !== 'contingency' && <Row label="Scale"><Seg value={g.yLog ? 'log' : 'lin'} options={[{ v: 'lin', label: 'Linear' }, { v: 'log', label: 'Log10' }]} onChange={(v) => onChange({ ...g, yLog: v === 'log', yMin: null, yMax: null, yTick: null })} /></Row>}
+              {kind !== 'survival' && kind !== 'contingency' && !special && <Row label="Scale"><Seg value={g.yLog ? 'log' : 'lin'} options={[{ v: 'lin', label: 'Linear' }, { v: 'log', label: 'Log10' }]} onChange={(v) => onChange({ ...g, yLog: v === 'log', yMin: null, yMax: null, yTick: null })} /></Row>}
               <div className="fp-row three"><span>Min / max / tick</span><NumIn value={g.yMin} onSet={(v) => set('yMin', v)} /><NumIn value={g.yMax} onSet={(v) => set('yMax', v)} /><NumIn value={g.yTick} onSet={(v) => set('yTick', v)} placeholder="tick" disabled={g.yLog} /></div>
               <Row label="Minor ticks"><input type="checkbox" checked={g.yMinor} onChange={(e) => set('yMinor', e.target.checked)} /></Row>
               <Row label="Decimals"><select value={g.yDecimals ?? -1} onChange={(e) => set('yDecimals', Number(e.target.value) < 0 ? null : Number(e.target.value))}><option value={-1}>Auto</option>{[0, 1, 2, 3, 4].map((d) => <option key={d} value={d}>{d}</option>)}</select></Row>
               <div className="fp-row three"><span>Prefix / suffix</span><input value={g.yPrefix} onChange={(e) => set('yPrefix', e.target.value)} placeholder="prefix" /><input value={g.ySuffix} onChange={(e) => set('ySuffix', e.target.value)} placeholder="suffix" /><span /></div>
-              {categorical && !g.yLog && (
+              {categorical && !special && !g.yLog && (
                 <div className="fp-row three"><span>Break from / to</span>
                   <NumIn value={g.yBreak?.from ?? null} placeholder="from" onSet={(v) => set('yBreak', v === null ? null : { from: v, to: Math.max(v, g.yBreak?.to ?? v * 2) })} />
                   <NumIn value={g.yBreak?.to ?? null} placeholder="to" onSet={(v) => set('yBreak', v === null ? null : { from: g.yBreak?.from ?? v / 2, to: v })} /><span />
                 </div>
               )}
-              {categorical && !g.yLog && g.yBreak && <p className="muted small">{g.yBreak.to > g.yBreak.from ? 'Both values have to be inside the axis, with some axis left above and below the break. Otherwise the axis is drawn whole.' : 'The second value has to be larger than the first.'}</p>}
+              {categorical && !special && !g.yLog && g.yBreak && <p className="muted small">{g.yBreak.to > g.yBreak.from ? 'Both values have to be inside the axis, with some axis left above and below the break. Otherwise the axis is drawn whole.' : 'The second value has to be larger than the first.'}</p>}
             </Section>
           )}
           {kind === 'xy' && (
@@ -480,14 +490,14 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
           {kind !== 'parts' && (
             <Section title="X axis" highlight={selection?.kind === 'xaxis'}>
               <Row label="Labels"><Seg value={g.xLabelAngle} options={[{ v: 0, label: 'Horizontal' }, { v: 45, label: '45°' }, { v: 90, label: '90°' }]} onChange={(v) => set('xLabelAngle', v)} /></Row>
-              {(kind === 'column' || kind === 'nested') && (
+              {(kind === 'column' || kind === 'nested') && !special && (
                 <Row label="Gap after column">
                   <input placeholder="e.g. 2 (or 2, 4)" defaultValue={(g.gapsAfter ?? []).map((x) => x + 1).join(', ')} key={(g.gapsAfter ?? []).join()}
                     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                     onBlur={(e) => { const v = e.target.value.split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0).map((n) => n - 1), old = g.gapsAfter ?? []; if (v.join() !== old.join()) set('gapsAfter', v); else e.target.value = old.map((x) => x + 1).join(', '); }} />
                 </Row>
               )}
-              {categorical && (
+              {categorical && !special && (
                 <div className="xrows">
                   {(g.xRows ?? []).map((row, k) => (
                     <div key={k} className="xrow">
@@ -500,7 +510,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
                   <p className="muted small">E.g. a "Drug" row with − − + + under the column names. Type − with ⌥-hyphen.</p>
                 </div>
               )}
-              {(kind === 'xy' || kind === 'survival' || kind === 'multivar') && (
+              {(kind === 'xy' || kind === 'survival' || kind === 'multivar' || numericX) && (
                 <>
                   {kind === 'xy' && <Row label="Scale"><Seg value={g.xLog ? 'log' : 'lin'} options={[{ v: 'lin', label: 'Linear' }, { v: 'log', label: 'Log10' }]} onChange={(v) => onChange({ ...g, xLog: v === 'log', xMin: null, xMax: null, xTick: null })} /></Row>}
                   <div className="fp-row three"><span>Min / max / tick</span><NumIn value={g.xMin} onSet={(v) => set('xMin', v)} /><NumIn value={g.xMax} onSet={(v) => set('xMax', v)} /><NumIn value={g.xTick} onSet={(v) => set('xTick', v)} placeholder="tick" disabled={g.xLog} /></div>

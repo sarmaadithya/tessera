@@ -142,7 +142,19 @@ export type BaselineKind = 'first' | 'firstK' | 'column';
 /** Subtract (or divide by) a baseline: the first value, the mean of the first K rows, or a chosen data set row by row. */
 export function removeBaseline(d: TableData, kind: BaselineKind, how: 'subtract' | 'ratio' | 'percent', k = 1, base = 0): TableData {
   const sets = setValues(d);
-  const ref = (set: number) => { const vs = sets[set] ?? []; const n = kind === 'first' ? 1 : Math.max(1, Math.round(k)); const s = vs.slice(0, n); return s.length ? s.reduce((a, b) => a + b, 0) / s.length : NaN; };
+  // the first K rows, with every replicate in them (not the first K values)
+  const rowsOf = (set: number): Cell[][] => {
+    switch (d.kind) {
+      case 'column': case 'multivar': return (d.values[set] ?? []).map((v) => [v]);
+      case 'grouped': case 'xy': return d.values.map((rw) => rw[set] ?? []);
+      case 'nested': { const u = d.values[set] ?? []; return Array.from({ length: Math.max(0, ...u.map((x) => x.length)) }, (_, r) => u.map((x) => x[r] ?? null)); }
+      case 'parts': return d.values.map((v) => [v]);
+      default: return [];
+    }
+  };
+  const mean = (vs: Cell[]) => { const s = vs.filter((v): v is number => typeof v === 'number' && Number.isFinite(v)); return s.length ? s.reduce((a, b) => a + b, 0) / s.length : NaN; };
+  const refs = new Map<number, number>();
+  const ref = (set: number) => { if (!refs.has(set)) refs.set(set, kind === 'firstK' ? mean(rowsOf(set).slice(0, Math.max(1, Math.round(k))).flat()) : mean((sets[set] ?? []).slice(0, 1))); return refs.get(set)!; };
   const op = (v: number, b: number) => (!Number.isFinite(b) ? null : how === 'subtract' ? v - b : b === 0 ? null : how === 'ratio' ? v / b : (100 * v) / b);
   if (kind !== 'column') return mapValues(d, (v, set) => op(v, ref(set)));
   // a chosen data set as the baseline, row by row
@@ -168,7 +180,8 @@ export function curveOp(d: TableData, op: CurveOp, k = 2): TableData {
   const outS = series.map((ys) => {
     if (op === 'smooth') return ys.map((_, i) => { const w = ys.slice(Math.max(0, i - k), i + k + 1).filter(Number.isFinite); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : NaN; });
     if (op === 'derivative') return ys.map((y, i) => { const a = i === 0 ? 0 : i - 1, b = i === ys.length - 1 ? i : i + 1; return xs[b] !== xs[a] ? (ys[b] - ys[a]) / (xs[b] - xs[a]) : NaN; });
-    let acc = 0; return ys.map((y, i) => { if (i > 0 && Number.isFinite(y) && Number.isFinite(ys[i - 1])) acc += ((y + ys[i - 1]) / 2) * (xs[i] - xs[i - 1]); return acc; });
+    // across a missing point the curve goes straight from the last point before it to the next one
+    let acc = 0, last = -1; return ys.map((y, i) => { if (!Number.isFinite(y)) return NaN; if (last >= 0) acc += ((y + ys[last]) / 2) * (xs[i] - xs[last]); last = i; return acc; });
   });
   return { ...d, x: xs, reps: 1, values: xs.map((_, i) => outS.map((ys) => [Number.isFinite(ys[i]) ? clean(ys[i]) : null])) } as TableData;
 }

@@ -31,7 +31,8 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
   const [cop, setCop] = useState<CurveOp>('smooth');
   const names = seriesNames(sheet.data);
   const isXY = sheet.data.kind === 'xy';
-  const make = (name: string, f: () => TableData) => { try { onCreate(name, f()); onClose(); } catch (e) { setErr((e as Error).message); } };
+  // the new table holds plain values: a calculated column would otherwise be calculated again, from the changed values
+  const make = (name: string, f: () => TableData) => { try { const d = { ...f() } as TableData & { formulas?: unknown }; delete d.formulas; onCreate(name, d); onClose(); } catch (e) { setErr((e as Error).message); } };
   let formulaErr: string | null = null;
   if (t === 'formula') { try { compileFormula(formula); } catch (e) { formulaErr = (e as Error).message; } }
   const [k, setK] = useState(1);
@@ -40,7 +41,8 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
   const [level, setLevel] = useState(1);
   const [found, setFound] = useState<OutlierGroup[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const supported = ['column', 'grouped', 'xy', 'nested', 'multivar', 'parts'].includes(sheet.data.kind);
+  const isSummary = sheet.data.kind === 'column' && !!sheet.data.summary;
+  const supported = !isSummary && ['column', 'grouped', 'xy', 'nested', 'multivar', 'parts'].includes(sheet.data.kind);
 
   const runOutliers = async () => {
     setErr(null);
@@ -56,7 +58,7 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
     <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal small-modal" onClick={(e) => e.stopPropagation()}>
         <h3>{({ transform: 'Transform', normalize: 'Normalize', outliers: 'Identify outliers', baseline: 'Remove baseline', curve: 'Smooth, differentiate or integrate', transpose: 'Transpose' } as Record<ProcessKind, string>)[kind]} — {sheet.name}</h3>
-        {!supported && <p className="error-box">This table type cannot be processed.</p>}
+        {!supported && <p className="error-box">{isSummary ? 'This table holds means with their errors. Processing needs the single values.' : 'This table type cannot be processed.'}</p>}
         {kind === 'transform' && (
           <>
             {(Object.keys(transformLabel) as TransformKind[]).map((x) => (
@@ -73,7 +75,7 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
                 <option value="none">leave unchanged</option><option value="log10">X = log10(X)</option><option value="ln">X = ln(X)</option><option value="reciprocal">X = 1/X</option><option value="times">X = X × K</option>
               </select>{tx === 'times' && <> K = <NumInput value={kx} onChange={(e) => setKx(Number(e.target.value))} style={{ width: 70 }} /></>}</label>
             )}
-            <Tip line="Makes a new linked table">Creates a new table with the transformed values, linked by name to this one. X values are not changed.</Tip>
+            <Tip line="Makes a new table">The transformed values go into a new table; this one stays as it is.</Tip>
           </>
         )}
         {kind === 'normalize' && (
@@ -104,10 +106,10 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
         {kind === 'transpose' && <p className="small">{sheet.data.kind === 'grouped' ? 'Rows become data sets and data sets become rows (the two factors swap).' : 'Each row becomes a column, and each column a row.'}</p>}
         {kind === 'outliers' && (
           <>
-            <label className="radio"><input type="radio" checked={method === 'rout'} onChange={() => { setMethod('rout'); setLevel(1); }} /> ROUT method (robust fit, false discovery rate Q)</label>
-            <label className="radio"><input type="radio" checked={method === 'grubbs'} onChange={() => { setMethod('grubbs'); setLevel(5); }} /> Grubbs' method (iterative, alpha)</label>
-            <label className="radio">{method === 'rout' ? 'Q (%)' : 'Alpha (%)'} <NumInput min={0.1} max={10} step={0.1} value={level} onChange={(e) => setLevel(Number(e.target.value))} /></label>
-            <button onClick={runOutliers}>Find outliers</button>
+            <label className="radio"><input type="radio" checked={method === 'rout'} onChange={() => { setMethod('rout'); setLevel(1); setFound(null); }} /> ROUT method (robust fit, false discovery rate Q)</label>
+            <label className="radio"><input type="radio" checked={method === 'grubbs'} onChange={() => { setMethod('grubbs'); setLevel(5); setFound(null); }} /> Grubbs' method (iterative, alpha)</label>
+            <label className="radio">{method === 'rout' ? 'Q (%)' : 'Alpha (%)'} <NumInput min={0.1} max={10} step={0.1} value={level} onChange={(e) => { setLevel(Number(e.target.value)); setFound(null); }} /></label>
+            <button disabled={!supported} onClick={runOutliers}>Find outliers</button>
             {found && (
               <table className="results compact">
                 <thead><tr><th>Column</th><th>N</th><th>Outliers</th></tr></thead>
@@ -121,9 +123,9 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
           <button onClick={onClose}>Cancel</button>
           {kind === 'transform' && supported && <button className="primary" disabled={!!formulaErr} onClick={() => make(`Transform of ${sheet.name}`, () => transformX(t === 'formula' ? formulaTransform(effectiveData(sheet), formula, k) : transform(effectiveData(sheet), t, k), tx, kx))}>Create table</button>}
           {kind === 'baseline' && supported && <button className="primary" onClick={() => make(`${sheet.name} minus baseline`, () => removeBaseline(effectiveData(sheet), bk, bhow, k, bcol))}>Create table</button>}
-          {kind === 'curve' && isXY && <button className="primary" onClick={() => make(`${cop === 'smooth' ? 'Smoothed' : cop === 'derivative' ? 'Derivative of' : 'Integral of'} ${sheet.name}`, () => curveOp(effectiveData(sheet), cop, Math.max(1, Math.round(k))))}>Create table</button>}
-          {kind === 'transpose' && <button className="primary" onClick={() => make(`Transpose of ${sheet.name}`, () => transpose(effectiveData(sheet)))}>Create table</button>}
-          {kind === 'normalize' && supported && <button className="primary" onClick={() => { onCreate(`Normalized ${sheet.name}`, normalize(effectiveData(sheet), nk)); onClose(); }}>Create table</button>}
+          {kind === 'curve' && supported && isXY && <button className="primary" onClick={() => make(`${cop === 'smooth' ? 'Smoothed' : cop === 'derivative' ? 'Derivative of' : 'Integral of'} ${sheet.name}`, () => curveOp(effectiveData(sheet), cop, Math.max(1, Math.round(k))))}>Create table</button>}
+          {kind === 'transpose' && supported && <button className="primary" onClick={() => make(`Transpose of ${sheet.name}`, () => transpose(effectiveData(sheet)))}>Create table</button>}
+          {kind === 'normalize' && supported && <button className="primary" onClick={() => make(`Normalized ${sheet.name}`, () => normalize(effectiveData(sheet), nk))}>Create table</button>}
           {kind === 'outliers' && found && (
             <button className="primary" disabled={!found.some((g) => g.outliers.length)} onClick={() => {
               // R reports row positions in the full column (blank cells included)

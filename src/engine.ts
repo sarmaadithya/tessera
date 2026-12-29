@@ -1,3 +1,4 @@
+import { plainError } from './model/errors';
 // Talks to R: through Electron IPC in the desktop app, or through the dev server in a browser.
 
 interface DesktopApi {
@@ -53,7 +54,7 @@ async function viaHttp(cmd: string, args: unknown) {
 export async function rCall<T = unknown>(cmd: string, args: unknown = {}): Promise<T> {
   const d = desktop();
   const r = d ? await d.rCall(cmd, args) : await viaHttp(cmd, args);
-  if (!r.ok) throw new Error(r.error || 'R error');
+  if (!r.ok) throw new Error(r.error ? (cmd === 'run_r' ? r.error : plainError(r.error)) : 'R error');
   return r.result as T;
 }
 

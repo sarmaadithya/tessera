@@ -345,7 +345,7 @@ function FormulaInput({ value, error, open, onOpen, onDone }: { value: string; e
 
 // ------------------------------------------------------------ grouped table
 
-function GroupedGrid({ data, onChange, ex, mode = 'grouped' }: { data: GroupedData; onChange: (d: GroupedData, change?: TableChange) => void; ex?: Ex; mode?: 'grouped' | 'contingency' }) {
+function GroupedGrid({ data, onChange, ex, mode = 'grouped' }: { data: GroupedData; onChange: (d: GroupedData, change?: TableChange) => void; ex?: Ex; mode?: 'grouped' | 'contingency' | 'parts' }) {
   const { rows, cols, reps } = data;
   const get = (r: number, c: number, k: number) => data.values[r]?.[c]?.[k] ?? null;
   const clone = () => rows.map((_, r) => cols.map((_, c) => Array.from({ length: reps }, (_, k) => get(r, c, k))));
@@ -365,7 +365,7 @@ function GroupedGrid({ data, onChange, ex, mode = 'grouped' }: { data: GroupedDa
     // make room: more replicates when there is one group (or the names say so), otherwise more groups
     const empty = data.values.every((row) => row.every((c) => c.every((v) => v === null)));
     const width = Math.max(...lines.map((l) => l.length));
-    const single = mode === 'contingency';
+    const single = mode !== 'grouped';
     let n = reps; const newCols = [...cols];
     if (head) {
       if (!single) n = Math.min(MAXREPS, Math.max(...head.counts, empty ? 1 : reps));
@@ -413,11 +413,12 @@ function GroupedGrid({ data, onChange, ex, mode = 'grouped' }: { data: GroupedDa
             <th className="rowtitle-h" rowSpan={mode === 'grouped' ? 2 : 1}>{data.rowFactor}</th>
             {cols.map((g, c) => (
               <th key={c} colSpan={reps} className="groupcol">
-                <div className="colletter">{letters(c)}<span className="colbtns"><button title="Delete group" onClick={() => removeCol(c)}>×</button></span></div>
-                <TextCell value={g} onChange={(v) => onChange({ ...data, cols: cols.map((x, i) => (i === c ? v : x)) })} />
+                {mode === 'parts' ? <div className="colletter">{g}</div> : <>
+                <div className="colletter">{letters(c)}<span className="colbtns"><button title={mode === 'contingency' ? 'Delete outcome' : 'Delete group'} onClick={() => removeCol(c)}>×</button></span></div>
+                <TextCell value={g} onChange={(v) => onChange({ ...data, cols: cols.map((x, i) => (i === c ? v : x)) })} /></>}
               </th>
             ))}
-            <th className="addcol" rowSpan={mode === 'grouped' ? 2 : 1}><button onClick={addCol}>＋ {mode === 'grouped' ? 'Group' : 'Outcome'}</button></th>
+            {mode !== 'parts' && <th className="addcol" rowSpan={mode === 'grouped' ? 2 : 1}><button onClick={addCol}>＋ {mode === 'grouped' ? 'Group' : 'Outcome'}</button></th>}
           </tr>
           {mode === 'grouped' && <tr>{cols.map((_, c) => Array.from({ length: reps }, (_, k) => <th key={`${c}-${k}`} className={`rep${k === 0 ? ' first' : ''}`}>{letters(c)}:{k + 1}</th>))}</tr>}
         </thead>
@@ -744,6 +745,7 @@ function useRange(ref: React.RefObject<HTMLDivElement>, excluded: string[], onEx
     setRect(r);
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.target as HTMLElement).closest?.('.range-bar, .grid-toolbar, .formula-edit')) return; // typing in the boxes around the table is not a command for the block
     const p = posOf(e.target);
     // ⇧-arrows grow the block from the first cell
     if (p && e.shiftKey && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
@@ -790,7 +792,7 @@ export default function DataGrid({ data, excluded, onChange, onExcluded }: { dat
     case 'parts': {
       const p = data as PartsData;
       const asGrouped: GroupedData = { kind: 'grouped', rows: p.categories, cols: ['Value'], reps: 1, rowFactor: 'Category', colFactor: '', values: p.categories.map((_, r) => [[p.values[r] ?? null]]) };
-      grid = <GroupedGrid data={asGrouped} mode="contingency" onChange={(g, ch) => onChange({ kind: 'parts', categories: g.rows, values: g.values.map((row) => row[0]?.[0] ?? null) }, ch?.rows && { sets: ch.rows })} />;
+      grid = <GroupedGrid data={asGrouped} mode="parts" onChange={(g, ch) => onChange({ kind: 'parts', categories: g.rows, values: g.values.map((row) => row[0]?.[0] ?? null) }, ch?.rows && { sets: ch.rows })} />;
       break;
     }
     case 'multivar': {

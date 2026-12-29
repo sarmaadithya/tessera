@@ -217,6 +217,7 @@ column_test <- function(args) {
   # choose which columns take part
   sel <- if (!is.null(args$columns) && length(args$columns) > 0) num(args$columns) + 1 else seq_len(ncols)
   sel <- sel[sel >= 1 & sel <= ncols]
+  left_out <- character(0)
   if (test == "auto") test <- if (length(sel) == 2) "unpaired_t" else "anova1"
   if (!test %in% names(test_labels)) stop("Unknown test: ", test)
 
@@ -227,11 +228,16 @@ column_test <- function(args) {
   if (two_sample && length(sel) != 2) stop(test_labels[[test]], " compares exactly two columns. Choose two columns, or use a one-way test for three or more.")
   if (!two_sample && length(sel) < 2) stop("Choose at least two columns to compare")
 
+  # a column with no values yet (added for later) does not take part in a comparison of all columns
+  if (!two_sample && !paired && !(length(args$columns) > 0)) {
+    none <- !vapply(g$values[sel], function(v) any(is.finite(v)), TRUE)
+    if (any(none) && sum(!none) >= 2) { left_out <- all_names[sel][none]; sel <- sel[!none] }
+  }
   raw <- g$values[sel]
   labels <- all_names[sel]
   vals <- if (paired) raw else lapply(raw, function(v) v[is.finite(v)])
   out <- list(kind = "column", test = test, test_label = test_labels[[test]], columns = sel - 1)
-  warn <- character(0)
+  warn <- if (length(left_out)) paste0("Left out because there are no values: ", paste(left_out, collapse = ", ")) else character(0)
 
   if (two_sample) {
     a <- vals[[1]]; b <- vals[[2]]
@@ -265,6 +271,7 @@ column_test <- function(args) {
       ties <- anyDuplicated(c(a, b)) > 0 || (paired && any(a == b))
       exact <- !ties && length(a) + length(b) < 50
       wt <- suppressWarnings(wilcox.test(a, b, paired = paired, exact = exact, correct = TRUE))
+      if (!is.finite(wt$p.value)) stop(if (paired) "All pairs have the same value in both columns, so there is no difference to test." else "All values are the same, so there is no difference to test.")
       out$summary <- list(stat_name = if (paired) "W" else "U", stat = unname(wt$statistic), df1 = NULL, df2 = NULL,
                           p = wt$p.value, exact = exact)
       d <- if (paired) median(a - b) else median(a) - median(b)
@@ -293,6 +300,7 @@ column_test <- function(args) {
     means <- vapply(vals, mean, numeric(1))
     k <- length(labels)
     family <- args$family %||% "all"
+    if (identical(family, "control") && !is.null(args$control) && !any(sel - 1 == args$control)) stop("The control column has no values. Choose another control, or fill it in.")
     pairs <- pairs_for(k, family, if (is.null(args$control)) NULL else which(sel - 1 == args$control) - 1)
     # the user can choose exactly which pairs to compare (column indices); the correction then covers only those
     custom <- NULL
