@@ -212,7 +212,9 @@ export function methodsText(project: Project, rVersion?: string): string {
     allSlots(s).forEach((slot) => {
       const r: any = slotSheet(s, slot.id).result;
       if (!r?.test_label) return;
-      const label = String(r.test_label).replace(/\s*\(.*?\)\s*$/, (m) => (/(Pearson|Spearman|REML|Welch)/.test(m) ? m : ''));
+      if (slot.analysis?.test === 'fraction') return; // shares of a total are not a test
+      const short = String(r.test_label).replace(/\s*\([^()]*\)\s*$/, (m) => (/(Pearson|Spearman|REML|Welch)/.test(m) ? m : ''));
+      const label = slot.analysis?.analysis === 'nonlinear' ? `Nonlinear regression (${short})` : short;
       tests.set(label, [...(tests.get(label) ?? []), s.name]);
       if (r.posthoc_label) posthocs.add(String(r.posthoc_label));
       if (r.effects) effects = true;

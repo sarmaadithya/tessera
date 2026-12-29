@@ -178,7 +178,9 @@ export default function App() {
   const redo = () => { const p = future.current.pop(); if (!p) return; past.current.push(project); lastPush.current = 0; setProject(p); setDirty(true); };
 
   useEffect(() => { const f = (e: Event) => notify((e as CustomEvent<string>).detail); window.addEventListener('tessera-notify', f); return () => window.removeEventListener('tessera-notify', f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const notify = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2600); };
+  const toastTimer = useRef<number | undefined>(undefined);
+  // longer messages stay longer, and each message has its full time
+  const notify = (m: string) => { setToast(m); window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(null), Math.max(2600, m.length * 55)); };
   // what the significance symbols mean is a project setting; edits in the format panel are saved with the project (and undoable)
   setStarScale(project.starScale, false);
   useEffect(() => onStarScale((s) => commit((p) => ({ ...p, starScale: s }))), [commit]);
@@ -431,16 +433,19 @@ export default function App() {
   const [dataW, setDataW, resetDataW] = useStoredSize('tessera.dataW', 420, 220, 1400);
   const [dataH, setDataH, resetDataH] = useStoredSize('tessera.dataH', 300, 140, 1200);
   const [graphH, setGraphH, resetGraphH] = useStoredSize('tessera.graphH', 560, 220, 1600);
-  const addSheetToFigure = (sheetId: string, layoutId?: string, open = true) => {
-    const sh = project.sheets.find((x) => x.id === sheetId);
-    if (!sh) return;
+  const addSheetToFigure = (which: string | string[], layoutId?: string, open = true) => {
+    const list = ([] as string[]).concat(which).map((id) => project.sheets.find((x) => x.id === id)).filter((x): x is Sheet => !!x);
+    if (!list.length) return;
     const target = (layoutId ? layouts.find((l) => l.id === layoutId) : layouts[layouts.length - 1]) ?? newLayout(`Figure ${layouts.length + 1}`);
-    const n = target.items.filter((i) => i.type === 'graph').length;
-    const it = newItem('graph', 6 + (n % 2) * 86, 6 + Math.floor(n / 2) * 70, { sheetId, w: 80 });
-    const next = { ...target, items: [...target.items, it] };
+    const items = [...target.items];
+    for (const sh of list) {
+      const n = items.filter((i) => i.type === 'graph').length;
+      items.push(newItem('graph', 6 + (n % 2) * 86, 6 + Math.floor(n / 2) * 70, { sheetId: sh.id, w: 80 }));
+    }
+    const next = { ...target, items };
     commit((p) => ({ ...p, layouts: (p.layouts ?? []).some((l) => l.id === next.id) ? (p.layouts ?? []).map((l) => (l.id === next.id ? next : l)) : [...(p.layouts ?? []), next] }));
     if (open) { setLayoutId(next.id); setView('layout'); setScreen('project'); }
-    notify(`Added “${sh.name}” to ${next.name}`);
+    notify(list.length === 1 ? `Added “${list[0].name}” to ${next.name}` : `Added ${list.length} graphs to ${next.name}`);
   };
   // with figures already there, ask which one (or a new one) instead of guessing
   const addToFigure = (e?: React.MouseEvent) => {
@@ -618,6 +623,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // Escape closes the dialog on top, as a click beside it does
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const all = document.querySelectorAll('.modal-bg');
+      all[all.length - 1]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    };
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, []);
+
   const icon = (s: Sheet) => kindInfo.find((k) => k.kind === s.data.kind)?.icon ?? '▥';
   const isMac = desktop()?.platform === 'darwin';
   const nAnalyses = (s: Sheet) => allSlots(s).filter((l) => l.analysis).length;
@@ -640,7 +656,7 @@ export default function App() {
     { id: 'baseline', group: 'Analyze', title: 'Remove baseline…', keywords: 'subtract control background baseline ratio', run: () => setProcess('baseline') },
     { id: 'curveop', group: 'Analyze', title: 'Smooth, differentiate or integrate a curve…', keywords: 'smooth moving average derivative slope integral cumulative area', run: () => setProcess('curve') },
     { id: 'transpose', group: 'Analyze', title: 'Transpose (swap rows and columns)…', keywords: 'swap rows columns flip', run: () => setProcess('transpose') },
-    { id: 'outliers', group: 'Analyze', title: 'Identify outliers…', keywords: 'grubbs rout exclude', run: () => setProcess('outliers') },
+    { id: 'outliers', group: 'Analyze', title: 'Identify outliers…', keywords: 'remove find grubbs rout exclude', run: () => setProcess('outliers') },
     { id: 'power', group: 'Analyze', title: 'Power and sample size…', keywords: 'how many animals n sample size power calculation', run: () => setTool('power') },
     { id: 'adjust', group: 'Analyze', title: 'Correct P values across analyses…', keywords: 'holm bonferroni benjamini fdr multiple family', run: () => setTool('adjust') },
     { id: 'acknowledgements', group: 'Help', title: 'Acknowledgements', keywords: 'credits licences open source packages thanks about', run: () => setAckOpen(true) },
@@ -1008,7 +1024,7 @@ export default function App() {
                   {picked.length > 1 && (
                     <div className="pick-bar">
                       <b>{picked.length} selected</b>
-                      <button onClick={() => { picked.forEach((id, i) => addSheetToFigure(id, undefined, i === picked.length - 1)); setPicked([]); }} title="Add them all to the last figure">Add to figure</button>
+                      <button onClick={() => { addSheetToFigure(project.sheets.filter((x) => picked.includes(x.id)).map((x) => x.id)); setPicked([]); }} title="Add them all to the last figure">Add to figure</button>
                       <button className="danger" onClick={() => deleteSheets(picked)}>Delete</button>
                       <button className="link" onClick={() => setPicked([])}>Clear</button>
                     </div>

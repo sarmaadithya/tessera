@@ -66,6 +66,10 @@ export default function ImportDialog({ onCreate, onClose }: { onCreate: (name: s
     try {
       const w = readWorkbook(base64 ? fromBase64(data as string) : new Uint8Array(data as ArrayBuffer));
       if (!w.SheetNames.length || !XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]], { header: 1 }).length) throw new Error('there is nothing in it');
+      // columns of text (animal, group, sex) only have a place in a table of many measures
+      const first = XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]], { header: 1, raw: true, blankrows: false }) as unknown[][];
+      const text = (first[0] ?? []).some((_, j) => first.length > 2 && first.slice(1).filter((r) => typeof r[j] === 'string' && toNum(r[j]) === null).length > first.length / 2);
+      setTarget((t) => (text && t === 'column' ? 'multivar' : t));
       setWb(w); setFile(name); setSheet(w.SheetNames[0]); setErr(null);
     } catch (e) { setWb(null); setErr(`Could not read ${name}: ${(e as Error).message}`); }
   };

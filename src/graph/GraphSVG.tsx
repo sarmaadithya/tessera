@@ -469,7 +469,7 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
       if (it.unitMeans) {
         it.unitMeans.forEach((u, k) => parts.push(<Mk key={`um${k}`} k={`um${k}`} x={cx + (k - (it.unitMeans!.length - 1) / 2) * Math.min(10, w / (it.unitMeans!.length + 1))} y={Y(u.mean)} size={it.size * 1.7} shape="diamond" fill={unitColors[u.unit % unitColors.length]} stroke={INK} />));
       }
-      if ((spec.type === 'dot' || spec.type === 'meanerr' || spec.type === 'lines' || (sheet.data.kind === 'nested' && spec.type !== 'bar')) && Number.isFinite(centre)) {
+      if ((spec.type === 'dot' || spec.type === 'meanerr' || spec.type === 'lines' || (sheet.data.kind === 'nested' && !['bar', 'box', 'violin'].includes(spec.type))) && Number.isFinite(centre)) {
         parts.push(errBar(spec.type === 'lines' ? it.size * 1.5 : w * 0.36, errInk, 'err2'));
         if (spec.type === 'meanerr' || spec.type === 'lines') { const f = it.pointCol ?? color; parts.push(<Mk key="mean" k="mean" x={cx} y={Y(centre)} size={it.size * (spec.type === 'lines' ? 1 : 1.3)} shape={it.shape} fill={f} stroke={own.pointBorder ?? darken(f, 0.4)} />); }
         else { const mw = w * 0.7; parts.push(<line key="mean" x1={cx - mw / 2} x2={cx + mw / 2} y1={Y(centre)} y2={Y(centre)} stroke={INK} strokeWidth={lw * 1.6} />); }
