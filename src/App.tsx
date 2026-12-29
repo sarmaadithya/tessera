@@ -722,6 +722,8 @@ export default function App() {
             if (req.control !== undefined) req.control = idx(req.control);
             if (req.x !== undefined) req.x = ([] as unknown[]).concat(req.x).map(idx);
             if (req.y !== undefined) req.y = idx(req.y);
+            // vs a control column: Dunnett (or a control named) compares each group with it, not every pair
+            if (!req.family && (req.posthoc === 'dunnett' || req.control !== undefined) && ['anova1', 'kruskal', 'rm_anova', 'friedman', 'welch_anova'].includes(req.test)) req.family = 'control';
             if (a.add && target.analysis) updateSheet(target.id, (s) => ({ extra: [...(s.extra ?? []), newSlot(req)] }));
             else changeSlotOf(target.id, req);
             break;
@@ -824,7 +826,7 @@ export default function App() {
     const said: Record<string, string> = {
       list_experiments: 'looked at the list of experiments', get_data: `read the data${on}`, get_results: `read the results${on}`, view_graph: `looked at the graph${on}`,
       get_graph_settings: `read the graph settings${on}`, do: `asked for “${String(args.request ?? '')}”${exp ? ` on “${exp}”` : ''}`,
-      change_graph: `changed the graph${on}: ${Object.keys((args.settings as object) ?? {}).join(', ')}`, set_analysis: `chose the analysis${on}: ${String((args.analysis as AnalysisRequest | undefined)?.test ?? '')}`,
+      change_graph: `changed the graph${on}: ${Object.keys((args.settings as object) ?? {}).join(', ')}`, set_analysis: `chose the analysis${on}: ${testTitle((args.analysis as AnalysisRequest | undefined)?.test)}${(args.analysis as AnalysisRequest | undefined)?.posthoc ? ` (${String((args.analysis as AnalysisRequest).posthoc)})` : ''}`,
       create_experiment: `created the experiment “${String(args.name ?? '')}”`, set_data: `replaced the data${on}`, select_experiment: `showed “${exp}”`,
       export_graph: `saved the graph${on} to ${String(args.file ?? '')}`, undo: 'undid the last change'
     };
