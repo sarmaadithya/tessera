@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('tessera', {
   agentState: () => ipcRenderer.invoke('agent:state'),
   agentSet: (o) => ipcRenderer.invoke('agent:set', o),
   agentAddClaude: () => ipcRenderer.invoke('agent:add-claude'),
+  agentAddChatGPT: () => ipcRenderer.invoke('agent:add-chatgpt'),
   onAgentCall: (cb) => ipcRenderer.on('agent:call', (_e, c) => cb(c)),
   onAgentState: (cb) => ipcRenderer.on('agent:state', (_e, s) => cb(s)),
   agentReply: (id, r) => ipcRenderer.send('agent:reply', id, r),

@@ -246,8 +246,12 @@ for (k in seq_along(cats)) p <- p + seg(cat_x[k], xy, cat_x[k], xy + ${n(g.tickL
     out.push(`
 # ---- significance, as Tessera placed it ---------------------------------------
 `);
-    for (const b of g.brackets) out.push(`p <- p + seg(left + ${n(b.x1)}, ${n(g.top + b.y + b.tip)}, left + ${n(b.x1)}, ${n(g.top + b.y)}, width = ${n(b.lw)}) + seg(left + ${n(b.x1)}, ${n(g.top + b.y)}, left + ${n(b.x2)}, ${n(g.top + b.y)}, width = ${n(b.lw)}) + seg(left + ${n(b.x2)}, ${n(g.top + b.y)}, left + ${n(b.x2)}, ${n(g.top + b.y + b.tip)}, width = ${n(b.lw)}) +
-  label(left + ${n((b.x1 + b.x2) / 2)}, ${n(g.top + b.y - b.gap)}, ${ql(b.label)}, size = ${n(b.size)}, face = ${q(b.bold ? 'bold' : 'plain')}, vjust = 0)\n`);
+    for (const b of g.brackets) {
+      const x1 = `left + ${n(b.x1)}`, x2 = `left + ${n(b.x2)}`, y = n(g.top + b.y), yt = n(g.top + b.y + b.tip), w = n(b.lw);
+      // a comparison at one X position (points joined by lines) has a label but no bracket
+      const line = b.x2 - b.x1 > 2 ? `seg(${x1}, ${yt}, ${x1}, ${y}, width = ${w}) + seg(${x1}, ${y}, ${x2}, ${y}, width = ${w}) + seg(${x2}, ${y}, ${x2}, ${yt}, width = ${w}) +\n  ` : '';
+      out.push(`p <- p + ${line}label(left + ${n((b.x1 + b.x2) / 2)}, ${n(g.top + b.y - b.gap)}, ${ql(b.label)}, size = ${n(b.size)}, face = ${q(b.bold ? 'bold' : 'plain')}, vjust = 0)\n`);
+    }
     for (const m of g.marks) out.push(`p <- p + label(left + ${n(m.x)}, ${n(g.top + m.y)}, ${ql(m.label)}, size = ${n(m.size)}, face = ${q(m.bold ? 'bold' : 'plain')})\n`);
     for (const l of g.letters) out.push(`p <- p + label(left + ${n(l.x)}, ${n(g.top + l.y)}, ${ql(l.text)}, size = fs * 1.05, face = "bold", vjust = 0)\n`);
   }

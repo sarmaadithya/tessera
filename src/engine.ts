@@ -32,7 +32,7 @@ interface DesktopApi {
   agentReply?: (id: number, reply: { ok: boolean; content?: unknown[]; error?: string }) => void;
 }
 
-export interface AgentState { on: boolean; port: number; url: string; token: string; clients: number; error?: string; claudeDesktop?: string; claudeCode?: string; generic?: string; configPath?: string }
+export interface AgentState { on: boolean; port: number; url: string; token: string; clients: number; error?: string; claudeDesktop?: string; claudeCode?: string; codex?: string; stdio?: { command: string; args: string[]; env: Record<string, string> }; generic?: string; configPath?: string }
 
 declare global {
   interface Window { tessera?: DesktopApi }

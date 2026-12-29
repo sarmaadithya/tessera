@@ -6,7 +6,7 @@ Tessera is private by design. Your data stays on your computer.
 
 **No built-in AI.** Tessera doesn't use AI or machine learning, and it doesn't send anything to an AI service. Statistics are computed by R, running inside the app on your computer. The command bar ("Tell Tessera what to do…") works with a fixed set of written rules that run in the app, so what you type is matched locally and goes nowhere.
 
-**The optional agent connection.** You can let an AI assistant that you already use on your computer (for example Claude Desktop or Claude Code) work in Tessera. This is off until you switch it on (**Connect an agent**, in the console or the ⋯ menu), and you can switch it off again at any time. While it is on:
+**The optional agent connection.** You can let an AI assistant that you already use on your computer (for example Claude Desktop or the ChatGPT desktop app) work in Tessera. This is off until you switch it on (**Connect an agent**, in the console or the ⋯ menu), and you can switch it off again at any time. While it is on:
 
 - Tessera opens a connection that only programs on your own computer can reach (address 127.0.0.1), and only with a secret key that Tessera makes for you. Web pages cannot use it.
 - An agent you connect can read your experiments, data and results, run R code in the console (which, like any R, can read and write files on your computer), and change graphs and analyses. Everything it does is shown in the console, and you can undo its changes.

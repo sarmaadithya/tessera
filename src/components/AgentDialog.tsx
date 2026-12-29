@@ -5,7 +5,7 @@ import { desktop, type AgentState } from '../engine';
 
 export default function AgentDialog({ state, onChange, onClose }: { state: AgentState | null; onChange: (s: AgentState) => void; onClose: () => void }) {
   const d = desktop();
-  const [tab, setTab] = useState<'desktop' | 'code' | 'other'>('desktop');
+  const [tab, setTab] = useState<'desktop' | 'code' | 'chatgpt' | 'other'>('desktop');
   const [copied, setCopied] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -16,6 +16,11 @@ export default function AgentDialog({ state, onChange, onClose }: { state: Agent
     const r = await (d as any)?.agentAddClaude?.();
     setMsg(r?.ok ? 'Added. Quit Claude Desktop completely and open it again, then ask it something like “What experiments are open in Tessera?”' : r?.error ?? 'Could not change the Claude Desktop settings');
   };
+  const addToChatGPT = async () => {
+    setMsg(null);
+    const r = await (d as any)?.agentAddChatGPT?.();
+    setMsg(r?.ok ? 'Added. Quit the ChatGPT app completely and open it again, then ask it something like “What experiments are open in Tessera?”' : r?.error ?? 'Could not change the ChatGPT settings');
+  };
   if (!d?.agentState) return (
     <div className="modal-bg" onClick={onClose}><div className="modal agent-dialog" onClick={(e) => e.stopPropagation()}>
       <h3>Connect an AI agent</h3><p>Agents can connect to the desktop app only. Download Tessera for Mac or Windows to use this.</p>
@@ -23,12 +28,12 @@ export default function AgentDialog({ state, onChange, onClose }: { state: Agent
     </div></div>
   );
   const on = !!state?.on;
-  const snippet = tab === 'desktop' ? state?.claudeDesktop : tab === 'code' ? state?.claudeCode : state?.generic;
+  const snippet = tab === 'desktop' ? state?.claudeDesktop : tab === 'code' ? state?.claudeCode : tab === 'chatgpt' ? state?.codex : state?.generic;
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="modal agent-dialog" onClick={(e) => e.stopPropagation()}>
         <h3>Connect an AI agent</h3>
-        <p>Tessera has no AI in it. If you already use an AI assistant on this computer, such as Claude Desktop, Claude Code or Cursor, you can let it work in Tessera for you: read your experiments, run R in the console, choose analyses, change graphs and save figures.</p>
+        <p>Tessera has no AI in it. If you already use an AI assistant on this computer, such as Claude Desktop, ChatGPT or Cursor, you can let it work in Tessera for you: read your experiments, run R in the console, choose analyses, change graphs and save figures.</p>
         <div className="agent-privacy">
           <b>Before you switch this on</b>
           <p>Whatever the agent reads, including your data and results, goes to the company that runs the agent. Tessera itself still sends nothing anywhere.</p>
@@ -41,12 +46,16 @@ export default function AgentDialog({ state, onChange, onClose }: { state: Agent
         {state?.error && <p className="error small">{state.error}</p>}
         {on && <>
           <div className="segmented agent-tabs">
-            <button className={tab === 'desktop' ? 'on' : ''} onClick={() => setTab('desktop')}>Claude Desktop</button>
+            <button className={tab === 'desktop' ? 'on' : ''} onClick={() => { setTab('desktop'); setMsg(null); }}>Claude Desktop</button>
             <button className={tab === 'code' ? 'on' : ''} onClick={() => setTab('code')}>Claude Code</button>
+            <button className={tab === 'chatgpt' ? 'on' : ''} onClick={() => { setTab('chatgpt'); setMsg(null); }}>ChatGPT</button>
             <button className={tab === 'other' ? 'on' : ''} onClick={() => setTab('other')}>Other agents</button>
           </div>
           {tab === 'desktop' && <p className="small">Click the button to add Tessera to Claude Desktop’s settings, then quit Claude Desktop and open it again. Or copy the settings below into Claude Desktop’s <i>Settings, Developer, Edit Config</i>.</p>}
           {tab === 'code' && <p className="small">Paste this command into a terminal once. Claude Code then finds Tessera in every project.</p>}
+          {tab === 'chatgpt' && <p className="small">For the ChatGPT desktop app and Codex, which share their settings. Click the button, then quit ChatGPT and open it again. ChatGPT in a web browser or on a phone cannot reach Tessera.</p>}
+          {tab === 'chatgpt' && <div className="agent-row"><button className="primary" onClick={addToChatGPT}>Add Tessera to ChatGPT</button>{msg && <span className="small">{msg}</span>}</div>}
+          {tab === 'chatgpt' && <p className="small">By hand: in ChatGPT, open <i>Settings, MCP servers, Add server</i>, choose <i>STDIO</i> and fill in the values below. Or paste the text below into the file <code>~/.codex/config.toml</code>.</p>}
           {tab === 'other' && <p className="small">Tessera speaks MCP (the Model Context Protocol) over HTTP. Give your agent this address and key.</p>}
           {tab === 'desktop' && <div className="agent-row"><button className="primary" onClick={addToClaude}>Add Tessera to Claude Desktop</button>{msg && <span className="small">{msg}</span>}</div>}
           <div className="agent-snippet"><pre>{snippet}</pre><button onClick={() => copy(tab, snippet)}>{copied === tab ? 'Copied' : 'Copy'}</button></div>

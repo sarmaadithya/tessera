@@ -50,6 +50,8 @@ import type { FigureLayout } from './model/layout';
 import { newItem, newLayout } from './model/layout';
 import { CodeModeContext, useCodeModeState } from './components/CodeBox';
 
+const GUIDE_URL = 'https://github.com/sarmaadithya/tessera/blob/main/docs/USER_GUIDE.md';
+
 const blankProject = (): Project => ({ format: 'tessera', version: 1, sheets: sampleProject().map((x) => ({ ...x, example: true })), layouts: [] });
 
 /** Adds experiments to a project. Example experiments nobody has touched are taken out first, so imports and new
@@ -611,7 +613,7 @@ export default function App() {
     { id: 'acknowledgements', group: 'Help', title: 'Acknowledgements', keywords: 'credits licences open source packages thanks about', run: () => setAckOpen(true) },
     { id: 'methods', group: 'Analyze', title: 'Write the methods paragraph', keywords: 'statistics section manuscript text', run: () => setTool('methods') },
     { id: 'rconsole', group: 'Analyze', title: 'R console: run my own R code', keywords: 'script code r lme4 custom console terminal repl', run: () => setConsoleOpen(true) },
-    { id: 'agent', group: 'Analyze', title: 'Connect an AI agent…', keywords: 'ai agent claude mcp assistant chatgpt cursor connect llm', run: () => setAgentOpen(true) },
+    { id: 'agent', group: 'Analyze', title: 'Connect an AI agent…', keywords: 'ai agent claude mcp assistant chatgpt openai codex cursor connect llm', run: () => setAgentOpen(true) },
     { id: 'notes', group: 'Go to', title: 'Notes for this experiment', keywords: 'lab notebook comments protocol', run: () => setNotesOpen(true) },
     { id: 'share', group: 'File', title: 'Share as a read-only web page (HTML)…', keywords: 'send collaborator export html', run: () => doShare() },
     { id: 'dark', group: 'View', title: theme === 'dark' ? 'Light appearance' : 'Dark appearance', keywords: 'dark mode theme night', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
@@ -637,6 +639,7 @@ export default function App() {
     { id: 'import', group: 'File', title: 'Import CSV or Excel…', keywords: 'data spreadsheet xlsx', run: () => setImportOpen(true) },
     { id: 'v-split', group: 'View', title: 'Show data and graph side by side', keywords: 'layout pane beside', run: () => { setPaneExact('split'); setLayoutId(null); } },
     { id: 'v-stack', group: 'View', title: 'Show the graph below the table', keywords: 'layout pane under stacked vertical', run: () => { setPaneExact('stack'); setLayoutId(null); } },
+    { id: 'guide', group: 'Help', title: 'User guide (opens in your browser)', keywords: 'help manual documentation how to every graph', run: () => { window.open(GUIDE_URL, '_blank'); } },
     { id: 'tour', group: 'Help', title: 'Quick tour of Tessera', keywords: 'help intro tutorial how guide onboarding', run: () => setTourOn(true) },
     { id: 'video', group: 'Help', title: 'Watch the intro video', keywords: 'help intro tutorial video how paste transpose', run: () => setVideoOpen('intro') },
     { id: 'video-r', group: 'Help', title: 'Watch the R code video', keywords: 'help video r code reproduce script export reproducible', run: () => setVideoOpen('r') },
@@ -939,6 +942,7 @@ export default function App() {
                   <button onClick={() => { setMore(false); addToFigure(); }}>Add this graph to a figure</button>
                   <button onClick={() => { setMore(false); addLayout(); }}>New figure</button>
                   <div className="dm-sec">About</div>
+                  <button onClick={() => { setMore(false); window.open(GUIDE_URL, '_blank'); }}>User guide</button>
                   <button onClick={() => { setMore(false); setTourOn(true); }}>Quick tour</button>
                   <button onClick={() => { setMore(false); setVideoOpen('intro'); }}>Intro video</button>
                   <button onClick={() => { setMore(false); setVideoOpen('r'); }}>R code video</button>

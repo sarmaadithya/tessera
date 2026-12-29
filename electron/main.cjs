@@ -174,6 +174,7 @@ if (process.platform !== 'darwin' && !process.env.TESSERA_SMOKE_OUT) {
   });
 }
 
+const GUIDE_URL = 'https://github.com/sarmaadithya/tessera/blob/main/docs/USER_GUIDE.md';
 function buildMenu() {
   const send = (a) => () => win && win.webContents.send('menu', a);
   const template = [
@@ -240,6 +241,7 @@ function buildMenu() {
     ] },
     { role: 'windowMenu' },
     { role: 'help', submenu: [
+      { label: 'User Guide', click: () => shell.openExternal(GUIDE_URL) },
       { label: 'Quick Tour of Tessera', click: send('tour') },
       { label: 'Check for Updates…', click: () => checkForUpdates(true) },
       { label: 'Watch the Intro Video', click: send('video') },
@@ -409,6 +411,7 @@ ipcMain.handle('console:write-export', async (_e, { path: p, base64, svg, widthP
 
 // ---------------------------------------------------------------- agent connection (optional, off by default)
 const { createAgentServer } = require('./agent.cjs');
+const { codexBlock, withCodexBlock } = require('./codex-config.cjs');
 const agentTools = require(path.join(engineDir, 'agent-tools.cjs'));
 const pendingAgent = new Map();
 let agentSeq = 0;
@@ -446,6 +449,8 @@ function agentState() {
     on, port, url, token, clients: on ? agentServer.clients() : 0, error: agentError || undefined,
     claudeDesktop: JSON.stringify({ mcpServers: { tessera: desktopEntry } }, null, 2),
     claudeCode: `claude mcp add --scope user --transport http tessera ${url} --header ${q(`Authorization: Bearer ${token}`)}`,
+    codex: codexBlock(desktopEntry),
+    stdio: { command: desktopEntry.command, args: desktopEntry.args, env: desktopEntry.env },
     generic: `Address: ${url}\nTransport: Streamable HTTP (JSON-RPC over POST)\nHeader: Authorization: Bearer ${token}\n\nFor agents that start tools as a program:\n${JSON.stringify(desktopEntry, null, 2)}`,
     configPath: claudeConfigPath()
   };
@@ -466,6 +471,17 @@ ipcMain.handle('agent:set', async (_e, { on, newToken }) => {
   writeSettings({ agentOn: !!on });
   if (on) await startAgent(); else agentServer.stop();
   const st = agentState(); sendAgentState(); return st;
+});
+// "Add Tessera to ChatGPT": the settings file shared by the ChatGPT desktop app and Codex (keeping a copy of the old one)
+ipcMain.handle('agent:add-chatgpt', async () => {
+  try {
+    const dir = process.env.CODEX_HOME || path.join(app.getPath('home'), '.codex'), f = path.join(dir, 'config.toml');
+    if (!fs.existsSync(dir)) return { ok: false, error: 'No ChatGPT or Codex settings were found on this computer. Open the ChatGPT desktop app once and try again, or add Tessera by hand with the steps below.' };
+    const old = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
+    if (old) fs.writeFileSync(f + '.before-tessera', old);
+    fs.writeFileSync(f, withCodexBlock(old, agentState().codex));
+    return { ok: true, path: f };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
 });
 // "Add Tessera to Claude Desktop": put Tessera into Claude Desktop's own settings file (keeping a copy of the old one)
 ipcMain.handle('agent:add-claude', async () => {

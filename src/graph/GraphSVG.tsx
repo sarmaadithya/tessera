@@ -228,8 +228,11 @@ function columnModel(sheet: Sheet) {
   // become symbols above the columns, and the main analysis can instead be shown as compact letters.
   const brackets: Bracket[] = [];
   const marks: ColMark[] = [];
+  // in horizontal graphs a label sits beside its bracket, so stacked brackets need room for the label's width
+  const hzLabel = hz ? ((spec.sigStyle === 'both' ? 5.6 : spec.sigStyle === 'p' ? 3.8 : 2.4) * spec.fontSize * (spec.bracket?.font ?? 1) + 10) / plotH * range0 * 1.15 : 0;
   let letters: Record<string, string> | null = null;
   const step = range0 * 0.085 * (spec.bracket?.gap ?? 1);
+  const stackStep = Math.max(step, hzLabel * (spec.bracket?.gap ?? 1));
   const layers = stack || spec.type === 'raster' ? [] : allSlots(sheet).filter((l) => l.mark.show && l.result && !l.resultError);
   const mainLayer = layers.find((l) => l.id === MAIN);
   if (mainLayer && spec.sigMode === 'letters' && Array.isArray(mainLayer.result.cld)) {
@@ -285,11 +288,11 @@ function columnModel(sheet: Sheet) {
   for (const b of list) {
     let y = b.base;
     let moved = true;
-    while (moved) { moved = false; for (const q of brackets) if (q.x1 < b.x2 - 1 && q.x2 > b.x1 + 1 && Math.abs(q.y! - y) < step * 0.99) { y = q.y! + step; moved = true; } }
+    while (moved) { moved = false; for (const q of brackets) if (q.x1 < b.x2 - 1 && q.x2 > b.x1 + 1 && Math.abs(q.y! - y) < stackStep * 0.99) { y = q.y! + stackStep; moved = true; } }
     // a bracket the user dragged keeps its own height; the others still stack around it
     b.y = y + (spec.sigShift?.[b.key] ?? 0) * range0;
     brackets.push(b);
-    hi = Math.max(hi, b.y + step * 0.55);
+    hi = Math.max(hi, b.y + Math.max(step * 0.55, hzLabel * 0.8));
   }
   if (spec.valueLabels !== 'none') hi += range0 * 0.08;
   if (stack === 'percent') { lo = 0; hi = Math.max(hi, 100); }
@@ -539,13 +542,13 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
           const tip = bs.tip ?? Math.max(4, spec.fontSize * 0.4);
           const isStars = isSymbolic(b.label);
           const fsz = (isStars ? spec.fontSize * 1.15 : spec.fontSize * 0.85) * (bs.font ?? 1);
-          const inset = Math.min(bs.inset ?? 0, (b.x2 - b.x1) / 2 - 1);
+          const inset = Math.min(bs.inset ?? 0, Math.max(0, (b.x2 - b.x1) / 2 - 1));
           const x1 = b.x1 + inset, x2 = b.x2 - inset;
           const tx = (b.x1 + b.x2) / 2, ty = by - (bs.labelGap ?? (isStars ? 1 : 4));
           return (
             <g key={i} stroke={INK} strokeWidth={lw * 0.9 * (bs.width ?? 1)} fill="none" onPointerDown={sigDragStart(b.key)} style={interactive && onNoteMove ? { cursor: 'ns-resize' } : undefined}>
               {interactive && onNoteMove && <path d={`M${x1},${by}H${x2}`} stroke="transparent" strokeWidth={10} />}
-              <path d={`M${x1},${by + tip}V${by}H${x2}V${by + tip}`} />
+              {x2 - x1 > 2 && <path d={`M${x1},${by + tip}V${by}H${x2}V${by + tip}`} />}
               <text x={tx} y={hz ? by - (bs.labelGap ?? 4) : ty} textAnchor={hz ? 'start' : 'middle'} dominantBaseline={hz ? 'middle' : undefined} stroke="none" fill={INK} fontSize={fsz} fontWeight={isStars ? 700 : 400} transform={up(tx, by - 4)}>{b.label}</text>
             </g>
           );
@@ -681,7 +684,7 @@ export function columnGeometry(raw: Sheet): ColumnGeometry {
   });
   const bs = spec.bracket ?? {};
   const isSym = (t: string) => /^[^\sA-Za-z0-9=<>.]+$/.test(t);
-  const brackets = M.brackets.map((b) => { const sym = isSym(b.label); const inset = Math.min(bs.inset ?? 0, (b.x2 - b.x1) / 2 - 1);
+  const brackets = M.brackets.map((b) => { const sym = isSym(b.label); const inset = Math.min(bs.inset ?? 0, Math.max(0, (b.x2 - b.x1) / 2 - 1));
     return { x1: b.x1 + inset, x2: b.x2 - inset, y: Y(M.iT(b.y!)), label: b.label, tip: bs.tip ?? Math.max(4, spec.fontSize * 0.4), size: (sym ? spec.fontSize * 1.15 : spec.fontSize * 0.85) * (bs.font ?? 1), bold: sym, lw: lw * 0.9 * (bs.width ?? 1), gap: bs.labelGap ?? (sym ? 1 : 4) }; });
   const marks = M.marks.map((m) => { const sym = isSym(m.label); return { x: m.x, y: Y(M.iT(m.y)), label: m.label, size: (sym ? spec.fontSize * 1.1 : spec.fontSize * 0.85) * (bs.font ?? 1), bold: sym }; });
   const letters = M.letters ? items.map((it, i) => { const t = M.letters![it.name]; if (!t) return null; const { c } = centreAndError(it.s, spec.errorBar); const top = Number.isFinite(M.tops[i]) ? Y(M.iT(M.tops[i])) : Y(c); return { x: it.cx, y: top - (spec.valueLabels !== 'none' ? 20 : 7), text: t }; }).filter((x): x is { x: number; y: number; text: string } => !!x) : [];

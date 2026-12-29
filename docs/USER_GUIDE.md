@@ -1,101 +1,607 @@
 # Tessera user guide
 
-Tessera keeps each **experiment** together: a data table, its analyses and its graphs. Experiments are listed in the sidebar of a project (a `.tessera` file); **figures** combine graphs from any experiment into a multi-panel page.
+This guide explains how to make every kind of graph, run every kind of analysis, export your work, build figures, use R and connect an AI agent.
 
 ![An experiment: data table, graph and results](images/experiment.png)
 
-**New to Tessera?** Take the **Quick Tour** (it starts the first time you open an experiment, and is under **Help** any time) or watch the [short intro video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4) and the [R code video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4).
+On Windows, use **Ctrl** where this guide says **⌘**, **Shift** for **⇧** and **Alt** for **⌥**. The **⋯** button is at the top right of the window.
 
-## 1. Start
+## Contents
 
-- **New experiment** (+ in the sidebar): choose a table type. Each type shows a sketch and sample data.
-- **Explore**, on the home screen, opens example experiments for every table type.
-- **Open…** opens a `.tessera` project. Projects are autosaved, and unsaved work can be recovered after a crash.
-- **Reorder experiments** by dragging them up or down in the sidebar.
+1. [Your first graph in two minutes](#1-your-first-graph-in-two-minutes)
+2. [How Tessera is organised](#2-how-tessera-is-organised)
+3. [Which table do I need?](#3-which-table-do-i-need)
+4. [Entering data](#4-entering-data)
+5. [Making every kind of graph](#5-making-every-kind-of-graph)
+6. [Formatting a graph](#6-formatting-a-graph)
+7. [Statistics](#7-statistics)
+8. [Significance stars and brackets](#8-significance-stars-and-brackets)
+9. [Changing and checking your data](#9-changing-and-checking-your-data)
+10. [Exporting and sharing](#10-exporting-and-sharing)
+11. [Building a figure](#11-building-a-figure)
+12. [The R code behind everything](#12-the-r-code-behind-everything)
+13. [The R console](#13-the-r-console)
+14. [Connecting an AI agent](#14-connecting-an-ai-agent-optional)
+15. [Typing what you want](#15-typing-what-you-want)
+16. [Keyboard shortcuts](#16-keyboard-shortcuts)
+17. [Updates, appearance and privacy](#17-updates-appearance-and-privacy)
+18. [When something doesn't work](#18-when-something-doesnt-work)
 
-## 2. Data tables
+---
 
-| Table | Use it for |
+## 1. Your first graph in two minutes
+
+1. Open Tessera. On the home screen, tick **with example data** and click **Compare several groups**.
+2. You see a table, a graph with significance brackets, and a result card. Change a number in the table: the graph and the statistics update.
+3. Click a bar or a group of points. The **Format** panel opens with its colour, size and shape.
+4. Click **Graph type**, choose another one and click **OK**.
+5. Click **Export**, then **PDF**.
+
+With your own data: click **Start from scratch**, choose **Compare groups**, copy your columns in Excel (with the group names in the first row), click the first cell and press ⌘V. Then click the test marked **Suggested** under the graph.
+
+You can also take the **Quick Tour** (in the **Help** menu), or watch the [intro video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4) and the [R code video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4).
+
+## 2. How Tessera is organised
+
+| Part | What it is |
 |---|---|
-| Groups | groups to compare (one value per subject per group) |
-| Two factors | two factors: rows (e.g. days) × data sets (e.g. genotypes), with replicates (subcolumns) |
-| Along an axis | curves: dose-response, time courses, standard curves |
-| Counts | counts in categories |
-| Time to event | survival or latency, with censoring |
-| Shares of a whole | fractions of a total |
-| Many measures | one row per subject, many measured variables (regression, PCA, clustering) |
-| Samples per animal | subjects within groups (e.g. cells within animals) |
+| **Project** | One file (`.tessera`) with everything in it. Save with ⌘S. |
+| **Experiment** | One data table with its analyses, graphs and notes. Experiments are listed in the sidebar; drag them to change the order. |
+| **Graph** | One table can have several graphs. Click **＋** beside the graph's name above the graph to add one, and double-click a name to rename it. |
+| **Result card** | One analysis of the table. A table can have several. |
+| **Figure** | A page that combines graphs from any experiment with images and text. |
 
-**Entering data**
-- Type values in, or paste them from Excel (⌘V / Ctrl+V in the first cell). Numbers with a decimal comma (4,5 or 1.234,5) are read correctly.
-- **Paste transposed** (⇧⌘V / Ctrl+Shift+V, or right-click a cell) turns copied rows into columns. Tick **Transpose when pasting** to always do this.
-- Drag across cells to select a block, then clear, exclude, copy or fill it.
-- **Right-click** a value (two-finger click on a Mac) to cut, copy, paste, paste transposed, clear, or **exclude** it from graphs and analyses without deleting it (⌘E / Ctrl+E).
-- **Import** CSV or Excel files, optionally **linked** so the table updates when the file changes.
-- **Calculated columns** use formulas such as `= B / A * 100`, `= [Weight (g)] / 1000` or `= B - COLMEAN(B)`. Dates work on the X axis.
+**The home screen** (⇧⌘H) has ready-made starting points, your recent projects, **Open…**, **Import a spreadsheet…** and **Explore the example project**, which holds nine example experiments. You can also drop a file onto it.
 
-**Matching.** In Two factors tables, the k-th replicate (subcolumn) is the same subject in every row. Repeated-measures and paired tests rely on this, so keep each animal in the same subcolumn.
+**Layout.** The buttons at the top right (⌘1 to ⌘4) show the table beside the graph, only the table, only the graph and results, or the graph below the table.
 
-## 3. Analyses
+**Notes** (⇧⌘N) keeps a lab-notebook text with each experiment.
 
-Under the graph, the **Add an analysis** card suggests tests for this table. The best guess is marked **Suggested**, with the reason. Nothing runs until you click.
+**Undo.** ⌘Z undoes any change, and ⇧⌘Z brings it back. If Tessera closes unexpectedly, the home screen offers **Continue where you left off**.
 
-Each analysis shows:
-- a **plain-language summary** ("The groups differ"), then the full results under **Details & settings**;
-- the **R code** that reproduces it (Code mode shows it everywhere);
-- checks: normality of the groups, and for ANOVAs the **normality of the residuals** with a **QQ plot**, plus equal variances and sphericity.
+## 3. Which table do I need?
 
-**A table can have several analyses**, for example a repeated-measures ANOVA plus its nonparametric check (Friedman or ART ANOVA). Each analysis can put its own symbols on the graph, or stay hidden. **Drag** a result card by its ⠿ handle, or right-click it, to change the order, e.g. to show the normality tests before the ANOVA.
+Click **+** in the sidebar (or press ⌘N) and choose what your experiment looks like. The table decides which graphs and tests you can use.
 
-**Two factors tables with one row or one column** behave like Groups tables. A 1-row table with Stable and Moving columns can run a paired t test; a 1-column table with Day 1…5 rows can run a repeated-measures ANOVA or one-sample tests per day.
+| Your experiment | Choose | How to fill in the table |
+|---|---|---|
+| Two or more groups, one value per subject | **Compare groups** (Groups) | Each column is a group and each value is a subject. If the same subjects are in every column, each row is one subject. |
+| Two things vary, e.g. day and genotype | **Two factors** | One factor is the rows, the other the columns. Replicates go side by side in each cell. |
+| A measurement along time, dose or distance | **Something along an axis** (Along an axis) | X in the first column, then Y values for each data set, with replicates side by side. |
+| How many subjects had each outcome | **Counts of outcomes** (Counts) | Each row is a group and each column an outcome. Enter counts, not percentages. |
+| Time until something happens | **Time until an event** (Time to event) | One row per subject: the time in the first column, then **1** (it happened) or **0** (it had not happened yet) in the column of the subject's group. |
+| Parts of one total | **Shares of a whole** | One row per category with its amount. |
+| Several cells, slices or fields per animal | **Several samples per animal** (Samples per animal) | Each group has one column per animal, with that animal's samples below each other. |
+| Many variables per subject | **Many measures per animal** (Many measures) | One row per subject and one column per variable. |
 
-**Multiple t tests per row.** Choose which pairs of data sets to compare, e.g. Stable vs Moving for every group. **Pair by name** finds the pairs automatically.
+In the same window you can choose:
 
-**Models.** The model builder sets up linear and generalised linear (mixed) models step by step: outcome, factors, random effects, family. It shows the formula it builds.
+- **Empty, ready for my data** or **With example data**.
+- For groups, what your values are: **Individual values**, **Paired** (one animal per row), or **Already averaged** (you only have the mean, the SD or SEM, and N).
+- For Two factors and axis tables, the number of **replicates**. For Two factors, also whether **the same animals** were measured in every row.
 
-See [STATISTICS.md](STATISTICS.md) for every test and the R behind it.
+> **Repeated measurements.** In a Groups table, keep each subject in the same **row**. In a Two factors table, keep each subject in the same **replicate column** (A:1, A:2, …) in every row. Paired and repeated-measures tests match subjects by these positions.
 
-## 4. Graphs
+## 4. Entering data
 
-- **Graph type** changes how the table is drawn, with a live preview. One table can have several graphs (**Graph 1 +**).
-- **Click anything** on the graph to format it: a data set, an axis, a title, a bracket, a single point. Click a bar once to select its data set, and again to format **just that bar** (its own colour, border, pattern such as hatching, outline, and point colour, shape and size).
-- **Right-click** (two-finger click) any part of the graph for its options: colours, patterns, hide a data set, **Add text here**, change the graph type, copy or export.
-- **Add text** opens a text box ready for typing; drag it to move it, double-click to retype, press Delete to remove it.
-- **Drag** labels, brackets and legends. Double-click text to edit it.
-- **Format** holds everything in one place: colours and palettes (including colour-blind-safe ones), points, error bars, axes (log, breaks, ranges), fonts and sizes in cm.
-- **Significance** comes from the analyses:
-  - Set what * to **** mean (default * P ≤ 0.05 … **** P ≤ 0.0001) and whether multiple comparisons use the adjusted P.
-  - Tests against a value use # and comparisons between groups use *, by default.
-  - **Add the key to the graph** places a legend for the symbols.
-- **Before-after graphs** join each subject's values with a line. Choose **Before-after with group mean** under **Graph type** to add each group's mean and error bar; in **Format** you can put them beside the points or on them, choose SEM, SD or 95% CI, and separate points of nearly equal value.
-- **Export** as PDF, SVG, PNG or TIFF, or copy the graph to paste into slides. Each export also saves two files next to the picture (switch this off in the Export menu), so anyone can reproduce the graph in R without Tessera:
-  - **the data** as a CSV file (`<name> - Tessera data.csv`): the whole table as you entered it, which also opens in Excel;
-  - **an R script** (`<name>.R`) that reads that file, repeats the statistics and draws the graph with ggplot2. Keep the two together in one folder. Values you excluded in Tessera are still in the data file; the script leaves them out in lines you can see, such as `d[3, "KO"] <- NA  # excluded, was 9.1`. If the data file is changed later, the script warns you.
-- The table can sit beside the graph or **above it** (the layout buttons at the top right, ⌘1–⌘4).
+**Type or paste.** Copy cells in Excel, click a cell in Tessera and press ⌘V. A first row with names becomes the column names. Numbers with a decimal comma (4,5) are read correctly.
 
-## 5. Figures
+**Rows and columns the wrong way round?** Use ⇧⌘V (**Paste transposed**). To always paste this way, right-click a cell and tick **Always transpose when pasting**.
+
+**Import a file.** Press ⌘I and choose a CSV, TSV or Excel file and the kind of table. Tick **Keep linked to the file** to have Tessera update the table, graph and analyses whenever the file changes.
+
+**Add columns and rows** with **＋ Group**, **＋ Row** or **＋ Column** at the edge of the table. In Many measures tables, **＋ Text column** adds a column with words, such as the group or the animal's name.
+
+**Work on a block.** Drag across cells (or ⇧-click) to select them. A small bar then offers **Clear**, **Exclude**, **Copy** and **Fill**.
+
+**Leave a value out.** Select it and press ⌘E. An excluded value stays in the table, but graphs and analyses ignore it. Press ⌘E again to bring it back.
+
+**Calculated columns.** Click **＋ Calculated** in a Groups or Many measures table and type a formula:
+
+| Formula | What it gives |
+|---|---|
+| `= B / A * 100` | column B as a percentage of column A |
+| `= [Weight (g)] / 1000` | a column by its name, in square brackets |
+| `= B - COLMEAN(B)` | each value minus the column's mean (also `COLSD`, `COLSEM`, `COLMEDIAN`, `COLSUM`, `COLMIN`, `COLMAX`, `COLN`) |
+| `= IF([Group] = "Drug", B, NA)` | only the values of one group |
+| `= B - MEANIF(B, [Group], "Vehicle")` | each value minus the mean of the vehicle group |
+| `= B - LAG(B)` | the change from the row above |
+
+`LOG`, `LN`, `SQRT`, `ABS`, `ROUND`, `RANK` and `CUMSUM` also work.
+
+**Dates and times on X.** In an axis table, set **X is** to numbers, dates, times of day or durations. Dates are analysed as days since **Day 0**, and times as hours.
+
+## 5. Making every kind of graph
+
+Every graph starts the same way: make the right table (see [section 3](#3-which-table-do-i-need)), enter your data, and then choose how it looks.
+
+- For **Groups** and **Two factors** tables, click **Graph type** above the graph. Choose a tab, click a graph, look at the preview and click **OK**. Where it applies, **Plot** sets the error bars: SD, SEM, 95% CI, range, median with interquartile range, or mean only.
+- For **the other tables**, the graph follows from the table and its analysis. Change how it looks in **Format**, under **Appearance**.
+- You can also press ⌘K and type the graph's name, such as `violin` or `heat map`.
+
+To show the same data in two ways, click **＋** beside the graph's name to add a second graph.
+
+### 5.1 Graphs of groups
+
+Table: **Compare groups**.
+
+#### Individual values
+
+| <img src="images/graphs/scatter-dot.png" alt="Scatter dot plot" width="270"> | <img src="images/graphs/scatter-bar.png" alt="Scatter with bar" width="270"> | <img src="images/graphs/before-after.png" alt="Before-after" width="270"> |
+|---|---|---|
+| **Scatter dot plot** | **Scatter with bar** | **Before-after** |
+
+| <img src="images/graphs/before-after-mean.png" alt="Before-after with group mean" width="270"> |
+|---|
+| **Before-after with group mean** |
+
+**Scatter dot plot.** Every value as a point, with a line at the mean and error bars. This is the best choice for small groups.
+1. **Graph type**, then **Individual values**, then **Scatter dot plot**.
+2. In **Format**, **Spread** sets whether points spread out without overlap or stay in a narrow column.
+
+**Scatter with bar.** The same points on top of a bar at the mean. Choose **Scatter with bar** in the same tab.
+
+**Before-after.** A line joins the values of each subject.
+1. Enter each subject in one row.
+2. **Graph type**, then **Individual values**, then **Before-after**.
+3. Add a **Paired t test** or **Wilcoxon** test (two columns), or a **repeated-measures ANOVA** (three or more).
+
+**Before-after with group mean.** Connected points together with each group's mean and error bar.
+1. Choose **Before-after with group mean** and set **Plot** to SEM, SD or 95% CI.
+2. In **Format**, **Group mean** places the mean **Beside points** or **On points**.
+3. **Separate equal points** moves nearly equal values apart so that none is hidden.
+
+#### Box plots and violins
+
+| <img src="images/graphs/box.png" alt="Box & whiskers" width="270"> | <img src="images/graphs/violin.png" alt="Violin" width="270"> |
+|---|---|
+| **Box & whiskers** | **Violin** |
+
+**Box & whiskers.** The box runs from the 25th to the 75th percentile with a line at the median. In **Format**, **Whiskers** sets whether they reach the smallest and largest value (**Min–max**) or follow **Tukey** (1.5 times the interquartile range, with outliers as points).
+
+**Violin.** Shows the shape of the distribution. It needs a fair number of values per group; with fewer than about 15, a scatter dot plot is more honest.
+
+Both are under **Graph type**, **Box and violin**. **Show points** in **Format** adds or hides the individual values.
+
+#### Means with error bars
+
+| <img src="images/graphs/bar.png" alt="Column bar graph" width="270"> | <img src="images/graphs/mean-error.png" alt="Mean with error" width="270"> |
+|---|---|
+| **Column bar graph** | **Mean with error** |
+
+Both are under **Graph type**, **Mean/median & error**. In **Format** you can choose **Error bars** both ways or above only, and **Connect means** to join the groups with a line. Say in your figure legend whether the error bars are SD, SEM or 95% CI.
+
+#### Distributions and differences
+
+| <img src="images/graphs/histogram.png" alt="Frequency histogram" width="270"> | <img src="images/graphs/qq.png" alt="Normal QQ plot" width="270"> | <img src="images/graphs/estimation.png" alt="Estimation plot" width="270"> |
+|---|---|---|
+| **Frequency histogram** | **Normal QQ plot** | **Estimation plot** |
+
+These are under **Graph type**, **Distribution & estimation**.
+
+- **Frequency histogram.** How many values fall in each range. In **Format**, set the **Bin width** and **First bin**, and show **Counts**, **Percent** or **Cumulative %**.
+- **Normal QQ plot.** If the values are normally distributed, the points lie on the diagonal line.
+- **Estimation plot.** For two groups: the values, and beside them the difference between the means with its 95% confidence interval. If the interval does not include 0, the groups differ.
+
+#### Horizontal graphs and rasters
+
+| <img src="images/graphs/horizontal-bars.png" alt="Horizontal bars" width="270"> | <img src="images/graphs/horizontal-dots.png" alt="Horizontal dots" width="270"> | <img src="images/graphs/raster.png" alt="Raster" width="270"> |
+|---|---|---|
+| **Horizontal bars** | **Horizontal dots** | **Raster** |
+
+These are under **Graph type**, **Horizontal & raster**. Horizontal graphs suit long group names.
+
+**Raster** shows events over time, such as spikes or licks. Make one column per trial and enter the times of the events in it.
+
+### 5.2 Graphs with two factors
+
+Table: **Two factors**.
+
+| <img src="images/graphs/grouped-bars.png" alt="Grouped bars" width="270"> | <img src="images/graphs/grouped-points.png" alt="Grouped points" width="270"> | <img src="images/graphs/grouped-lines.png" alt="Points & connecting lines" width="270"> |
+|---|---|---|
+| **Grouped bars** | **Grouped points** | **Points & connecting lines** |
+
+| <img src="images/graphs/grouped-horizontal.png" alt="Horizontal grouped bars" width="270"> | <img src="images/graphs/stacked.png" alt="Stacked bars" width="270"> | <img src="images/graphs/stacked-100.png" alt="Stacked to 100%" width="270"> |
+|---|---|---|
+| **Horizontal grouped bars** | **Stacked bars** | **Stacked to 100%** |
+
+| <img src="images/graphs/heatmap.png" alt="Heat map" width="270"> |
+|---|
+| **Heat map** |
+
+| Graph | Where in Graph type | Good for |
+|---|---|---|
+| **Grouped bars** | Mean & error | comparing groups within each row, with or without the points |
+| **Grouped points** | Mean & error | the same, showing every value |
+| **Points & connecting lines** | Mean & error | learning curves and other changes over days or trials |
+| **Horizontal grouped bars** | Mean & error | long row names |
+| **Stacked bars** | Stacked | parts that add up, such as time in each state |
+| **Stacked to 100%** | Stacked | the same as percentages of each row's total |
+| **Heat map** | Heat map | many rows and columns; each cell shows the mean |
+
+For a heat map, **Format** has the **Colour scale** (Viridis, Magma, Blues or Blue–red) and **Values in cells**.
+
+**To swap what is on the X axis and what is in the legend**, use **⋯**, then **Transpose…**.
+
+### 5.3 Curves, time courses and correlations
+
+Table: **Something along an axis**.
+
+| <img src="images/graphs/xy-line.png" alt="Time course" width="270"> | <img src="images/graphs/xy-right-axis.png" alt="Two Y axes" width="270"> | <img src="images/graphs/dose-response.png" alt="Dose-response curve" width="270"> |
+|---|---|---|
+| **Time course** | **Two Y axes** | **Dose-response curve** |
+
+| <img src="images/graphs/regression.png" alt="Correlation with a fitted line" width="270"> |
+|---|
+| **Correlation with a fitted line** |
+
+**A time course or line graph**
+1. Enter time in X and your replicates in Y.
+2. In **Format**, choose whether to show **Mean & error** or **Each replicate**, and switch on **Connect means**.
+
+**Two Y axes**
+1. Enter both measurements as data sets of the same table.
+2. In **Format**, open **Axes** and tick one data set under **Right Y axis**. Give that axis its own title.
+
+**A dose-response curve**
+1. Enter the concentrations in X as they are (for example `1e-8`), not as logarithms.
+2. Under the graph, add an analysis and choose **Nonlinear regression**.
+3. Tick **X values are concentrations: fit against log(X)** and choose an equation under **Dose-response: stimulation** or **Dose-response: inhibition**.
+4. In **Format**, set the X axis to **Log10**.
+5. The result card gives the EC50 or IC50 with its confidence interval. The home screen's **Dose–response curve** has all this set up already.
+
+**A correlation with a line**
+1. Enter one measurement in X and the other in Y, with one row per subject.
+2. Add **Linear regression** for the line, slope and R², or **Correlation** for Pearson and Spearman r.
+3. For a shaded band around the line, use **Nonlinear regression** with the equation **Straight line**, then set **Band** in **Format** to **Confidence** (where the true line lies) or **Prediction** (where new values would fall).
+
+**A standard curve.** Fit a line or a curve, then type your unknown Y values in **Interpolate unknown Y values** to read off their X.
+
+### 5.4 Survival and other times to an event
+
+Table: **Time until an event**.
+
+| <img src="images/graphs/survival-curve.png" alt="Survival curve" width="270"> | <img src="images/graphs/survival-risk.png" alt="With 95% CI and number at risk" width="270"> |
+|---|---|
+| **Survival curve** | **With 95% CI and number at risk** |
+
+1. Enter one row per subject: the time, and **1** if the event happened or **0** if the subject left the study or the study ended first. Leave the other groups' columns empty.
+2. The curves and the log-rank test appear by themselves.
+3. In **Format**, choose percent or fraction, and switch the ticks for censored subjects, the **95% CI band** and the **number at risk** table on or off.
+
+It works just as well for latencies, such as the time until an animal finds the platform.
+
+### 5.5 Counts
+
+Table: **Counts of outcomes**.
+
+| <img src="images/graphs/counts-stacked.png" alt="Stacked, % of each group" width="270"> | <img src="images/graphs/counts-side.png" alt="Side by side, counts" width="270"> |
+|---|---|
+| **Stacked, % of each group** | **Side by side, counts** |
+
+1. Enter how many subjects had each outcome.
+2. In **Format**, choose bars **stacked** or **side by side**, and **% of row** or **counts**.
+3. Fisher's exact test runs by itself; you can change it to chi-square.
+
+### 5.6 Shares of a whole
+
+Table: **Shares of a whole**.
+
+| <img src="images/graphs/pie.png" alt="Pie" width="270"> | <img src="images/graphs/donut.png" alt="Donut" width="270"> |
+|---|---|
+| **Pie** | **Donut** |
+
+In **Format**, choose **Pie** or **Donut** and label the slices with the percentage, the value or nothing. To compare shares between several groups, use a Two factors table with **Stacked to 100%** instead.
+
+### 5.7 Several samples per animal
+
+Table: **Several samples per animal**.
+
+| <img src="images/graphs/nested.png" alt="Samples coloured by animal" width="270"> |
+|---|
+| **Samples coloured by animal** |
+
+The points of one animal share a colour, and each animal's mean is marked. The **nested** test compares the groups by animal, so that ten cells from one mouse do not count as ten mice.
+
+### 5.8 Many variables
+
+Table: **Many measures per animal**.
+
+| <img src="images/graphs/mv-scatter.png" alt="Scatter" width="270"> | <img src="images/graphs/bubble.png" alt="Bubble" width="270"> | <img src="images/graphs/volcano.png" alt="Volcano" width="270"> |
+|---|---|---|
+| **Scatter** | **Bubble** | **Volcano** |
+
+| <img src="images/graphs/correlation-matrix.png" alt="Correlation matrix" width="270"> | <img src="images/graphs/pca.png" alt="PCA biplot" width="270"> | <img src="images/graphs/scree.png" alt="PCA scree plot" width="270"> |
+|---|---|---|
+| **Correlation matrix** | **PCA biplot** | **PCA scree plot** |
+
+| <img src="images/graphs/kmeans.png" alt="Clusters" width="270"> |
+|---|
+| **Clusters** |
+
+**Scatter, bubble or volcano.** In **Format**, set **Kind**:
+- **Scatter:** choose the X and Y variables.
+- **Bubble:** also choose the variable that sets the size of the points.
+- **Volcano:** choose the column with the log₂ fold change and the one with the raw P values, then set the cut-offs **|Fold change| ≥** and **P below**. Add a text column with gene names to label the hits.
+
+**Correlation matrix.** Add the analysis **Correlation matrix** (Pearson or Spearman). The graph becomes a heat map of r, with a star where P < 0.05.
+
+**PCA.** Add **Principal component analysis**. In **Format**, **Show** switches between **Scores** (each subject), **Biplot** (subjects and variables), **Loadings** (each variable) and **Scree plot** (how much variance each component explains).
+
+**Clusters.** Add **K-means** or **Hierarchical clustering** and set the number of **Clusters**. The points take the colour of their cluster.
+
+### 5.9 Common graphs in papers
+
+| <img src="images/graphs/one-sample.png" alt="Each group against 0" width="270"> | <img src="images/graphs/two-by-two.png" alt="2 × 2 with a drug row" width="270"> | <img src="images/graphs/journal.png" alt="Journal style" width="270"> |
+|---|---|---|
+| **Each group against 0** | **2 × 2 with a drug row** | **Journal style** |
+
+- **A preference or discrimination index tested against 0.** Start from **Groups vs 0 and each other** on the home screen. # marks a group that differs from 0, and * marks a difference between groups.
+- **Four groups in pairs with a “Drug − − + +” row.** Start from **2 × 2 with a drug**. In **Format**, **Axes** you can edit the **label row under the axis** and the **gap after a column**.
+- **Journal style.** **Format**, **Appearance**, **Journal style** sets mean ± SEM, small black points and thin lines in one click. Click it again to go back.
+
+## 6. Formatting a graph
+
+**Click what you want to change.** Click a bar, axis, title, legend or bracket, and **Format** shows its settings. Click a bar once for its whole data set, and again for only that bar. You can also click one single point.
+
+**Right-click** (two-finger click on a Mac) for the most used options: colours, patterns, hiding a data set, **Add text here**, copying and exporting.
+
+**Double-click** a title or label to retype it. **Drag** the legend, text and brackets to move them.
+
+With nothing selected, **Format** has these parts:
+
+| Part | What you can set |
+|---|---|
+| **Appearance** | graph type, error bars, points, column width, bar direction, colours and palettes, fill, borders, opacity, symbol shapes and sizes, line width |
+| **Significance & labels** | brackets or letters, stars or P values, cut-offs, the mean, median or n above each column |
+| **Data sets** | order, colour, and showing or hiding each one |
+| **Axes** | length in cm, range, ticks, log scale, decimals, a prefix or suffix such as %, breaks, grid, frame, label angle, extra label rows |
+| **Titles & fonts** | titles, legend, text on the graph, font, sizes, bold |
+
+**How do I…**
+
+| I want to… | Do this |
+|---|---|
+| change one group's colour | click the group, then choose a colour |
+| use colour-blind safe colours | **Appearance**, **Colours**, **Colour-blind safe (Okabe–Ito)** |
+| make my own palette | **Appearance**, **Colours**, **New palette…** |
+| make a bar striped | right-click the bar, then **Pattern** |
+| start the Y axis at another value | click the Y axis and set the minimum |
+| cut a piece out of the Y axis | click the Y axis and fill in the break, from and to |
+| use a log axis | click the axis and choose **Log10** |
+| write superscript or subscript | type `^2^` or `_2_` in a title, as in `cm^2^` or `CO_2_` |
+| set the exact size | **Axes**, axis length in cm |
+| show n above the bars | **Significance & labels**, **Above columns**, **n** |
+| make several graphs look the same | right-click, **Copy formatting**, then **Paste formatting** on the other graph |
+
+## 7. Statistics
+
+### 7.1 Running a test
+
+1. Look at the **Add an analysis** card under the graph. The best guess for your table is marked **Suggested**, with the reason. Nothing runs until you click.
+2. Click a test, or **Choose a test…** for all of them.
+3. Read the result card: a plain sentence such as “The groups differ”, and the main numbers.
+4. Click **Details & settings** for the options, the full tables, the checks and the R code.
+
+A table can have several analyses, for example an ANOVA and its nonparametric version. Drag a card by its **⠿** handle to change the order. When you change the data, every analysis runs again.
+
+Tessera suggests a test from the shape and names of your table. It doesn't know your design, so the choice is yours.
+
+### 7.2 Which test should I use?
+
+**Comparing groups with one value per subject**
+
+| Your data | Roughly normal | Not normal, or ranks |
+|---|---|---|
+| One group against a fixed value (0, 0.5, 100%) | One sample t test | Wilcoxon signed-rank |
+| Two separate groups | Welch's t test, or unpaired t test if the SDs are alike | Mann-Whitney |
+| The same subjects twice | Paired t test | Wilcoxon (paired) |
+| Three or more separate groups | One-way ANOVA, or Welch's ANOVA if the SDs differ | Kruskal-Wallis |
+| The same subjects three times or more | Repeated-measures one-way ANOVA | Friedman |
+
+**Other designs**
+
+| Your data | Test |
+|---|---|
+| Two factors | Two-way ANOVA |
+| Two factors, the same subjects in every row | Two-way repeated-measures ANOVA |
+| Two factors, not normal | Aligned rank transform (ART) ANOVA |
+| Three factors | Three-way ANOVA (name the column groups “B level / C level”) |
+| Two groups compared separately in every row | Multiple t tests, with a correction for the number of rows |
+| Several samples per animal | Nested t test or nested ANOVA |
+| Unequal or missing repeated measurements, or several random factors | Mixed model |
+| Two measurements per subject | Correlation, or linear regression |
+| A curve | Nonlinear regression |
+| Two methods measuring the same thing | Bland-Altman, or Deming regression |
+| How well a measurement separates patients from controls | ROC curve |
+| Counts of outcomes | Fisher's exact test, or chi-square for large counts |
+| Time until an event | Kaplan-Meier with the log-rank test |
+| Predicting one variable from several | Multiple regression, or logistic regression for yes/no |
+
+### 7.3 Which comparisons after an ANOVA?
+
+Open **Details & settings** and choose what to compare and the test:
+
+| You want to compare | Use |
+|---|---|
+| every group with every other | **every pair of columns** with **Tukey** (for Welch's ANOVA, **Games-Howell**) |
+| every group with one control | **each column with a control** (Dunnett's test), and choose the control |
+| only a few pairs you planned beforehand | **only the pairs I choose**, with **Holm-Šídák** or **Bonferroni** |
+| groups after Kruskal-Wallis or Friedman | **Dunn** |
+
+For Two factors tables, choose whether to compare **groups within each row** (Wild type and Knockout on every day) or **rows within each group** (Day 1 and Day 4 in each genotype).
+
+**Fisher's LSD** does not correct for the number of comparisons, so it gives more false positives.
+
+### 7.4 Checking the assumptions
+
+- **Normality.** Add **Normality & lognormality** to test each group (D'Agostino-Pearson, Anderson-Darling, Shapiro-Wilk, Kolmogorov-Smirnov). For ANOVAs, Tessera also tests the **residuals** and draws their QQ plot in the details. The residuals are what the ANOVA assumes to be normal.
+- **Equal SDs.** One-way ANOVA results include Brown-Forsythe and Bartlett's tests. If the SDs differ, use Welch's ANOVA.
+- **Sphericity.** Repeated-measures ANOVAs use the Geisser-Greenhouse correction, and Tessera warns when the violation is strong.
+
+With very small groups these tests rarely find a problem, and with very large groups they find problems that don't matter. Look at the data too.
+
+### 7.5 Repeated measurements
+
+1. Make sure subjects line up (rows in a Groups table, replicate columns in a Two factors table).
+2. Choose **Repeated-measures one-way ANOVA**, or **Two-way ANOVA** with the setting for which factor is repeated: rows, or both.
+3. If some measurements are missing, use the mixed model, which keeps the subjects that have gaps.
+
+**Two paired measurements in every row**, such as novel and familiar on each day: choose **Multiple t tests**, set them to paired, and click **Pair by name** to find the pairs.
+
+### 7.6 Mixed models, step by step
+
+Choose **Linear / mixed model** and answer the questions from top to bottom:
+
+1. **Outcome:** the variable you measured.
+2. **It is…** a measurement, a skewed positive measurement, yes/no, or a count.
+3. **Explained by:** click the variables that may affect it, such as Group and Day. With more than one, choose whether **Effects can depend on each other** (an interaction).
+4. **Repeated on:** the animal, cell or subject that was measured more than once. Tick **own slope** if each one may also respond differently.
+5. **Compare:** which groups to compare, within what, and with which correction.
+
+Below, Tessera writes the model as a sentence and as an R formula. For this analysis, a Many measures table with text columns (Group, Mouse, Day) works best, with one row per measurement.
+
+### 7.7 Fitting curves
+
+In an axis table, choose **Nonlinear regression**. In the details:
+
+- **Equation.** 60 built-in equations: dose-response, binding, enzyme kinetics, exponential growth and decay, lines and polynomials, peaks and sigmoids. Or **Type your own equation…**, such as `Y = A * exp(-K * X) + C`.
+- **Parameters.** Hold one constant (for example Bottom at 0), give it a limit, or share it between all data sets (a global fit).
+- **Weighting.** Choose relative weighting (1/Y²) if the scatter grows with Y.
+- **Compare.** Ask whether a parameter such as LogEC50 **differs between data sets**, or whether **another equation fits better**.
+
+The result gives every parameter with its confidence interval, R², and a graph of the residuals, which should scatter evenly around 0.
+
+### 7.8 Planning an experiment
+
+- **Power and Sample Size** (**Analyze** menu, or **⋯**): choose the kind of test, then ask **how many animals / samples I need**, **the power I have** or **the smallest effect I can detect**.
+- **Simulate Data / Monte Carlo:** make example data from means and SDs or from a curve, or find the power by simulating your experiment many times.
+
+### 7.9 Reporting
+
+- **Write Methods Paragraph** writes a draft of the statistics section from the analyses in your project. Check it before you use it.
+- **Correct P Values Across Analyses** corrects several separate tests as one family (Holm, Bonferroni, Hochberg or Benjamini-Hochberg).
+
+[STATISTICS.md](STATISTICS.md) lists every test and the R function behind it.
+
+## 8. Significance stars and brackets
+
+Stars on the graph come from the analyses, so they change when your data changes.
+
+| <img src="images/graphs/scatter-bar.png" alt="Brackets with stars" width="270"> | <img src="images/graphs/letters.png" alt="Letters" width="270"> | <img src="images/graphs/one-sample.png" alt="Two analyses, two symbols" width="270"> |
+|---|---|---|
+| **Brackets with stars** | **Letters** | **Two analyses, two symbols** |
+
+- **Show or hide them.** Click the symbol button (such as `*`) at the top of a result card.
+- **Another symbol.** Click the small arrow beside it to choose #, †, ‡, §, $, & or the P value. This keeps two analyses apart on one graph.
+- **Stars or P values.** **Format**, **Significance & labels**, **Label**: symbols, the P value, or both.
+- **What a star means.** By default * is P ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001 and **** ≤ 0.0001. You can change the cut-offs and choose **≤** or **<**. This applies to the whole project.
+- **Adjusted or unadjusted P.** After an ANOVA, stars use the P value adjusted for multiple comparisons, unless you change it.
+- **Show ns** also marks comparisons that are not significant.
+- **Letters instead of brackets.** Groups that share a letter do not differ. This keeps graphs with many groups readable.
+- **Bracket style.** Click a bracket to set the length of its tips, line thickness, spacing and label size. Drag a bracket up or down to move it.
+- **Add the key to the graph** places a text that says what each symbol means.
+
+## 9. Changing and checking your data
+
+These are in the **Analyze** menu and under **⋯**. Transforming, normalising and the like make a **new table**, so your original data stays as it was.
+
+| Tool | What it does |
+|---|---|
+| **Transform** | log10, ln, log2, square root, 1/Y, Y², multiply or add, z score, or your own formula with Y, X and K |
+| **Normalize** | to 0–100% of each data set, to its first value, or as a fraction of its total |
+| **Remove Baseline** | subtracts or divides by the first value, the mean of the first rows, or a control data set |
+| **Smooth, Differentiate or Integrate** | for curves in axis tables |
+| **Transpose** | swaps rows and columns |
+| **Identify Outliers** | ROUT or Grubbs' method in Groups tables; **Exclude outliers** then leaves them out |
+
+Decide how you treat outliers before you look at the result, and report it in your paper.
+
+## 10. Exporting and sharing
+
+### 10.1 Exporting a graph
+
+Click **Export** above the graph.
+
+| Choose | For |
+|---|---|
+| **PDF** | journals and printing; stays sharp at any size |
+| **SVG** | editing in Illustrator, Inkscape or Affinity |
+| **PNG** | slides, web pages and Word |
+| **TIFF** | journals that ask for it |
+| **Copy as picture** (⇧⌘C) | pasting straight into PowerPoint, Keynote or Word |
+| **R script only** | the code and the data, without a picture |
+
+**Resolution** for PNG and TIFF is at the bottom of the same menu. 300 dpi is fine for most uses; many journals ask for 600 or more for line art.
+
+### 10.2 The data and R script that come with it
+
+When **Also save the R code to reproduce it** is ticked in the Export menu, you get three files. For a graph called *Body weight*:
+
+| File | What it is |
+|---|---|
+| `Body weight.pdf` | the picture |
+| `Body weight - Tessera data.csv` | your whole table, which also opens in Excel |
+| `Body weight.R` | a script that reads the CSV file, repeats the statistics and draws the graph |
+
+To run the script, keep it in the same folder as the CSV file, open it in RStudio, set the working directory to that folder (**Session**, **Set Working Directory**, **To Source File Location**) and click **Source**. It needs the package ggplot2, and some analyses need others, such as lme4. It saves its own picture as `Body weight (drawn by R).pdf`.
+
+Values you excluded are still in the data file. The script leaves them out in lines you can see, such as `d[3, "KO"] <- NA  # excluded, was 9.1`.
+
+If you change the CSV file later, the statistics in the script follow the new numbers, and so do bar, dot, box, mean-with-error and XY graphs. Before-after graphs, violins, survival curves, heat maps, pies and fitted curves keep the shapes Tessera drew, and the script warns you about that. Change the data in Tessera and export again instead.
+
+### 10.3 Sharing a project
+
+- **Send the `.tessera` file** to someone who has Tessera. It holds the data, analyses, graphs and figures.
+- **File, Share as Read-Only Web Page…** saves one HTML file that opens in any browser, for people without Tessera.
+
+## 11. Building a figure
 
 ![A figure with panel letters and print checks](images/figure.png)
 
-1. Click **Add to figure** on a graph and choose which figure it goes into, or a new one (or **+** next to Figures).
-2. Add more **graphs, images, text, shapes, arrows and brackets**. Graphs stay live: change the data and the figure updates.
-3. **Panel letters** are added automatically to graphs and to images with **Panel letter** ticked. Drag a letter to move it; double-click to change it.
-4. **Images** can be cropped and adjusted, and get calibrated **scale bars**.
-5. **Preflight** warns about text under 6 pt, very thin lines, red-green colour pairs and low-resolution images.
-6. **Export** as vector PDF, SVG (with named layers for Illustrator), PNG, or PowerPoint with editable text. You can also export the **source data** behind every panel as an Excel workbook.
-7. Exports also save a folder of **R code**: for each graph its data (CSV) and a script that reads it (statistics, ggplot2), and `figure.R`, which runs them all and places the graphs on the page with their panel letters. **R code** exports only these files.
+**Make the page**
+1. Click **Add to figure** above a graph and choose a figure or a new one. Or make a new figure in the sidebar and drag experiments onto the page.
+2. Under **Page**, choose a journal's size as **Preset**, or type the size in mm.
+3. Set the number of columns at **Arrange graphs** and click **Line up**. The axes of all panels align.
 
-## 6. Code mode
+**Change a graph in the figure.** Click it and choose **Edit graph here**, or double-click it. Graphs stay linked: when the data changes, the figure changes too.
 
-**</> Code** (top right) shows the R code behind every analysis and graph:
+**Give all panels the same look.** Under **One style for all panels**, set the text size, line thickness and font as they should be in print, and click **Apply to every panel**.
 
-- The code **names your data** instead of copying the numbers: `d` is the table, one column per data set, and `long` is the same with one row per value (`group`, `value`, `row`; Two factors tables also have `col` and `subject`). For bar, dot, box, mean-with-error and XY graphs, R works out every bar, error bar and point from the data. For other graphs (before-after, violins, survival curves, heat maps, pies and so on), and for fitted curves, the statistics come from the data and the shapes are written in where Tessera drew them.
-- **Copy** it into a script or a methods supplement.
-- **Edit** it and run it right there, on the current table.
-- **Use R's version of this graph instead** runs the graph's ggplot2 code and shows R's picture in place of Tessera's (also in figures and exports). The code draws the graph exactly as Tessera lays it out, so the two look the same. While it's on, a bar above the graph says so. Formatting changes are redrawn by R a moment later; if you edited the R code yourself, the bar offers **Redraw with my changes** instead. **Use Tessera's graph** (also on right-click) switches back.
-- **Methods text:** Tessera can write a methods paragraph from your analyses.
+**Panel letters** appear by themselves. Drag one to move it, or double-click it to change it. The style can be A, a or (A).
 
-## 7. The R console
+**Add more** from the toolbar: text, shapes, lines, arrows, significance brackets, icons, images and SVG drawings.
+
+**Microscopy images.** Select the image to crop it or change its brightness and contrast (always for the whole image). Enter the **µm per pixel** and the length of the **bar**, and Tessera draws a scale bar that stays correct when you resize or crop the image.
+
+**Move things precisely.** Pink guides show when things line up, and arrow keys nudge. ⇧-click selects several items, which you can align, distribute, group or lock from the toolbar.
+
+**Check before you send it.** **Preflight check** warns about text that is too small, very thin lines, red and green used together, and images with too few pixels.
+
+**Export figure**
+
+| Button | What you get |
+|---|---|
+| **PDF (vector)** | for journals and printing |
+| **SVG (Illustrator layers)** | each panel and text as a named layer |
+| **PNG 600 dpi** | a picture |
+| **PowerPoint** | a slide with text you can still edit |
+| **Source data (Excel)** | the values behind every panel, as many journals ask for |
+| **R code** | a data file and a script for every graph, and `figure.R`, which draws them all on one page |
+
+Tick **With R code** to save the R code with every PDF, SVG and PNG.
+
+## 12. The R code behind everything
+
+Switch on **</> Code** at the top right to see the R code of every analysis and graph.
+
+- **The code uses your data by name.** `d` is the table, with one column per group. `long` is the same data with one row per value (`group`, `value`, `row`; Two factors tables also have `col` and `subject`).
+- **Copy** the code, or **edit** and run it right there.
+- **Use R's version of this graph instead** shows R's own drawing in place of Tessera's, also in figures and exports. A bar above the graph says so. Changes in **Format** are redrawn by R a moment later. If you edited the code yourself, click **Redraw with my changes**. **Use Tessera's graph** goes back.
+
+You never need the code to use Tessera. It is there so that you and others can check and repeat your work.
+
+## 13. The R console
 
 **Console** in the toolbar (or ⇧⌘R) opens an R console along the bottom of the window. Type R code and press Return; Shift+Return starts a new line, ↑ and ↓ go through what you typed before, and Tab completes names. Unfinished code (an open bracket or quote) waits for the rest, shown with a `+`.
 
@@ -132,33 +638,120 @@ Every function takes `experiment = "name"` to work on an experiment that isn't o
 
 The console runs in an R of its own, so long code never holds up the analyses. **Stop** (while code is running) or **Restart R** start that R again; your experiments are not touched.
 
-## 8. Connecting an AI agent (optional)
+**A few things to try**
 
-Tessera has no AI in it. If you already use an AI assistant on your computer, you can let it work in Tessera: it can read your experiments and results, run R in the console, choose analyses, change graphs and save figures, while you watch.
+```r
+summary(d)
+tapply(long$value, long$group, mean, na.rm = TRUE)
+tessera_do("violin plot, colour-blind palette")
+tessera_analyse("kruskal", add = TRUE)
+sim <- data.frame(Control = rnorm(12, 10, 2), Drug = rnorm(12, 13, 2))
+tessera_new(sim, "Simulated", type = "column")
+```
 
-1. Click **Connect an agent** in the console (or ⋯ → **Connect an AI agent…**).
-2. Read the note, then tick **Let agents on this computer use Tessera**.
-3. For **Claude Desktop**, click **Add Tessera to Claude Desktop**, then quit Claude Desktop and open it again. For **Claude Code**, copy the command and paste it into a terminal once. Other agents that support MCP (the Model Context Protocol) get an address and a key under **Other agents**.
-4. Ask your agent something like “What experiments are open in Tessera?” or “Make the body weight graph a box plot with SEM and run a one-way ANOVA with Dunnett against Vehicle.”
+## 14. Connecting an AI agent (optional)
 
-Everything the agent does appears in the console, marked **Agent**, and ⌘Z undoes it. When an agent is connected, the toolbar says so. The connection only accepts programs on your own computer that have the key; **Make a new key** shuts out any program using the old one. Untick the box to close the connection.
+Tessera has no AI in it. If you already use an AI assistant on your computer, you can let it work in Tessera: it can read your experiments and results, enter data, choose analyses, change graphs, run R and save figures, while you watch. It is off until you switch it on.
 
-Whatever the agent reads, including your data, goes to the company that runs the agent. See [PRIVACY.md](../PRIVACY.md).
+> **Your data.** Whatever the agent reads, including your data, goes to the company that runs the agent. Don't connect one if your data may not leave your computer, for example patient data.
 
-## 9. Asking in words
+### 14.1 Switch it on
 
-Type in **Tell Tessera what to do…** (⌘K): “bar graph”, “show individual points”, “mean and SEM”, “log scale”, “y axis 0 to 100”, “ticks every 20”, “no legend”, “triangles”, “KO red”, “black and white”, “journal style”, “8 x 6 cm”, “two-way RM ANOVA”, “one sample t test vs 0.5”… Tessera lists what it understood; click to apply. It is rule-based and works offline.
+1. Click **Connect an agent** in the console, or **⋯**, then **Connect an AI agent…**.
+2. Read the note and tick **Let agents on this computer use Tessera**.
+3. Choose your agent's tab and follow the steps below.
 
-## 10. Updates
+### 14.2 Set up your agent
 
-Tessera checks for a new version once a day (⋯ menu → Updates to switch this off or check now). The update downloads in the background and installs the next time you restart Tessera.
+| Agent | What to do |
+|---|---|
+| **Claude Desktop** | Click **Add Tessera to Claude Desktop**. Quit Claude Desktop completely and open it again. |
+| **Claude Code** | Copy the command from the **Claude Code** tab and run it once in a terminal. |
+| **ChatGPT desktop app** and **Codex** | Click **Add Tessera to ChatGPT**. Quit the app completely and open it again. |
+| **Cursor and others** | Use the address and key from **Other agents**, in the place where your agent lists its MCP servers. |
 
-## 11. Dark mode
+**ChatGPT by hand:** in the ChatGPT desktop app, open **Settings**, **MCP servers**, **Add server**, choose **STDIO**, and fill in the command, arguments and environment values that the **ChatGPT** tab shows. Save and restart ChatGPT.
 
-Tessera follows the system's light or dark mode, and you can also set it in the app. Graphs and figures stay on white, as they will be printed.
+ChatGPT and Claude in a **web browser or on a phone** cannot reach Tessera, because the connection stays inside your computer.
+
+Any other agent works if it runs on your computer and supports **MCP**, the Model Context Protocol. Keep Tessera open while the agent works.
+
+### 14.3 What to ask
+
+- “What experiments are open in Tessera?”
+- “Make the body weight graph a box plot with SEM and run a one-way ANOVA with Dunnett against Vehicle.”
+- “Explain the result of this ANOVA in plain words.”
+- “Make a new experiment from these numbers and choose a fitting graph.”
+- “Give all my graphs the same Y axis title style and export them as PDF to my desktop.”
+
+Agents make mistakes. Check the test it chose, the data it used and what it says about the result, as you would with a colleague's work.
+
+### 14.4 Staying in control
+
+- Everything the agent does appears in the console, marked **Agent**, and ⌘Z undoes changes in Tessera.
+- An agent can also run R code, and R code can read and write files on your computer. Only connect one you trust.
+- The toolbar shows when an agent is connected.
+- Only programs on your computer that have the key can connect. **Make a new key** shuts out everything that has the old one, so set up your agent again afterwards.
+- Untick the box to close the connection.
+
+See [PRIVACY.md](../PRIVACY.md).
+
+## 15. Typing what you want
+
+Press ⌘K, or click **Tell Tessera what to do…**, and type. Tessera lists what it understood, and you click to apply it. You can combine several things with commas.
+
+| Type | Examples |
+|---|---|
+| graph types | `box plot`, `violin`, `stacked bars`, `connected dots with mean and SEM` |
+| error bars and points | `mean and SEM`, `95% CI`, `hide points`, `bigger points`, `triangles` |
+| axes | `log scale`, `y axis 0 to 100`, `ticks every 20`, `labels at 45` |
+| colours | `KO red`, `black points`, `palette viridis` |
+| style and size | `journal style`, `bigger text`, `8 x 6 cm`, `no legend` |
+| titles | `y label Freezing (%)`, `title Social memory` |
+| statistics | `two-way RM ANOVA`, `one sample t test vs 0.5`, `show p values` |
+
+This works with fixed rules on your computer, without AI and without internet.
+
+## 16. Keyboard shortcuts
+
+| Keys | What they do |
+|---|---|
+| ⌘N, ⌘O, ⌘S | new experiment, open, save |
+| ⌘I | import CSV or Excel |
+| ⇧⌘H | home screen |
+| ⌘Z, ⇧⌘Z | undo, redo |
+| ⌘V, ⇧⌘V | paste, paste transposed |
+| ⌘E | exclude or include the selected values |
+| ⌘K | type what you want |
+| ⇧⌘C | copy the graph as a picture |
+| ⌘1, ⌘2, ⌘3, ⌘4 | table and graph, table only, graph and results only, graph below the table |
+| ⇧⌘R | R console |
+| ⇧⌘N | notes |
+| ⌥⌘S | show or hide the sidebar |
+
+## 17. Updates, appearance and privacy
+
+**Updates.** Tessera checks for a new version once a day. It downloads in the background and installs when you restart Tessera. To switch this off or check now, use **⋯**, **Updates**.
+
+**Light and dark.** Tessera follows your system. To choose yourself, use **View**, **Appearance**. Graphs and figures stay on white, as they will be printed.
 
 ![Dark mode](images/dark-mode.png)
 
-## Privacy
+**Privacy.** Everything happens on your computer. Tessera has no built-in AI, no accounts and no tracking. The only network request is the check for updates, which you can switch off. See [PRIVACY.md](../PRIVACY.md).
 
-Everything happens on your computer. Tessera has no built-in AI, collects no data and has no accounts; the only network request is the optional daily update check. An AI agent can only use Tessera if you switch on the agent connection. See [PRIVACY.md](../PRIVACY.md).
+## 18. When something doesn't work
+
+| Problem | Try this |
+|---|---|
+| **A test I want isn't offered** | It may need another table; see [section 3](#3-which-table-do-i-need). Click **Choose a test…** to see everything this table allows. |
+| **The paired test gives an error or a strange N** | Check that each subject is in the same row, with a value in every column that is compared. |
+| **There are no stars** | The comparison may not be significant (switch on **Show ns** to see it), the symbol on the result card may be off, or the ANOVA does not compare the groups you expected (see [section 7.3](#73-which-comparisons-after-an-anova)). |
+| **The curve doesn't fit** | Check that **fit against log(X)** matches your equation. Hold a parameter you know constant, or try a simpler equation. |
+| **My changes don't show on the graph** | A bar above the graph may say that it shows R's version from edited code. Click **Redraw with my changes** or **Use Tessera's graph**. |
+| **Numbers are read as text** | Remove units and other letters from the cells. |
+| **The exported R script can't find the data** | Keep the CSV file beside the script and set the working directory to that folder. |
+| **The agent can't reach Tessera** | Keep Tessera open, check that the box in **Connect an AI agent…** is ticked, and restart the agent completely. If you made a new key, set the agent up again. |
+| **The console is stuck** | Click **Stop**, or **Restart R**. Your experiments are not affected. |
+| **Windows warns when installing** | Choose **More info**, then **Run anyway**. |
+
+Found a bug, or a result that differs from another program? Please [open an issue](https://github.com/sarmaadithya/tessera/issues). Leave out data that you can't share publicly.
