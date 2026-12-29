@@ -53,10 +53,9 @@ rm_anova <- function(vals, labels, sel, args) {
     vals = lapply(seq_len(k), function(j) Y[, j]),
     warnings = warn,
     rcode_tail = paste0(
-      "Y <- cbind(", paste(sprintf("%s = %s", make.names(labels), apply(Y, 2, vec_code)), collapse = ",\n           "), ")\n",
-      "long <- data.frame(subject = factor(rep(seq_len(nrow(Y)), ncol(Y))), group = factor(rep(colnames(Y), each = nrow(Y)), levels = colnames(Y)), value = as.vector(Y))\n",
-      "summary(aov(value ~ group + Error(subject/group), data = long))\n",
-      "# Geisser-Greenhouse epsilon = ", signif(eps, 4), "\n")
+      "dat <- data.frame(subject = factor(rep(seq_len(nrow(Y)), ncol(Y))), group = factor(rep(colnames(Y), each = nrow(Y)), levels = colnames(Y)), value = as.vector(Y))\n",
+      "summary(aov(value ~ group + Error(subject/group), data = dat))\n",
+      "# the same with the Geisser-Greenhouse correction (G-G Pr), as Tessera reports it\nanova(lm(Y ~ 1), X = ~ 1, test = \"Spherical\")\n")
   )
 }
 
@@ -79,7 +78,7 @@ friedman_test <- function(vals, labels, sel, args) {
       list(a = labels[z$i], b = labels[z$j], ai = sel[z$i] - 1, bi = sel[z$j] - 1, diff = z$d, ci_low = NA_real_, ci_high = NA_real_, z = z$z, p = z$p, p_adj = padj[q]) }),
     vals = lapply(seq_len(k), function(j) Y[, j]),
     warnings = if (m$dropped > 0) list(sprintf("%d row(s) with a missing value were left out", m$dropped)) else list(),
-    rcode_tail = paste0("Y <- cbind(", paste(apply(Y, 2, vec_code), collapse = ", "), ")\nfriedman.test(Y)\n")
+    rcode_tail = "friedman.test(Y)\n"
   )
 }
 
@@ -94,7 +93,16 @@ xy_points <- function(args, s) {
     reps <- reps[is.finite(reps)]
     if (is.finite(x[i]) && length(reps)) { xs <- c(xs, rep(x[i], length(reps))); ys <- c(ys, reps) }
   }
-  list(name = as.character(ser$name), x = xs, y = ys)
+  list(name = as.character(ser$name), x = xs, y = ys, cols = unlist(ser$cols), x_col = args$x_col)
+}
+# R code that reads one data set of an XY table: x and y, one pair per value
+xy_code <- function(p, xlog, X = "x", Y = "y") {
+  if (is.null(p$cols) || is.null(p$x_col)) return(paste0("\n# ", p$name, "\n", X, " <- ", vec_code(p$x), if (xlog) "  # log10 of the X values" else "", "\n", Y, " <- ", vec_code(p$y), "\n"))
+  k <- length(p$cols); src <- paste0("d[[", q(p$x_col), "]]")
+  if (k > 1) src <- paste0("rep(", src, ", times = ", k, ")")
+  paste0("\n# ", p$name, "\n", X, " <- ", if (xlog) paste0("log10(", src, ")  # the analysis uses log10 of X") else src, "\n",
+         Y, " <- ", if (k > 1) paste0("unlist(d[", chr_code(p$cols), "], use.names = FALSE)  # the replicates, one under another") else paste0("d[[", q(p$cols), "]]"), "\n",
+         "ok <- is.finite(", X, ") & is.finite(", Y, "); ", X, " <- ", X, "[ok]; ", Y, " <- ", Y, "[ok]\n")
 }
 
 nl_models <- list(
@@ -176,7 +184,7 @@ xy_test <- function(args) {
   back <- function(v) if (xlog) 10^v else v
   out <- list(kind = "xy", analysis = analysis, xLog = xlog, series = list(), warnings = list())
   ex <- xy_extra(args, pts, xlog, back)
-  if (!is.null(ex)) { ex$xLog <- xlog; return(ex) }
+  if (!is.null(ex)) { ex$xLog <- xlog; ex$rcode <- sub("^\n", "", paste(vapply(pts, function(p) paste0(xy_code(p, xlog), ex$rcode), ""), collapse = "")); return(ex) }
   unknowns <- num(args$unknowns); unknowns <- unknowns[is.finite(unknowns)]
 
   if (analysis == "linear") {
@@ -205,7 +213,7 @@ xy_test <- function(args) {
         slopes = list(F = a$F[2], df1 = a$Df[2], df2 = a$Res.Df[2], p = a$`Pr(>F)`[2]),
         intercepts = list(F = b$F[2], df1 = b$Df[2], df2 = b$Res.Df[2], p = b$`Pr(>F)`[2]))
     }
-    out$rcode <- paste0(paste(vapply(pts, function(p) paste0("# ", p$name, "\nx <- ", vec_code(p$x), "\ny <- ", vec_code(p$y), "\nsummary(lm(y ~ x))\n"), ""), collapse = ""))
+    out$rcode <- paste0(paste(vapply(pts, function(p) paste0(xy_code(p, xlog), "summary(lm(y ~ x))\n"), ""), collapse = ""))
   } else if (analysis == "correlation") {
     out$test_label <- "Correlation"
     out$series <- lapply(pts, function(p) {
@@ -216,7 +224,7 @@ xy_test <- function(args) {
            pearson = list(r = unname(pe$estimate), ci_low = if (!is.null(pe$conf.int)) pe$conf.int[1] else NA_real_, ci_high = if (!is.null(pe$conf.int)) pe$conf.int[2] else NA_real_, r2 = unname(pe$estimate)^2, p = pe$p.value),
            spearman = list(r = unname(sp$estimate), p = sp$p.value))
     })
-    out$rcode <- paste0(paste(vapply(pts, function(p) paste0("# ", p$name, "\nx <- ", vec_code(p$x), "\ny <- ", vec_code(p$y), "\ncor.test(x, y)\ncor.test(x, y, method = \"spearman\")\n"), ""), collapse = ""))
+    out$rcode <- paste0(paste(vapply(pts, function(p) paste0(xy_code(p, xlog), "cor.test(x, y)\ncor.test(x, y, method = \"spearman\")\n"), ""), collapse = ""))
   } else if (analysis == "nonlinear") {
     out <- c(out[c("kind", "analysis", "xLog", "warnings")], curve_fit(args, pts, xlog, grid, back, unknowns))
   } else stop("Unknown XY analysis: ", analysis)
@@ -265,7 +273,7 @@ contingency_test <- function(args) {
     } else warn <- c(warn, "A zero count means the odds ratio and relative risk cannot be estimated.")
   }
   out$warnings <- as.list(warn)
-  out$rcode <- paste0("M <- matrix(", vec_code(as.vector(M)), ", nrow = ", nrow(M), ",\n            dimnames = list(", chr_code(rn), ", ", chr_code(cn), "))\n",
+  out$rcode <- paste0("M <- as.matrix(d[, -1])  # the counts\nrownames(M) <- d[[1]]\nM[is.na(M)] <- 0\nM <- M[rowSums(M) > 0, colSums(M) > 0]  # rows and columns with counts\n",
                       if (test == "fisher") "fisher.test(M)\n" else paste0("chisq.test(M, correct = ", toupper(isTRUE(args$yates)), ")\n"))
   out
 }
@@ -311,10 +319,12 @@ survival_test <- function(args) {
       out$hazard_ratio <- list(label = paste0(levels(d$group)[2], " vs. ", levels(d$group)[1]), estimate = exp(coef(cx))[[1]], ci_low = ci[1, 1], ci_high = ci[1, 2])
     }
   }
-  out$rcode <- paste0("library(survival)\nd <- data.frame(\n  time  = ", vec_code(d$time), ",\n  event = ", vec_code(d$event), ",\n  group = factor(",
-                      chr_code(as.character(d$group)), ", levels = ", chr_code(levels(d$group)), ")\n)\n",
-                      "fit <- survfit(Surv(time, event) ~ group, data = d)\nsummary(fit)$table\n",
-                      if (ng > 1) "survdiff(Surv(time, event) ~ group, data = d)            # log-rank\ncoxph(Surv(time, event) ~ group, data = d)               # hazard ratio\n" else "")
+  out$rcode <- paste0("library(survival)\n# one row per subject: its time, whether the event happened (1) or not (0), and its group\n",
+                      "dat <- do.call(rbind, lapply(names(d)[-1], function(g) data.frame(time = d[[1]], event = d[[g]], group = g)))\n",
+                      "dat <- dat[is.finite(dat$time) & is.finite(dat$event), ]\ndat$event <- as.integer(dat$event != 0)\n",
+                      "dat$group <- droplevels(factor(dat$group, levels = names(d)[-1]))\n",
+                      "fit <- survfit(Surv(time, event) ~ group, data = dat)\nsummary(fit)$table\n",
+                      if (ng > 1) "lr <- survdiff(Surv(time, event) ~ group, data = dat)    # log-rank\nlr\npchisq(lr$chisq, nlevels(dat$group) - 1, lower.tail = FALSE)  # its P value\ncoxph(Surv(time, event) ~ group, data = dat)             # hazard ratio\n" else "")
   out
 }
 

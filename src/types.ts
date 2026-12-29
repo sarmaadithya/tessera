@@ -191,6 +191,8 @@ export interface GraphSpec {
   pointCustom?: string;
   /** settings that "Journal style" replaced, so it can be switched off again */
   beforeJournal?: Partial<GraphSpec>;
+  /** internal: leave the points, error bars and joining lines out of an XY picture, because the R code draws them from the data */
+  marksInR?: boolean;
   seriesOrder: string[] | null;
   // annotations
   valueLabels: 'none' | 'mean' | 'median' | 'n';

@@ -103,10 +103,21 @@ export function startModel(sheet: Sheet): AnalysisRequest {
 }
 
 /** engine call for a model on any table */
+const rq = (s: string) => JSON.stringify(s ?? '');
+/** R code that builds the model's table (`dat`) from the experiment's data (`d`, `long`) */
+function modelDatCode(sheet: Sheet, t: MultiVarData, cats: number[]): string {
+  const d = sheet.data;
+  const factor = (n: string) => `dat[[${rq(n)}]] <- factor(dat[[${rq(n)}]], levels = unique(dat[[${rq(n)}]]))`;
+  if (d.kind === 'column') { const names = (t.labels ?? []).map((l) => l.name); return `dat <- setNames(long[, c("group", "row", "value")], ${`c(${[names[0] ?? 'Group', names[1] ?? 'Subject', 'Value'].map(rq).join(', ')})`})  # one row per value`; }
+  if (d.kind === 'grouped') return `dat <- data.frame(${rq(d.rowFactor || 'Row factor')} = long$row, ${rq(d.colFactor || 'Column factor')} = long$col, Subject = interaction(long$col, long$subject, drop = TRUE), Value = long$value, check.names = FALSE)`;
+  if (d.kind === 'nested') return 'dat <- data.frame(Group = long$group, Unit = interaction(long$group, long$row, drop = TRUE), Value = long$value)  # one row per value';
+  return ['dat <- d', ...cats.map((i) => factor(t.vars[i]) + '  # a number used as a category')].join('\n');
+}
+
 export function modelArgs(sheet: Sheet, a: AnalysisRequest) {
   const t = modelTable(sheet);
   const cats = (a.modelSpec?.fixed ?? []).filter((f) => f.category).map((f) => t.vars.indexOf(f.name)).filter((i) => i >= 0);
-  return { cmd: 'multivar_test', args: { vars: t.vars, values: t.values, analysis: 'mixed', labels: t.labels ?? [], factors: [...new Set([...(a.factors ?? []), ...cats])], formula: a.formula ?? (a.modelSpec ? formulaOf(a.modelSpec) : undefined), compare: a.modelCompare, by: a.modelBy, adjust: a.modelAdjust, family: a.glmFamily === 'lognormal' ? 'gaussian' : a.glmFamily ?? 'gaussian' } };
+  return { cmd: 'multivar_test', args: { dat_code: modelDatCode(sheet, t, cats), vars: t.vars, values: t.values, analysis: 'mixed', labels: t.labels ?? [], factors: [...new Set([...(a.factors ?? []), ...cats])], formula: a.formula ?? (a.modelSpec ? formulaOf(a.modelSpec) : undefined), compare: a.modelCompare, by: a.modelBy, adjust: a.modelAdjust, family: a.glmFamily === 'lognormal' ? 'gaussian' : a.glmFamily ?? 'gaussian' } };
 }
 
 /** The model's pairwise comparisons as graph brackets, where the compared factor matches the graph's groups. */

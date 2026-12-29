@@ -67,7 +67,9 @@ See [STATISTICS.md](STATISTICS.md) for every test and the R behind it.
   - Set what * to **** mean (default * P ≤ 0.05 … **** P ≤ 0.0001) and whether multiple comparisons use the adjusted P.
   - Tests against a value use # and comparisons between groups use *, by default.
   - **Add the key to the graph** places a legend for the symbols.
-- **Export** as PDF, SVG, PNG or TIFF, or copy the graph to paste into slides. Each export also saves an **R script** next to the picture (switch this off in the Export menu): it rebuilds the data, repeats the statistics and draws the graph with ggplot2, so anyone can reproduce it in R without Tessera.
+- **Export** as PDF, SVG, PNG or TIFF, or copy the graph to paste into slides. Each export also saves two files next to the picture (switch this off in the Export menu), so anyone can reproduce the graph in R without Tessera:
+  - **the data** as a CSV file (`<name> - Tessera data.csv`): the whole table as you entered it, which also opens in Excel;
+  - **an R script** (`<name>.R`) that reads that file, repeats the statistics and draws the graph with ggplot2. Keep the two together in one folder. Values you excluded in Tessera are still in the data file; the script leaves them out in lines you can see, such as `d[3, "KO"] <- NA  # excluded, was 9.1`. If the data file is changed later, the script warns you.
 - The table can sit beside the graph or **above it** (the layout buttons at the top right, ⌘1–⌘4).
 
 ## 5. Figures
@@ -80,12 +82,13 @@ See [STATISTICS.md](STATISTICS.md) for every test and the R behind it.
 4. **Images** can be cropped and adjusted, and get calibrated **scale bars**.
 5. **Preflight** warns about text under 6 pt, very thin lines, red-green colour pairs and low-resolution images.
 6. **Export** as vector PDF, SVG (with named layers for Illustrator), PNG, or PowerPoint with editable text. You can also export the **source data** behind every panel as an Excel workbook.
-7. Exports also save a folder of **R code**: one script per graph (data, statistics, ggplot2) and `figure.R`, which runs them and places the graphs on the page with their panel letters. **R code** exports only the scripts.
+7. Exports also save a folder of **R code**: for each graph its data (CSV) and a script that reads it (statistics, ggplot2), and `figure.R`, which runs them all and places the graphs on the page with their panel letters. **R code** exports only these files.
 
 ## 6. Code mode
 
 **</> Code** (top right) shows the R code behind every analysis and graph:
 
+- The code **names your data** instead of copying the numbers: `d` is the table, one column per data set, and `long` is the same with one row per value (`group`, `value`, `row`; Two factors tables also have `col` and `subject`). For bar, dot, box, mean-with-error and XY graphs, R works out every bar, error bar and point from the data. For other graphs (violins, survival curves, heat maps, pies and so on), and for fitted curves, the statistics come from the data and the shapes are written in where Tessera drew them.
 - **Copy** it into a script or a methods supplement.
 - **Edit** it and run it right there, on the current table.
 - **Use R's version of this graph instead** runs the graph's ggplot2 code and shows R's picture in place of Tessera's (also in figures and exports). The code draws the graph exactly as Tessera lays it out, so the two look the same. While it's on, a bar above the graph says so. Formatting changes are redrawn by R a moment later; if you edited the R code yourself, the bar offers **Redraw with my changes** instead. **Use Tessera's graph** (also on right-click) switches back.
@@ -100,7 +103,7 @@ Your data is already there:
 | Name | What it is |
 |---|---|
 | `d` | the experiment on screen, as a data frame (one column per group or variable) |
-| `long` | the same in long form: `group`, `value`, `row` (for Groups, Two factors and Samples per animal tables) |
+| `long` | the same in long form: `group`, `value`, `row` (for Groups, Two factors and Samples per animal tables; Two factors tables also have `col` and `subject`) |
 | `experiments` | every experiment, by name: `experiments[["Body weight"]]` |
 
 They are updated whenever the data changes or you show another experiment. Your own variables stay until you click **Restart R**. Plots appear in the console. Every R package that comes with Tessera can be used (for example `library(lme4)`).

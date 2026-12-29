@@ -423,11 +423,11 @@ cf_rcode <- function(M, pts, xlog, cons, weighting, custom, est0 = NULL) {
   body_txt <- if (!is.null(custom)) sub("^\\s*Y\\s*=\\s*", "", custom) else {
     b <- deparse1(body(M$f)); for (i in rev(seq_along(M$params))) b <- gsub(paste0("p[", i, "]"), M$params[i], b, fixed = TRUE); gsub("\\bx\\b", "X", b, perl = TRUE) }
   head <- paste0("# ", M$label, "\n# ", M$formula, "\n")
-  w <- switch(weighting %||% "none", y2 = ", weights = 1 / Y^2", y = ", weights = 1 / abs(Y)", x2 = ", weights = 1 / X^2", sd = ", weights = w  # 1/SD^2 at each X", "")
+  w <- switch(weighting %||% "none", y2 = ", weights = 1 / Y^2", y = ", weights = 1 / abs(Y)", x2 = ", weights = 1 / X^2", sd = ", weights = 1 / ave(Y, X, FUN = sd)^2", "")
   consts <- Filter(function(i) (cons[[i]]$mode %||% "fit") == "constant", seq_along(M$params))
   fitp <- setdiff(seq_along(M$params), consts)
   fitline <- paste0("fit <- nls(Y ~ ", body_txt_c(body_txt, M$params, consts, cons), ",\n           start = list(", paste(paste0(M$params[fitp], " = ", if (length(est0) == length(M$params)) signif(est0[fitp], 4) else 1), collapse = ", "), ")", w, ")\nsummary(fit)\nconfint.default(fit)\n")
-  data <- paste(vapply(pts, function(p) paste0("\n# ", p$name, "\nX <- ", vec_code(signif(p$x, 6)), if (xlog) "  # log10 of the X values" else "", "\nY <- ", vec_code(p$y), "\n", fitline), ""), collapse = "")
+  data <- paste(vapply(pts, function(p) paste0(xy_code(p, xlog, "X", "Y"), fitline), ""), collapse = "")
   paste0(head, data,
          if (any(vapply(cons, function(c) identical(c$mode, "shared"), TRUE))) "# Shared parameters: Tessera fits all data sets together, with one value of each shared parameter\n" else "")
 }

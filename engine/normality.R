@@ -55,7 +55,7 @@ normality_one <- function(v, tests) {
   out
 }
 
-normality_test <- function(labels, vals, args) {
+normality_test <- function(labels, vals, args, refs = vapply(vals, vec_code, "")) {
   tests <- unlist(args$tests %||% list("dagostino", "anderson", "shapiro", "ks"))
   lognormal <- isTRUE(args$lognormal)
   rows <- lapply(seq_along(labels), function(i) {
@@ -71,7 +71,7 @@ normality_test <- function(labels, vals, args) {
   code <- paste0("# Normality tests. Tessera computes them in base R; the same tests are available in packages:\n",
     "#   D'Agostino-Pearson: fBasics::dagoTest(x)   Anderson-Darling: nortest::ad.test(x)\n",
     "#   Kolmogorov-Smirnov (Lilliefors): nortest::lillie.test(x)\n",
-    paste(vapply(seq_along(labels), function(i) paste0("x <- ", vec_code(vals[[i]]), "  # ", labels[i], "\nshapiro.test(x)\n",
+    paste(vapply(seq_along(labels), function(i) paste0("# ", labels[i], "\nx <- ", refs[i], "\nshapiro.test(x)\n",
       if (lognormal) "shapiro.test(log(x))  # lognormality\n" else ""), ""), collapse = ""))
   list(kind = "column", special = "normality", test = "normality", test_label = if (lognormal) "Normality and lognormality tests" else "Normality tests",
        tests = as.list(tests), lognormal = lognormal, rows = rows, rcode = code)

@@ -3,6 +3,7 @@ import type { Sheet } from '../types';
 import { columnGroups } from './defaults';
 import { COLUMN_TESTS, effectiveData, groupedAsColumns } from './extract';
 import { modelArgs } from './modelSpec';
+import { groupedDatCode, columnRefs, FROM_SUMMARY, xyColumns } from './dataRefs';
 
 export function analysisKey(s: Sheet) {
   return s.analysis ? JSON.stringify([s.data, s.analysis, s.excluded ?? []]) : '';
@@ -30,15 +31,16 @@ export function analysisArgs(s: Sheet): { cmd: string; args: unknown } | null {
   // linear / generalized / mixed models work on any table, as one row per value
   if ((a.test === 'mixed' && d.kind !== 'multivar') || (d.kind === 'multivar' && a.analysis === 'mixed' && a.modelSpec)) return modelArgs(s, a);
   // a grouped table with one row or one data set can be analysed like a column table (one-sample, paired, RM…)
+  const src = effectiveData(s); // the table as R code sees it, for the code shown with the result
   const asCol = COLUMN_TESTS.includes(a.test) ? groupedAsColumns(d) : null;
   if (asCol) d = asCol.data;
   switch (d.kind) {
     case 'column':
-      return { cmd: 'column_test', args: { groups: columnGroups(d), test: a.test, posthoc: a.posthoc, family: a.family, columns: a.columns, control: a.control, sphericity: a.sphericity, mu: a.mu, tests: a.tests, lognormal: a.lognormal, pairs: a.pairs, from_summary: fromSummary } };
+      return { cmd: 'column_test', args: { groups: columnGroups(d).map((g, i, all) => ({ ...g, ref: columnRefs(src, all.length)[i] })), has_long: src.kind === 'column' && !src.summary && new Set(src.groups).size === src.groups.length, ref_setup: fromSummary ? FROM_SUMMARY : undefined, test: a.test, posthoc: a.posthoc, family: a.family, columns: a.columns, control: a.control, sphericity: a.sphericity, mu: a.mu, tests: a.tests, lognormal: a.lognormal, pairs: a.pairs, from_summary: fromSummary } };
     case 'grouped':
-      return { cmd: 'grouped_test', args: { rows: d.rows, cols: d.cols, values: d.values, rowFactor: d.rowFactor?.trim() || 'Row factor', colFactor: d.colFactor?.trim() || 'Column factor', posthoc: a.posthoc, family: a.family, test: a.test, rm: a.rm, rm_method: a.rmMethod, rm_both: a.rmBoth, sphericity: a.sphericity, correction: a.correction, welch: a.welch, paired: a.paired, nonparametric: a.nonparametric, pairs: a.pairs, mu: a.mu, tests: a.tests, lognormal: a.lognormal, from_summary: fromSummary } };
+      return { cmd: 'grouped_test', args: { rows: d.rows, cols: d.cols, values: d.values, rowFactor: d.rowFactor?.trim() || 'Row factor', colFactor: d.colFactor?.trim() || 'Column factor', posthoc: a.posthoc, family: a.family, test: a.test, rm: a.rm, rm_method: a.rmMethod, rm_both: a.rmBoth, sphericity: a.sphericity, correction: a.correction, welch: a.welch, paired: a.paired, nonparametric: a.nonparametric, pairs: a.pairs, mu: a.mu, tests: a.tests, lognormal: a.lognormal, from_summary: fromSummary, dat_code: groupedDatCode(src) } };
     case 'xy':
-      return { cmd: 'xy_test', args: { x: d.x, series: d.series.map((name, i) => ({ name, values: d.values.map((row) => row[i] ?? []) })), analysis: a.analysis ?? 'linear', model: a.model, xLog: a.xLog, unknowns: a.unknowns, baseline: a.baseline,
+      return { cmd: 'xy_test', args: { x: d.x, x_col: d.xName || 'x', series: d.series.map((name, i) => ({ name, cols: xyColumns(src, i), values: d.values.map((row) => row[i] ?? []) })), analysis: a.analysis ?? 'linear', model: a.model, xLog: a.xLog, unknowns: a.unknowns, baseline: a.baseline,
         equation: a.equation, eqStarts: a.eqStarts, constraints: a.constraints, weighting: a.weighting, compare: a.compare } };
     case 'contingency':
       return { cmd: 'contingency_test', args: { rows: d.rows, cols: d.cols, counts: d.counts, test: a.test, yates: a.yates } };

@@ -23,6 +23,7 @@
 - **One long-lived process.** `engine/rbridge.cjs` starts a single `Rscript engine/engine.R` and sends requests as one JSON object per line: `{ id, cmd, args }`. R answers with `{ id, ok, result }` or `{ id, ok: false, error }`.
 - **Which R.** The bundled R inside the app comes first (and then only its own packages are used), then `TESSERA_R_HOME`, then the usual install locations and the PATH.
 - **Commands** (see `dispatch()` in `engine/engine.R`): `column_test`, `grouped_test`, `xy_test` (including curve fits), `contingency_test`, `survival_test`, `nested_test`, `multivar_test` (including models), `outliers`, `power`, `simulate_column`, `simulate_xy`, `monte_carlo`, `adjust_p` and `run_r`. Each is a plain R function that takes a list and returns a list. Every result includes the R code that reproduces it (`rcode`).
+- **The code names the data.** Along with the values, the app sends the R expression that reads each column (`src/model/dataRefs.ts`), and the engine puts it into `rcode`. These texts are only shown, never run by the engine.
 - **No state between requests.** Every request carries its data, so results depend only on the request.
 
 ## The R console
@@ -74,4 +75,5 @@ Results are stored so a file opens instantly, and they are recomputed when anyth
 | Where | What it checks |
 |---|---|
 | `tests/engine.test.mjs` | runs the R engine directly against reference values, and checks the console's R |
+| `tests/rscript-run.test.ts` | exports data and scripts for about 60 analyses, runs them in plain R and compares the P values |
 | `tests/*.test.ts(x)` | vitest: model logic, formulas, dates, rendering every graph type for every table type, figure letters |

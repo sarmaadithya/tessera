@@ -48,8 +48,10 @@ local({
   as_long <- function(lg) {
     if (is.null(lg)) return(NULL)
     g <- vals(lg$group, TRUE)
-    data.frame(group = factor(g, levels = unique(g)), value = vals(lg$value, FALSE),
-               row = if (!is.null(lg$row)) factor(vals(lg$row, TRUE)) else NA, stringsAsFactors = FALSE)
+    f <- function(x) { x <- vals(x, TRUE); factor(x, levels = unique(x)) }
+    out <- data.frame(group = f(lg$group), value = vals(lg$value, FALSE), row = if (!is.null(lg$row)) f(lg$row) else NA, stringsAsFactors = FALSE)
+    if (!is.null(lg$subject)) { out$col <- out$group; out$subject <- f(lg$subject) }  # Two factors tables
+    out
   }
   # data frames go back to the app as columns
   df_columns <- function(x) {

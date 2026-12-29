@@ -6,18 +6,63 @@ import type { Sheet } from '../types';
 import { columnGeometry, graphSize, type ColumnGeometry } from '../graph/GraphSVG';
 import { svgMarkup } from '../export';
 import { svgToR, hex6, rSafe, plotmath } from './svg2r';
-import { effectiveData } from './extract';
+import { xyColumns } from './dataRefs';
+import { xyGeometry } from '../graph/OtherGraphs';
 
 const q = (s: string) => JSON.stringify(s ?? '');
 const ql = (s: string) => JSON.stringify(rSafe(s ?? ''));
 const n = (v: number) => (Number.isFinite(v) ? String(Math.round(v * 1000) / 1000) : 'NA');
 const vec = (xs: (string | number | null | undefined | boolean)[]) => `c(${xs.map((x) => (x === null || x === undefined ? 'NA' : typeof x === 'number' ? n(x) : typeof x === 'boolean' ? (x ? 'TRUE' : 'FALSE') : q(x))).join(', ')})`;
-const wrapVec = (xs: (string | number | null | undefined)[], per = 16) => {
-  const parts: string[] = [];
-  for (let i = 0; i < xs.length; i += per) parts.push(xs.slice(i, i + per).map((x) => (x === null || x === undefined ? 'NA' : typeof x === 'number' ? n(x) : q(x))).join(', '));
-  return `c(\n    ${parts.join(',\n    ')}\n  )`;
-};
 const family = (f: string) => (/times|serif(?!-)/i.test(f) && !/sans/i.test(f) ? 'serif' : /mono|courier/i.test(f) ? 'mono' : 'sans');
+
+/** R functions shared by the graph scripts: Tessera's summary formulas and symbols */
+const STAT_HELPERS = (errorBar: string) => `# ---- summary of each group of values, computed from the data with Tessera's formulas ---------
+summ <- function(v) {
+  v <- v[is.finite(v)]; k <- length(v); m <- if (k) mean(v) else NA
+  s <- if (k > 1) sd(v) else NA; se <- if (k > 1) s / sqrt(k) else NA
+  ci <- if (k > 1) qt(0.975, k - 1) * se else NA
+  qs <- if (k) quantile(v, c(0.25, 0.5, 0.75), type = 6, names = FALSE) else c(NA, NA, NA)
+  list(n = k, mean = m, sd = s, sem = se, ci = ci, q1 = qs[1], median = qs[2], q3 = qs[3], min = if (k) min(v) else NA, max = if (k) max(v) else NA)
+}
+centre_err <- function(s, kind = ${q(errorBar)}) switch(kind,
+  sd = c(s$mean, s$mean - s$sd, s$mean + s$sd), sem = c(s$mean, s$mean - s$sem, s$mean + s$sem),
+  ci95 = c(s$mean, s$mean - s$ci, s$mean + s$ci), range = c(s$mean, s$min, s$max),
+  iqr = c(s$median, s$q1, s$q3), c(s$mean, NA, NA))
+
+# ---- symbols, drawn as shapes so they have exactly Tessera's size ------------------
+marker <- function(x, y, size, shape) {
+  r <- size / 2; base <- sub("-open$", "", shape)
+  p <- switch(base,
+    square = list(x = c(-.9, .9, .9, -.9), y = c(-.9, -.9, .9, .9)),
+    triangle = list(x = c(0, 1, -1), y = c(-1.1, .75, .75)),
+    "triangle-down" = list(x = c(0, 1, -1), y = c(1.1, -.75, -.75)),
+    diamond = list(x = c(0, 1, 0, -1), y = c(-1.15, 0, 1.15, 0)),
+    hexagon = { a <- pi / 3 * 0:5 + pi / 6; list(x = cos(a) * 1.05, y = sin(a) * 1.05) },
+    star = { k <- 0:9; rr <- ifelse(k %% 2 == 1, .5, 1.25); a <- -pi / 2 + pi / 5 * k; list(x = cos(a) * rr, y = sin(a) * rr) },
+    { a <- seq(0, 2 * pi, length.out = 33)[-33]; list(x = cos(a), y = sin(a)) })
+  data.frame(x = x + p$x * r, y = y + p$y * r)
+}
+`;
+const POINT_HELPERS = `# points are collected and drawn in one layer (fast even with many points)
+pt_buf <- list()
+draw_point <- function(x, y, size, shape, fill, border) {
+  open <- grepl("-open$", shape); base <- sub("-open$", "", shape)
+  if (base %in% c("cross", "plus")) {
+    r <- size / 2; col <- if (fill == "#ffffff") border else fill; wd <- max(1.2, size / 5)
+    if (base == "cross") p <<- p + seg(x - r * .85, y - r * .85, x + r * .85, y + r * .85, colour = col, width = wd) + seg(x + r * .85, y - r * .85, x - r * .85, y + r * .85, colour = col, width = wd)
+    else p <<- p + seg(x - r, y, x + r, y, colour = col, width = wd) + seg(x, y - r, x, y + r, colour = col, width = wd)
+    return(invisible())
+  }
+  m <- marker(x, y, size, shape)
+  pt_buf[[length(pt_buf) + 1]] <<- data.frame(x = m$x, y = up(m$y), g = length(pt_buf) + 1, fill = if (open) "#ffffff" else fill,
+    colour = if (open) (if (fill == "#ffffff") border else fill) else border, lwd = lin(if (open) max(1, size / 7) else 0.8))
+}
+flush_points <- function() {
+  if (!length(pt_buf)) return(invisible())
+  d <- do.call(rbind, pt_buf); pt_buf <<- list()
+  p <<- p + geom_polygon(data = d, aes(x = x, y = y, group = g, fill = fill, colour = colour, linewidth = lwd))
+}
+`;
 
 const tesseraDrawn = (sheet: Sheet): Sheet => ({ ...sheet, graph: { ...sheet.graph, rPlot: undefined } });
 
@@ -41,6 +86,11 @@ export function exactGgplot(sheet: Sheet): string | null {
   const s = tesseraDrawn(sheet);
   const g = columnGeometry(s);
   if (g.supported) return code(g, s);
+  if (s.data.kind === 'xy') {
+    const { graph: g2, code: marks } = xyMarks(s);
+    const pic = svgToR(svgMarkup({ ...s, graph: g2 }).replace(/^<\?xml[^>]*>\s*/, ''), `The frame, the axes${g2.showFit && s.result?.series ? ' and the fitted curves (from the curve fit above)' : ''} are written in as Tessera drew them. The points, error bars and lines come from the data, below.`).code;
+    return pic.replace('\n# the picture is exactly W x H', () => `\n${marks}\n# the picture is exactly W x H`);
+  }
   return svgToR(svgMarkup(s).replace(/^<\?xml[^>]*>\s*/, ''), `Tessera works out where every bar, point, curve and label goes from your data; for this kind of graph (${g.why ?? 'this graph'}) those positions are written in here, so R draws the same picture.`).code;
 }
 
@@ -70,33 +120,7 @@ txt <- function(px) px * gscale * 0.75 / ggplot2::.pt          # text size: Tess
 lin <- function(px) px * gscale / ggplot2::.pt                 # line width: Tessera px -> ggplot2 linewidth
 fam <- ${q(fam)}
 
-# ---- summary of each bar, computed from the data with Tessera's formulas ---------
-summ <- function(v) {
-  v <- v[is.finite(v)]; k <- length(v); m <- if (k) mean(v) else NA
-  s <- if (k > 1) sd(v) else NA; se <- if (k > 1) s / sqrt(k) else NA
-  ci <- if (k > 1) qt(0.975, k - 1) * se else NA
-  qs <- if (k) quantile(v, c(0.25, 0.5, 0.75), type = 6, names = FALSE) else c(NA, NA, NA)
-  list(n = k, mean = m, sd = s, sem = se, ci = ci, q1 = qs[1], median = qs[2], q3 = qs[3], min = if (k) min(v) else NA, max = if (k) max(v) else NA)
-}
-centre_err <- function(s, kind = ${q(g.errorBar)}) switch(kind,
-  sd = c(s$mean, s$mean - s$sd, s$mean + s$sd), sem = c(s$mean, s$mean - s$sem, s$mean + s$sem),
-  ci95 = c(s$mean, s$mean - s$ci, s$mean + s$ci), range = c(s$mean, s$min, s$max),
-  iqr = c(s$median, s$q1, s$q3), c(s$mean, NA, NA))
-
-# ---- symbols, drawn as shapes so they have exactly Tessera's size ------------------
-marker <- function(x, y, size, shape) {
-  r <- size / 2; base <- sub("-open$", "", shape)
-  p <- switch(base,
-    square = list(x = c(-.9, .9, .9, -.9), y = c(-.9, -.9, .9, .9)),
-    triangle = list(x = c(0, 1, -1), y = c(-1.1, .75, .75)),
-    "triangle-down" = list(x = c(0, 1, -1), y = c(1.1, -.75, -.75)),
-    diamond = list(x = c(0, 1, 0, -1), y = c(-1.15, 0, 1.15, 0)),
-    hexagon = { a <- pi / 3 * 0:5 + pi / 6; list(x = cos(a) * 1.05, y = sin(a) * 1.05) },
-    star = { k <- 0:9; rr <- ifelse(k %% 2 == 1, .5, 1.25); a <- -pi / 2 + pi / 5 * k; list(x = cos(a) * rr, y = sin(a) * rr) },
-    { a <- seq(0, 2 * pi, length.out = 33)[-33]; list(x = cos(a), y = sin(a)) })
-  data.frame(x = x + p$x * r, y = y + p$y * r)
-}
-`);
+${STAT_HELPERS(g.errorBar)}`);
   // ---- items
   out.push(`# ---- the bars Tessera drew: position, width and colours (one row per bar) ----------
 bars <- data.frame(
@@ -109,18 +133,24 @@ bars <- data.frame(
   stringsAsFactors = FALSE
 )
 `);
-  // point offsets in long order
-  const dxs: (number | null)[] = [];
-  const t = tableLongOrder(sheet);
-  for (const [set, row, idx] of t) {
-    const item = it.find((i) => i.set === set && (!grouped || i.row === row));
-    dxs.push(item && item.drawPoints ? item.dx[idx] ?? null : null);
+  out.push(`# Points are spread sideways so they don't overlap: points at about the same height share a row, centred on the bar
+spread <- function(y, size, half) {
+${sheet.graph.pointSpread === 'column' ? '  ((((seq_along(y) - 1) * 0.6180339887) %% 1) * 2 - 1) * half' : `  x <- numeric(length(y)); o <- order(y); k <- 1
+  while (k <= length(o)) {
+    n <- 1; while (k + n <= length(o) && y[o[k + n]] - y[o[k]] < size * 0.95) n <- n + 1
+    step <- if (n > 1) min(size * 1.15, 2 * half / (n - 1)) else 0
+    x[o[k:(k + n - 1)]] <- (seq_len(n) - 1 - (n - 1) / 2) * step; k <- k + n
   }
-  out.push(`# where Tessera put each point sideways (its spread so points don't overlap), in the order of \`long\`
-long$dx <- ${wrapVec(dxs)}
+  x`}
+}
 long$key <- ${grouped ? 'paste(long$group, long$row, sep = "\\001")' : 'as.character(long$group)'}
 bars$key <- ${grouped ? 'paste(bars$set, bars$row, sep = "\\001")' : 'bars$set'}
-`);
+long$dx <- NA_real_
+${it.some((i) => i.drawPoints) ? `for (i in seq_len(nrow(bars))) {
+  j <- which(long$key == bars$key[i] & (!y_log | long$value > 0))
+  long$dx[j] <- spread(Yv(long$value[j]), bars$pt_size[i], bars$w[i] * ${sheet.graph.pointSpread === 'column' ? (g.type === 'bar' ? '0.28' : '0.28') : g.type === 'bar' ? '0.4' : '0.48'})
+}
+` : ''}`);
   const over = it.flatMap((i) => (i.pOver ?? []).map((o, k) => (o ? { set: i.set, k: k + 1, ...o } : null)).filter(Boolean)) as { set: string; k: number; color?: string; shape?: string; size?: number; label?: string }[];
   if (over.length) out.push(`# single points formatted on their own (k = the k-th value of that column)
 point_over <- data.frame(set = ${vec(over.map((o) => o.set))}, k = ${vec(over.map((o) => o.k))}, color = ${vec(over.map((o) => o.color ?? null))}, shape = ${vec(over.map((o) => o.shape ?? null))}, size = ${vec(over.map((o) => o.size ?? null))}, label = ${vec(over.map((o) => o.label ?? null))}, stringsAsFactors = FALSE)
@@ -247,26 +277,7 @@ p <- p + scale_fill_identity() + scale_colour_identity() + scale_linewidth_ident
 p
 `);
   // helpers used above, put before drawing
-  const helpers = `# points are collected and drawn in one layer (fast even with many points)
-pt_buf <- list()
-draw_point <- function(x, y, size, shape, fill, border) {
-  open <- grepl("-open$", shape); base <- sub("-open$", "", shape)
-  if (base %in% c("cross", "plus")) {
-    r <- size / 2; col <- if (fill == "#ffffff") border else fill; wd <- max(1.2, size / 5)
-    if (base == "cross") p <<- p + seg(x - r * .85, y - r * .85, x + r * .85, y + r * .85, colour = col, width = wd) + seg(x + r * .85, y - r * .85, x - r * .85, y + r * .85, colour = col, width = wd)
-    else p <<- p + seg(x - r, y, x + r, y, colour = col, width = wd) + seg(x, y - r, x, y + r, colour = col, width = wd)
-    return(invisible())
-  }
-  m <- marker(x, y, size, shape)
-  pt_buf[[length(pt_buf) + 1]] <<- data.frame(x = m$x, y = up(m$y), g = length(pt_buf) + 1, fill = if (open) "#ffffff" else fill,
-    colour = if (open) (if (fill == "#ffffff") border else fill) else border, lwd = lin(if (open) max(1, size / 7) else 0.8))
-}
-flush_points <- function() {
-  if (!length(pt_buf)) return(invisible())
-  d <- do.call(rbind, pt_buf); pt_buf <<- list()
-  p <<- p + geom_polygon(data = d, aes(x = x, y = y, group = g, fill = fill, colour = colour, linewidth = lwd))
-}
-hatch <- function(x0, x1, y0, y1, kind, ink) {
+  const helpers = `${POINT_HELPERS}hatch <- function(x0, x1, y0, y1, kind, ink) {
   s <- list(); g <- 6
   if (kind %in% c("diagonal", "cross")) for (cc in seq(floor((x0 + y0) / g) * g, x1 + y1, by = g)) { a <- max(x0, cc - y1); b <- min(x1, cc - y0); if (a < b) s[[length(s) + 1]] <- c(a, cc - a, b, cc - b) }
   if (kind %in% c("diagonal-back", "cross")) for (cc in seq(floor((y0 - x1) / g) * g, y1 - x0, by = g)) { a <- max(x0, y0 - cc); b <- min(x1, y1 - cc); if (a < b) s[[length(s) + 1]] <- c(a, a + cc, b, b + cc) }
@@ -283,11 +294,53 @@ hatch <- function(x0, x1, y0, y1, kind, ink) {
   return all.replace('p <- ggplot() + annotate("rect", xmin = 0, xmax = W, ymin = 0, ymax = H, fill = "white")\n', helpers + 'p <- ggplot() + annotate("rect", xmin = 0, xmax = W, ymin = 0, ymax = H, fill = "white")\n');
 }
 
-/** (data set, row, index within its bar) for each value, in the order of \`long\` as Tessera builds it */
-function tableLongOrder(sheet: Sheet): [string, string, number][] {
-  const d = effectiveData(sheet);
-  const out: [string, string, number][] = [];
-  if (d.kind === 'column') d.groups.forEach((g, i) => { let k = 0; (d.values[i] ?? []).forEach((v) => { if (v !== null) out.push([g, '', k++]); }); });
-  if (d.kind === 'grouped') d.rows.forEach((rw, r) => d.cols.forEach((c, ci) => { let k = 0; (d.values[r]?.[ci] ?? []).forEach((v) => { if (v !== null) out.push([c, rw, k++]); }); }));
-  return out;
+/** the points, error bars and lines of an XY graph, computed by R from `d` */
+function xyMarks(sheet: Sheet): { graph: Sheet['graph']; code: string } {
+  const g = sheet.graph, m = xyGeometry(sheet);
+  // straight fits are recomputed from the data; other curves keep the picture's own points
+  const lin = m.linear;
+  const code = `# ---- the data: points, error bars and lines, computed from d --------------------
+left <- ${n(m.left)}; top <- ${n(m.top)}; plotW <- ${n(m.plotW)}; plotH <- ${n(m.plotH)}; lw <- ${n(g.lineWidth)}   # plot area and line width
+pos <- function(v, range, log) { f <- function(x) if (log) suppressWarnings(log10(x)) else x; (f(v) - f(range[1])) / (f(range[2]) - f(range[1])) }
+X <- function(v) left + plotW * pos(v, c(${m.xDomain.join(', ')}), ${m.xLog ? 'TRUE' : 'FALSE'})
+Y <- function(v, right = FALSE) top + plotH * (1 - ${m.y2Domain ? `if (right) pos(v, c(${m.y2Domain.join(', ')}), FALSE) else ` : ''}pos(v, c(${m.yDomain.join(', ')}), ${m.yLog ? 'TRUE' : 'FALSE'}))
+${STAT_HELPERS(g.errorBar)}
+# lines, cut off at the edges of the plot
+seg <- function(x, y, xend, yend, colour = "#111111", width = lw) {
+  box <- c(left - 2, left + plotW + 2, top - 4, top + plotH + 4); t0 <- rep(0, length(x)); t1 <- rep(1, length(x)); dx <- xend - x; dy <- yend - y
+  for (e in list(list(-dx, x - box[1]), list(dx, box[2] - x), list(-dy, y - box[3]), list(dy, box[4] - y))) {
+    p <- e[[1]]; r <- e[[2]] / p; t0 <- ifelse(p < 0, pmax(t0, r), t0); t1 <- ifelse(p > 0, pmin(t1, r), t1); t1 <- ifelse(p == 0 & e[[2]] < 0, -1, t1)
+  }
+  k <- which(t0 <= t1); if (!length(k)) return(NULL)
+  annotate("segment", x = (x + t0 * dx)[k], y = up((y + t0 * dy)[k]), xend = (x + t1 * dx)[k], yend = up((y + t1 * dy)[k]), colour = colour, linewidth = lin(width), lineend = "round")
+}
+${POINT_HELPERS}
+sets <- list(
+${m.series.map((s) => `  list(name = ${q(s.name)}, columns = ${vec(xyColumns(sheet.data, s.index))}, colour = ${q(hex6(s.color))}, fill = ${q(hex6(s.fill))}, border = ${q(hex6(s.stroke))}, shape = ${q(s.shape)}, size = ${n(s.size)}${m.y2Domain ? `, right = ${s.right ? 'TRUE' : 'FALSE'}` : ''})`).join(',\n')}
+)
+for (s in sets) {
+  xv <- d[[1]]; yv <- as.matrix(d[, s$columns, drop = FALSE])
+  keep <- is.finite(xv) & rowSums(is.finite(yv)) > 0${m.xLog ? ' & xv > 0' : ''}
+  xv <- xv[keep]; yv <- yv[keep, , drop = FALSE]
+  if (!length(xv)) next
+  Ys <- function(v) Y(v${m.y2Domain ? ', s$right' : ''})
+  ce <- t(apply(yv, 1, function(v) centre_err(summ(v))))   # mean, lower and upper end of the error bar at each X
+  px <- X(xv)
+${lin ? `  xf <- ${lin.xLog ? 'log10(xv)' : 'xv'}; dat <- data.frame(x = rep(xf, ncol(yv)), y = as.vector(yv)); fit <- lm(y ~ x, data = dat); ends <- range(dat$x[is.finite(dat$y)])   # the regression line
+  fy <- predict(fit, data.frame(x = ends)); fx <- X(${lin.xLog ? '10^ends' : 'ends'})
+  p <- p + seg(fx[1], Ys(fy[1]), fx[2], Ys(fy[2]), colour = s$colour, width = lw * 1.3)
+` : ''}${g.connect ? `  o <- order(xv); k <- length(o)
+  if (k > 1) p <- p + seg(px[o[-k]], Ys(ce[o[-k], 1]), px[o[-1]], Ys(ce[o[-1], 1]), colour = s$colour)   # joins the means
+` : ''}${g.xyPoints === 'mean' ? `  e <- which(is.finite(ce[, 2])); cap <- ${n(Math.max(6, g.pointSize * 0.9))} / 2
+  if (length(e)) {
+    p <- p + seg(px[e], Ys(ce[e, ${g.errorDirection === 'up' ? 1 : 2}]), px[e], Ys(ce[e, 3]), width = lw * 0.9) + seg(px[e] - cap, Ys(ce[e, 3]), px[e] + cap, Ys(ce[e, 3]), width = lw * 0.9)
+${g.errorDirection === 'both' ? '    p <- p + seg(px[e] - cap, Ys(ce[e, 2]), px[e] + cap, Ys(ce[e, 2]), width = lw * 0.9)\n' : ''}  }
+  dots <- data.frame(x = px, y = Ys(ce[, 1]))
+` : `  dots <- data.frame(x = rep(px, ncol(yv)), y = Ys(as.vector(yv)))   # every value
+`}  dots <- dots[is.finite(dots$x) & is.finite(dots$y) & dots$x >= left - 2 & dots$x <= left + plotW + 2 & dots$y >= top - 4 & dots$y <= top + plotH + 4, ]
+  for (i in seq_len(nrow(dots))) draw_point(dots$x[i], dots$y[i], s$size, s$shape, s$fill, s$border)
+  flush_points()
+}
+`;
+  return { graph: { ...g, marksInR: true }, code };
 }

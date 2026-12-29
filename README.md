@@ -4,7 +4,7 @@
 
 ![An experiment in Tessera: the data table, the graph below it with significance brackets, and the results](docs/images/experiment.png)
 
-Tessera is a free desktop app for scientists who want to analyse data and make figures without writing code, and without giving up the rigour of R. You paste your data into a table, Tessera suggests a test and runs it, and you get a graph you can style by clicking on it. Every result comes with the R code that reproduces it, so nothing is a black box.
+Tessera is a free desktop app for scientists who want to analyse data and make figures without writing code, and without giving up the rigour of R. You paste your data into a table, Tessera suggests a test and runs it, and you get a graph you can style by clicking on it. Every result comes with the R code that reproduces it, and every export can include your data file and an R script that reads it, so nothing is a black box.
 
 - **Statistics in R.** Every test runs in a copy of R bundled inside the app, from t tests and ANOVA to mixed models and curve fitting.
 - **Graphs you edit directly.** Click any part of a graph to change it, and drag labels, brackets and legends.
@@ -22,9 +22,9 @@ Tessera is made by Adithya Sarma.
 
 https://github.com/user-attachments/assets/ea97ef08-b972-4d98-aece-a1e9f5a3cc46
 
-The 80-second intro video shows pasting data from Excel, formatting the graph, styling the significance brackets, the command bar, exporting with R code, building a figure and reading the full analysis. The same video is in the app under **Help**, and you can [download it](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4).
+The intro video (under two minutes) shows pasting data from Excel, formatting the graph, styling the significance brackets, the command bar, exporting with the data and R code, building a figure, reading the full analysis, and the R console with an AI agent connected. The same video is in the app under **Help**, and you can [download it](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4).
 
-**Reproducible in R.** A second video (about a minute) shows the R code behind a graph and an analysis, R drawing the same graph, and exporting a graph together with the R script that rebuilds it ([download](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4)).
+**Reproducible in R.** A second video (under two minutes) shows the R code behind a graph and an analysis, R drawing the same graph, exporting a graph together with its data file and the R script that rebuilds it, and the R console ([download](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4)).
 
 https://github.com/user-attachments/assets/7db1ccf0-fe51-4df3-9176-bb04704477e4
 
@@ -68,7 +68,9 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 
 **Figures:** multi-panel layouts with automatic panel letters on graphs and images, journal presets, smart guides, image cropping and calibrated scale bars, preflight checks for small text and red-green colours, and export of the source data behind each panel.
 
-**Code mode:** see and edit the R code behind every analysis and graph.
+**Code mode:** see and edit the R code behind every analysis and graph. The code reads your data set by name (`d[["Control"]]`, `aov(value ~ group, data = dat)`) instead of listing the numbers.
+
+**Reproducible exports:** an exported graph comes with its data (a CSV file, readable anywhere) and an R script that reads that file, repeats the statistics and draws the graph again. Values you excluded stay in the data file, and the script says which ones were left out. A figure exports a script and a data file for every panel. The automated tests run these exports in plain R and check that the P values match Tessera's.
 
 **R console:** a console along the bottom of the window (**Console** in the toolbar, or ⇧⌘R), like the one in RStudio. The experiment on screen is the data frame `d` (and `long`, in long form), and every experiment is in `experiments`. Your variables stay between commands, plots appear in the console, and Tab completes names. Functions such as `tessera_do("box plot, SEM")`, `tessera_graph(yTitle = "Weight (g)")`, `tessera_analyse("anova1", posthoc = "tukey")`, `tessera_new(df, "Simulated")` and `tessera_export("~/Desktop/figure.pdf")` change Tessera itself, and ⌘Z undoes them. Type `tessera_help()` for the full list. The console runs in its own R, so long code never holds up the analyses.
 

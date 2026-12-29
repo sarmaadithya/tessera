@@ -12,6 +12,27 @@ q <- function(s) encodeString(as.character(s), quote = '"')
 vec_code <- function(v) paste0("c(", paste(ifelse(is.na(v), "NA", as.character(v)), collapse = ", "), ")")
 chr_code <- function(s) paste0("c(", paste(q(s), collapse = ", "), ")")
 
+# ---- the R code shown with each result names the data instead of copying the numbers.
+# The app sends, for each column, the R expression that reads it from the table (`d`, one column per data set) or its
+# long form (`long`, one row per value). These texts only go into the code that is shown; the engine never runs them.
+group_refs <- function(args, sel, vals) vapply(seq_along(sel), function(i) {
+  r <- args$groups[[sel[i]]]$ref
+  if (is.null(r) || !nzchar(r)) { v <- vals[[i]]; vec_code(v[is.finite(v)]) } else as.character(r)
+}, "")
+ref_setup <- function(args) if (is.null(args$ref_setup)) "" else paste0(args$ref_setup, "\n")
+# one row per value (value, group) for the chosen columns
+stack_code <- function(args, labels, sel, vals) {
+  n <- length(args$groups)
+  if (isTRUE(args$has_long)) {
+    if (identical(as.numeric(sel), as.numeric(seq_len(n)))) return("dat <- long  # the table with one row per value (group, value)\n")
+    return(paste0("dat <- subset(long, group %in% ", chr_code(labels), ")\ndat$group <- factor(dat$group, levels = ", chr_code(labels), ")\n"))
+  }
+  paste0(ref_setup(args), "dat <- stack(list(\n", paste0("  ", q(labels), " = ", group_refs(args, sel, vals), collapse = ",\n"), "\n))\nnames(dat) <- c(\"value\", \"group\")\n")
+}
+# rows x values matrix of the chosen columns, complete rows only
+matrix_code <- function(args, labels, sel, vals)
+  paste0(ref_setup(args), "Y <- na.omit(cbind(\n", paste0("  ", q(labels), " = ", group_refs(args, sel, vals), collapse = ",\n"), "\n))  # complete rows only: one row per subject\n")
+
 engine_info <- function() {
   pk <- c("ggprism", "emmeans", "lme4", "glmmTMB", "drc")
   list(
@@ -170,16 +191,6 @@ pooled_comparisons <- function(means, ns, labels, pairs, mse, df, method, k_tuke
 
 # ---------------------------------------------------------------- column tests
 
-data_frame_code <- function(names, vals) {
-  n <- vapply(vals, length, integer(1))
-  paste0(
-    "dat <- data.frame(\n",
-    "  group = factor(rep(", chr_code(names), ", times = ", vec_code(n), "),\n",
-    "                 levels = ", chr_code(names), "),\n",
-    "  value = ", vec_code(unlist(vals)), "\n)\n"
-  )
-}
-
 test_labels <- c(
   unpaired_t = "Unpaired t test",
   welch_t = "Unpaired t test with Welch's correction",
@@ -232,7 +243,8 @@ column_test <- function(args) {
       vals <- list(a, b)
     }
     if (length(a) < 2 || length(b) < 2) stop("Each column needs at least two values")
-    code_pre <- paste0("a <- ", vec_code(a), "  # ", labels[1], "\n", "b <- ", vec_code(b), "  # ", labels[2], "\n")
+    refs <- group_refs(args, sel, vals)
+    code_pre <- paste0(ref_setup(args), "a <- ", refs[1], "\n", "b <- ", refs[2], "\n")
     if (test %in% c("unpaired_t", "welch_t", "paired_t")) {
       tt <- t.test(a, b, var.equal = (test == "unpaired_t"), paired = paired)
       d <- if (paired) unname(tt$estimate) else unname(tt$estimate[1] - tt$estimate[2])
@@ -270,7 +282,7 @@ column_test <- function(args) {
     out$sphericity_assumed <- r$sphericity_assumed
     out$diff_label <- if (test == "friedman") "Rank sum difference / n (A − B)" else "Mean difference (A − B)"
     out$posthoc_label <- posthoc_label[[r$posthoc]]
-    out$rcode <- r$rcode_tail
+    out$rcode <- paste0(matrix_code(args, labels, sel, raw), r$rcode_tail)
     warn <- c(warn, unlist(r$warnings))
     vals <- r$vals
   } else {
@@ -289,7 +301,7 @@ column_test <- function(args) {
       custom <- Filter(function(pr) all(is.finite(pr)) && pr[1] != pr[2], custom)
       if (length(custom)) { pairs <- custom; family <- "custom" }
     }
-    code <- data_frame_code(labels, vals)
+    code <- stack_code(args, labels, sel, vals)
 
     if (test == "anova1") {
       fit <- aov(value ~ group, data = dat)
@@ -406,17 +418,26 @@ grouped_test <- function(args) {
   out
 }
 
+# the table with one row per value; row and col are the two factors
+grouped_dat_code <- function(args) if (!is.null(args$dat_code)) paste0(args$dat_code, "\n") else "dat <- droplevels(long)  # one row per value: row, col (the data set) and subject (the replicate)\n"
+grouped_cell_code <- function(args, row, col) paste0("long$value[long$row == ", q(row), " & long$col == ", q(col), "]")
+# subjects of a repeated-measures design: the k-th replicate of a data set is the same subject in every row
+rm_dat_code <- function(both, complete_only = TRUE) paste0("dat <- long  # one row per value: row, col (the data set) and subject (the replicate)\n",
+  if (both) "dat$subject <- factor(dat$subject)\n" else "dat$subject <- interaction(dat$col, dat$subject, drop = TRUE)  # each data set has its own subjects\n",
+  if (complete_only) paste0("n_each <- ", if (both) "nlevels(dat$row) * nlevels(dat$col)" else "nlevels(dat$row)", "\n",
+    "dat <- droplevels(subset(dat, subject %in% names(which(table(dat$subject) == n_each))))  # subjects with every value\n") else "")
+
 grouped_test0 <- function(args) {
   if (identical(args$test, "multiple_t")) return(multiple_t(args))
   if ((args$test %||% "") %in% c("one_sample", "one_sample_wilcoxon")) return(grouped_one_sample(args))
   if (identical(args$test, "normality")) {
     # every cell (row group x data set) on its own
     rn <- vapply(args$rows, as.character, ""); cn <- vapply(args$cols, as.character, "")
-    labels <- character(); vals <- list()
+    labels <- character(); vals <- list(); refs <- character()
     for (i in seq_along(rn)) for (j in seq_along(cn)) {
-      v <- num(args$values[[i]][[j]]); labels <- c(labels, if (length(cn) == 1) rn[i] else if (length(rn) == 1) cn[j] else paste0(rn[i], ", ", cn[j])); vals[[length(vals) + 1]] <- v[is.finite(v)]
+      v <- num(args$values[[i]][[j]]); refs <- c(refs, grouped_cell_code(args, rn[i], cn[j])); labels <- c(labels, if (length(cn) == 1) rn[i] else if (length(rn) == 1) cn[j] else paste0(rn[i], ", ", cn[j])); vals[[length(vals) + 1]] <- v[is.finite(v)]
     }
-    return(normality_test(labels, vals, args))
+    return(normality_test(labels, vals, args, refs))
   }
   if (identical(args$test, "anova3")) return(three_way(args))
   if (isTRUE(args$rm)) return(grouped_rm(args))
@@ -514,10 +535,7 @@ grouped_test0 <- function(args) {
   for (r in rn_used) for (cc in cn_used) cells[[length(cells) + 1]] <- c(list(row = r, col = cc), describe1(dat$value[dat$row == r & dat$col == cc]))
 
   code <- paste0(
-    "dat <- data.frame(\n",
-    "  row   = factor(", chr_code(as.character(dat$row)), ", levels = ", chr_code(rn_used), "),\n",
-    "  col   = factor(", chr_code(as.character(dat$col)), ", levels = ", chr_code(cn_used), "),\n",
-    "  value = ", vec_code(dat$value), "\n)\n",
+    grouped_dat_code(args),
     "options(contrasts = c(\"contr.sum\", \"contr.poly\"))  # Type III sums of squares\n",
     "fit <- lm(", deparse(form), ", data = dat)\n",
     "drop1(fit, . ~ ., test = \"F\")\n",

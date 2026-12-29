@@ -40,7 +40,8 @@ special_column <- function(args) {
   test <- args$test
   sel <- if (!is.null(args$columns) && length(args$columns)) num(args$columns) + 1 else seq_along(g$names)
   labels <- g$names[sel]; vals <- lapply(g$values[sel], function(v) v[is.finite(v)])
-  if (test == "normality") return(normality_test(labels, vals, args))
+  refs <- group_refs(args, sel, vals); setup <- ref_setup(args)
+  if (test == "normality") return(normality_test(labels, vals, args, refs))
   if (test == "describe") {
     # column statistics, every row
     rows <- lapply(seq_along(labels), function(i) {
@@ -63,8 +64,8 @@ special_column <- function(args) {
         mad = median(abs(v - b$median))))
     })
     return(list(kind = "column", special = "describe", test = test, test_label = "Descriptive statistics", rows = rows,
-                rcode = paste0("v <- ", vec_code(vals[[1]]), "  # ", labels[1], "\n",
-                  "c(n = length(v), mean = mean(v), sd = sd(v), median = median(v))\nquantile(v, c(0.1, 0.25, 0.75, 0.9), type = 6)\nexp(mean(log(v)))  # geometric mean\n")))
+                rcode = paste0("for (v in list(\n", paste0("  ", q(labels), " = ", refs, collapse = ",\n"), "\n)) {\n  v <- v[is.finite(v)]\n",
+                  "  print(c(n = length(v), mean = mean(v), sd = sd(v), median = median(v)))\n  print(quantile(v, c(0.1, 0.25, 0.75, 0.9), type = 6))\n}\n")))
   }
   if (test == "frequency") {
     allv <- unlist(vals)
@@ -79,7 +80,7 @@ special_column <- function(args) {
                 bins = lapply(seq_len(nb), function(k) list(from = edges[k], to = edges[k + 1], centre = (edges[k] + edges[k + 1]) / 2)),
                 rows = lapply(seq_along(labels), function(i) list(name = labels[i], n = length(vals[[i]]), counts = counts[[i]],
                   percent = 100 * counts[[i]] / max(1, length(vals[[i]])), cumulative = 100 * cumsum(counts[[i]]) / max(1, length(vals[[i]])))),
-                rcode = paste0("v <- ", vec_code(vals[[1]]), "\nh <- hist(v, breaks = seq(", st, ", ", edges[nb + 1], ", by = ", w, "), right = FALSE, plot = FALSE)\nh$counts\n")))
+                rcode = paste0("v <- ", refs[1], "\nh <- hist(v, breaks = seq(", st, ", ", edges[nb + 1], ", by = ", w, "), right = FALSE, plot = FALSE)\nh$counts\n")))
   }
   if (test == "ks2") {
     if (length(vals) < 2) stop("Choose two columns")
@@ -89,7 +90,7 @@ special_column <- function(args) {
     return(list(kind = "column", special = "ks2", test = test, test_label = "Kolmogorov-Smirnov test (compare cumulative distributions)",
                 a = labels[1], b = labels[2], n_a = length(a), n_b = length(b), D = unname(kt$statistic), p = kt$p.value,
                 exact = isTRUE(grepl("exact", kt$method, ignore.case = TRUE)),
-                rcode = paste0("a <- ", vec_code(a), "\nb <- ", vec_code(b), "\nks.test(a, b)\n")))
+                rcode = paste0("a <- ", refs[1], "\nb <- ", refs[2], "\nks.test(a, b)\n")))
   }
   if (test %in% c("one_sample", "one_sample_wilcoxon")) {
     mu <- as.numeric(args$mu %||% 0)
@@ -108,8 +109,8 @@ special_column <- function(args) {
     })
     return(list(kind = "column", special = "one_sample", test = test, mu = mu,
                 test_label = if (test == "one_sample") "One sample t test" else "Wilcoxon signed-rank test (one sample)",
-                rows = res, rcode = paste0(paste(vapply(seq_along(labels), function(i) paste0("# ", labels[i], "\n",
-                  if (test == "one_sample") "t.test(" else "wilcox.test(", vec_code(vals[[i]]), ", mu = ", mu, ")\n"), ""), collapse = ""))))
+                rows = res, rcode = paste0(setup, paste(vapply(seq_along(labels), function(i) paste0("# ", labels[i], "\n",
+                  if (test == "one_sample") "t.test(" else "wilcox.test(", refs[i], ", mu = ", mu, ")\n"), ""), collapse = ""))))
   }
   if (length(vals) < 2) stop("Choose two columns")
   a <- vals[[1]]; b <- vals[[2]]
@@ -130,7 +131,7 @@ special_column <- function(args) {
                 n_controls = n0, n_patients = n1, controls = labels[1], patients = labels[2],
                 curve = list(fpr = 100 * (1 - spec), tpr = 100 * sens),
                 best = list(threshold = thr[best], sensitivity = 100 * sens[best], specificity = 100 * spec[best]),
-                rcode = paste0("controls <- ", vec_code(a), "\npatients <- ", vec_code(b), "\n# AUC = P(patient > control)\nwilcox.test(patients, controls)$statistic / (length(patients) * length(controls))\n# or: pROC::roc(c(rep(0, length(controls)), rep(1, length(patients))), c(controls, patients))\n")))
+                rcode = paste0("controls <- na.omit(", refs[1], ")\npatients <- na.omit(", refs[2], ")\n# AUC = P(patient > control)\nwilcox.test(patients, controls)$statistic / (length(patients) * length(controls))\n# or: pROC::roc(c(rep(0, length(controls)), rep(1, length(patients))), c(controls, patients))\n")))
   }
   if (test == "bland_altman") {
     A <- g$values[[sel[1]]]; B <- g$values[[sel[2]]]
@@ -142,7 +143,7 @@ special_column <- function(args) {
     return(list(kind = "column", special = "bland_altman", test = "bland_altman", test_label = "Bland-Altman method comparison",
                 a = labels[1], b = labels[2], n = length(d), bias = bias, sd = s, loa_low = bias - 1.96 * s, loa_high = bias + 1.96 * s,
                 points = list(mean = m, diff = d),
-                rcode = paste0("a <- ", vec_code(A), "\nb <- ", vec_code(B), "\nd <- a - b\nbias <- mean(d); loa <- bias + c(-1.96, 1.96) * sd(d)\nplot((a + b) / 2, d); abline(h = c(bias, loa), lty = c(1, 2, 2))\n")))
+                rcode = paste0("a <- ", refs[1], "\nb <- ", refs[2], "\ndiffs <- a - b\nbias <- mean(diffs, na.rm = TRUE); loa <- bias + c(-1.96, 1.96) * sd(diffs, na.rm = TRUE)\nc(bias = bias, lower = loa[1], upper = loa[2])\nplot((a + b) / 2, diffs); abline(h = c(bias, loa), lty = c(1, 2, 2))\n")))
   }
   stop("Unknown test: ", test)
 }
@@ -194,6 +195,20 @@ outliers <- function(args) {
 
 # ---------------------------------------------------------------- grouped: multiple t tests, repeated measures
 
+multiple_t_code <- function(args, cn, pairs, paired, np, welch, method) {
+  reps <- max(1, vapply(args$values, function(r) max(c(0L, vapply(r, length, 1L))), 1L))
+  cols <- function(s) chr_code(if (reps > 1) paste0(cn[s], "_", seq_len(reps)) else cn[s])
+  call <- if (np) paste0("wilcox.test(a, b", if (paired) ", paired = TRUE" else "", ")") else paste0("t.test(a, b", if (paired) ", paired = TRUE" else if (!welch) ", var.equal = TRUE" else "", ")")
+  adj <- switch(method, fdr = "p.adjust(p, method = \"BH\")", none = "p", holm = "p.adjust(p, method = \"holm\")", bonferroni = "p.adjust(p, method = \"bonferroni\")",
+    sidak = "1 - (1 - p)^sum(!is.na(p))", holm_sidak = "{ o <- order(p); m <- sum(!is.na(p)); k <- seq_len(m); replace(p, o[k], cummax(1 - (1 - p[o[k]])^(m - k + 1))) }", "p")
+  paste0("# one test per row", if (paired) ": the k-th value of each data set comes from the same subject" else "", "\n",
+    "test_row <- function(a, b) tryCatch(", call, "$p.value, error = function(e) NA)\n",
+    paste(vapply(pairs, function(pp) paste0("\n# ", cn[pp[1] + 1], " vs. ", cn[pp[2] + 1], "\nA <- as.matrix(d[, ", cols(pp[1] + 1), "]); B <- as.matrix(d[, ", cols(pp[2] + 1), "])\n",
+      "p <- sapply(seq_len(nrow(d)), function(i) test_row(A[i, ], B[i, ]))\n",
+      "p_adj <- ", adj, "  # corrected across the rows\n",
+      "data.frame(row = d$row, p = p, p_adjusted = p_adj)\n"), ""), collapse = ""))
+}
+
 multiple_t <- function(args) {
   rn <- vapply(args$rows, as.character, ""); cn <- vapply(args$cols, as.character, "")
   if (length(cn) < 2) stop("Multiple t tests compare two column groups (data sets)")
@@ -240,7 +255,7 @@ multiple_t <- function(args) {
        test_label = if (np) paste0(if (paired) "Multiple Wilcoxon matched-pairs tests" else "Multiple Mann-Whitney tests", ", one per row (", what, ")")
                     else paste0("Multiple ", if (paired) "paired " else if (welch) "Welch " else "", "t tests, one per row (", what, ")"),
        correction = method, rows = rows,
-       rcode = if (paired) "# one paired t test per row: the k-th value of each data set comes from the same subject\nfor (i in seq_len(nrow(A))) print(t.test(A[i, ], B[i, ], paired = TRUE))\n# then p.adjust(p, method = \"holm\") across the rows, for each comparison\n" else "# one t test per row\nfor (i in seq_len(nrow(A))) print(t.test(A[i, ], B[i, ]))\n# then p.adjust(p, method = \"BH\") for the false discovery rate\n")
+       rcode = multiple_t_code(args, cn, pairs, paired, np, welch, method))
 }
 
 # one-sample t test in every cell of a grouped table (e.g. each group on each day against chance)
@@ -262,7 +277,7 @@ grouped_one_sample <- function(args) {
       rows[[length(rows) + 1]] <- list(name = nm, ri = i - 1, ci = j - 1, n = length(v), mean = mean(v), diff = mean(v) - mu, ci_low = tt$conf.int[1], ci_high = tt$conf.int[2],
         stat_name = "t", stat = unname(tt$statistic), df = unname(tt$parameter), p = tt$p.value, d = (mean(v) - mu) / sd(v))
     }
-    code <- c(code, paste0("# ", nm, "\n", if (wil) "wilcox.test(c(" else "t.test(c(", paste(signif(v, 7), collapse = ", "), "), mu = ", mu, ")"))
+    code <- c(code, paste0("# ", nm, "\n", if (wil) "wilcox.test(" else "t.test(", grouped_cell_code(args, rn[i], cn[j]), ", mu = ", mu, ")"))
   }
   list(kind = "column", special = "one_sample", test = if (wil) "one_sample_wilcoxon" else "one_sample", mu = mu, cells = TRUE,
        test_label = if (wil) "Wilcoxon signed-rank test, one sample (each group in each row)" else "One sample t test (each group in each row)", rows = rows,
@@ -299,7 +314,7 @@ grouped_rm_both <- function(args) {
        test_label = if (isTRUE(args$sphericity)) "Two-way ANOVA, repeated measures on both factors" else "Two-way ANOVA, repeated measures on both factors (Geisser-Greenhouse corrected)",
        anova_table = tab, comparisons = list(),
        warnings = if (length(dropped)) list(paste0(length(dropped), " subject(s) with a missing value were left out")) else list(),
-       rcode = "# each subject's r x c values, orthonormal contrasts per effect; F = (n * sum(colMeans(Z)^2) / q) / (tr(E) / ((n - 1) q)), df x Geisser-Greenhouse epsilon\n")
+       rcode = paste0(rm_dat_code(TRUE), "summary(aov(value ~ row * col + Error(subject / (row * col)), data = dat))\n# Tessera also corrects the degrees of freedom (Geisser-Greenhouse epsilon):\n", "# each subject's r x c values, orthonormal contrasts per effect; F = (n * sum(colMeans(Z)^2) / q) / (tr(E) / ((n - 1) q)), df x Geisser-Greenhouse epsilon\n"))
 }
 
 grouped_rm <- function(args) {
@@ -364,7 +379,7 @@ grouped_rm <- function(args) {
       })
       out$posthoc_label <- "Šídák's multiple comparisons test"
     }
-    out$rcode <- "s <- summary(aov(value ~ row * col + Error(subject / row), data = d))\n# Geisser-Greenhouse epsilon from the pooled within-column covariance of the repeated measures; df multiplied by epsilon\n"
+    out$rcode <- paste0(rm_dat_code(FALSE), "summary(aov(value ~ row * col + Error(subject / row), data = dat))\n# Geisser-Greenhouse epsilon from the pooled within-column covariance of the repeated measures; df multiplied by epsilon (", signif(eps, 4), ")\n")
   } else if (has_pkg("lmerTest")) {
     fit <- lmerTest::lmer(value ~ row * col + (1 | subject), data = d)
     a <- anova(fit)
@@ -395,7 +410,7 @@ grouped_rm <- function(args) {
       })
       out$posthoc_label <- "Šídák's multiple comparisons test (mixed model)"
     }
-    out$rcode <- "library(lmerTest)\nfit <- lmer(value ~ row * col + (1 | subject), data = d)\nanova(fit)\nemmeans::emmeans(fit, pairwise ~ col | row, adjust = \"sidak\")\n"
+    out$rcode <- paste0("library(lmerTest)\n", rm_dat_code(FALSE, FALSE), "fit <- lmer(value ~ row * col + (1 | subject), data = dat)\nanova(fit)\nemmeans::emmeans(fit, pairwise ~ col | row, adjust = \"sidak\")\n")
   } else {
     if (!complete) stop("Missing values: repeated-measures ANOVA needs complete subjects (install the lmerTest package to fit a mixed model instead)")
     s <- summary(aov(value ~ row * col + Error(subject / row), data = d))
@@ -403,7 +418,7 @@ grouped_rm <- function(args) {
     mk <- function(lbl, term, stratum) { r <- get(stratum, term); if (is.null(r)) return(NULL); list(source = lbl, term = term, ss = r[["Sum Sq"]], df = r[["Df"]], ms = r[["Mean Sq"]], F = r[["F value"]], p = r[["Pr(>F)"]], pct = NA_real_) }
     out$test_label <- "Two-way repeated-measures ANOVA (sphericity assumed)"
     out$anova_table <- Filter(Negate(is.null), list(mk(paste0(rowf, " (repeated)"), "row", "Error: subject:row"), mk(colf, "col", "Error: subject"), mk("Interaction", "row:col", "Error: subject:row")))
-    out$rcode <- "summary(aov(value ~ row * col + Error(subject / row), data = d))\n"
+    out$rcode <- paste0(rm_dat_code(FALSE), "summary(aov(value ~ row * col + Error(subject / row), data = dat))\n")
   }
   out$comparisons <- out$comparisons %||% list()
   out$warnings <- if (length(dropped)) list(paste0(length(dropped), " subject(s) with a missing value were left out (", paste(dropped, collapse = ", "), "); choose the mixed-effects model to use every value")) else list()
@@ -439,12 +454,12 @@ nested_test <- function(args) {
       out$comparisons <- lapply(seq_len(nrow(em)), function(i) { pr <- strsplit(as.character(em$contrast[i]), " - ")[[1]]
         list(a = pr[1], b = pr[2], ai = match(pr[1], gn) - 1, bi = match(pr[2], gn) - 1, diff = em$estimate[i], ci_low = em$lower.CL[i], ci_high = em$upper.CL[i], p = em$p.value[i], p_adj = em$p.value[i]) })
     }
-    out$rcode <- "library(lmerTest)\nfit <- lmer(value ~ group + (1 | unit), data = d)\nanova(fit)\nemmeans::emmeans(fit, pairwise ~ group)\n"
+    out$rcode <- "library(lmerTest)\ndat <- long\ndat$unit <- interaction(dat$group, dat$row, drop = TRUE)  # each animal (subcolumn) of each group\nfit <- lmer(value ~ group + (1 | unit), data = dat)\nanova(fit)\nemmeans::emmeans(fit, pairwise ~ group)\n"
   } else {
     s <- summary(aov(value ~ group + Error(unit), data = d))[["Error: unit"]][[1]]
     out$summary <- list(stat_name = "F", stat = s[1, "F value"], df1 = s[1, "Df"], df2 = s[2, "Df"], p = s[1, "Pr(>F)"])
     out$method <- "ANOVA with subcolumns as error stratum (equivalent to the mixed model for balanced data)"
-    out$rcode <- "summary(aov(value ~ group + Error(unit), data = d))\n"
+    out$rcode <- "dat <- long\ndat$unit <- interaction(dat$group, dat$row, drop = TRUE)  # each animal (subcolumn) of each group\nsummary(aov(value ~ group + Error(unit), data = dat))\n"
   }
   out$comparisons <- out$comparisons %||% list()
   if (length(out$comparisons) > 1) out$cld <- cld_letters(gn, tapply(d$value, d$group, mean), out$comparisons)
@@ -480,7 +495,7 @@ multivar_test <- function(args) {
     }
     return(list(kind = "multivar", analysis = a, method = method, test_label = paste0("Correlation matrix (", if (method == "pearson") "Pearson" else "Spearman", ")"),
                 vars = vars[use], r = lapply(seq_len(k), function(i) R[i, ]), p = lapply(seq_len(k), function(i) P[i, ]),
-                rcode = paste0("cor(d[, ", vec_code(use), "], use = \"pairwise\", method = \"", method, "\")\n")))
+                rcode = paste0("cor(d[, ", chr_code(vars[use]), "], use = \"pairwise\", method = \"", method, "\")\n")))
   }
   if (a %in% c("multiple_regression", "logistic")) {
     y <- num(args$y) + 1; xs <- pick(args$x); xs <- setdiff(xs, y)
@@ -494,7 +509,7 @@ multivar_test <- function(args) {
                   coefficients = lapply(seq_len(nrow(s$coefficients)), function(i) list(name = c("Intercept", vars[xs])[i], estimate = s$coefficients[i, 1], se = s$coefficients[i, 2],
                                                                                          ci_low = ci[i, 1], ci_high = ci[i, 2], t = s$coefficients[i, 3], p = s$coefficients[i, 4])),
                   r2 = s$r.squared, adj_r2 = s$adj.r.squared, syx = s$sigma, F = unname(fs[1]), df1 = unname(fs[2]), df2 = unname(fs[3]), p = pf(fs[1], fs[2], fs[3], lower.tail = FALSE),
-                  fitted = unname(fitted(fit)), actual = dd[[1]], rcode = paste0("summary(lm(", deparse1(form), ", data = d))\n")))
+                  fitted = unname(fitted(fit)), actual = dd[[1]], rcode = paste0("dat <- setNames(d, make.names(names(d)))\nsummary(lm(", deparse1(form), ", data = dat))\n")))
     }
     if (!all(dd[[1]] %in% c(0, 1))) stop("Logistic regression needs Y coded as 0 and 1")
     fit <- glm(form, dd, family = binomial); s <- summary(fit)
@@ -506,7 +521,7 @@ multivar_test <- function(args) {
                   list(name = c("Intercept", vars[xs])[i], estimate = b, se = se, odds_ratio = exp(b), ci_low = exp(b - z * se), ci_high = exp(b + z * se), z = s$coefficients[i, 3], p = s$coefficients[i, 4]) }),
                 tjur_r2 = mean(pr[yy == 1]) - mean(pr[yy == 0]), auc = auc, aic = AIC(fit),
                 lr = list(chisq = fit$null.deviance - fit$deviance, df = fit$df.null - fit$df.residual, p = pchisq(fit$null.deviance - fit$deviance, fit$df.null - fit$df.residual, lower.tail = FALSE)),
-                rcode = paste0("fit <- glm(", deparse1(form), ", data = d, family = binomial)\nsummary(fit)\nexp(cbind(OR = coef(fit), confint.default(fit)))\n")))
+                rcode = paste0("dat <- setNames(d, make.names(names(d)))\nfit <- glm(", deparse1(form), ", data = dat, family = binomial)\nsummary(fit)\nexp(cbind(OR = coef(fit), confint.default(fit)))\n")))
   }
   if (a == "pca") {
     use <- pick(args$x)
@@ -518,7 +533,7 @@ multivar_test <- function(args) {
                 eigenvalues = ev, pct = 100 * ev / sum(ev), cum_pct = cumsum(100 * ev / sum(ev)),
                 loadings = lapply(seq_len(nrow(pc$rotation)), function(i) unname(pc$rotation[i, ])),
                 scores = list(pc1 = unname(pc$x[, 1]), pc2 = unname(pc$x[, 2])), kaiser = sum(ev > 1),
-                rcode = paste0("pc <- prcomp(d[, ", vec_code(use), "], center = TRUE, scale. = TRUE)\nsummary(pc)\npc$rotation\n")))
+                rcode = paste0("pc <- prcomp(na.omit(d[, ", chr_code(vars[use]), "]), center = TRUE, scale. = TRUE)\nsummary(pc)\npc$rotation\n")))
   }
   if (a %in% c("kmeans", "hclust")) {
     use <- pick(args$x)
@@ -531,7 +546,7 @@ multivar_test <- function(args) {
                 vars = vars[use], rows = which(keep) - 1, cluster = unname(cl), order = ord - 1,
                 centers = lapply(seq_len(k), function(c) unname(colMeans(as.matrix(dd[keep, , drop = FALSE])[cl == c, , drop = FALSE]))),
                 sizes = as.vector(table(factor(cl, levels = seq_len(k)))),
-                rcode = if (a == "kmeans") "set.seed(1); kmeans(scale(d), centers = k, nstart = 25)\n" else "cutree(hclust(dist(scale(d)), method = \"ward.D2\"), k)\n"))
+                rcode = paste0("X <- scale(na.omit(d[, ", chr_code(vars[use]), "]))  # complete rows, standardized\n", if (a == "kmeans") paste0("set.seed(1); kmeans(X, centers = ", k, ", nstart = 25)\n") else paste0("cutree(hclust(dist(X), method = \"ward.D2\"), k = ", k, ")\n"))))
   }
   stop("Unknown analysis: ", a)
 }
@@ -549,7 +564,7 @@ xy_extra <- function(args, pts, xlog, back) {
       pos <- sum(pmax(seg, 0)); neg <- sum(pmin(seg, 0))
       pk <- which.max(y)
       list(name = p$name, total = sum(seg), positive = pos, negative = neg, peak_x = back(x[pk]), peak_y = y[pk] + base, n = length(x))
-    }), rcode = "m <- tapply(y, x, mean); xs <- as.numeric(names(m))\nsum(diff(xs) * (head(m, -1) + tail(m, -1)) / 2)\n"))
+    }), rcode = paste0("m <- tapply(y, x, mean) - ", base, "; xs <- as.numeric(names(m))  # mean Y at each X, minus the baseline\nsum(diff(xs) * (head(m, -1) + tail(m, -1)) / 2)\n")))
   }
   if (a == "deming") {
     lambda <- as.numeric(args$ratio %||% 1)
@@ -566,7 +581,7 @@ xy_extra <- function(args, pts, xlog, back) {
       list(name = p$name, n = n, params = list(list(name = "Slope", estimate = b, se = se[1], ci_low = b - tq * se[1], ci_high = b + tq * se[1]),
                                               list(name = "Y-intercept", estimate = a0, se = se[2], ci_low = a0 - tq * se[2], ci_high = a0 + tq * se[2])),
            curve = list(x = back(xr), y = a0 + b * xr), df = n - 2)
-    }), rcode = "# Deming regression, error ratio lambda\nb <- (var(y) - l*var(x) + sqrt((var(y) - l*var(x))^2 + 4*l*cov(x, y)^2)) / (2*cov(x, y))\n"))
+    }), rcode = paste0("# Deming regression, error ratio lambda\nl <- ", lambda, "\nb <- (var(y) - l*var(x) + sqrt((var(y) - l*var(x))^2 + 4*l*cov(x, y)^2)) / (2*cov(x, y))\nc(slope = b, intercept = mean(y) - b * mean(x))\n")))
   }
   if (a == "logistic") {
     return(list(kind = "xy", analysis = a, test_label = "Simple logistic regression", series = lapply(pts, function(p) {
@@ -586,7 +601,7 @@ xy_extra <- function(args, pts, xlog, back) {
     return(list(kind = "xy", analysis = a, test_label = "LOWESS smoothing curve", series = lapply(pts, function(p) {
       if (length(p$x) < 4) return(list(name = p$name, error = "Needs at least four points"))
       lw <- lowess(p$x, p$y, f = f); list(name = p$name, n = length(p$x), curve = list(x = back(lw$x), y = lw$y))
-    }), rcode = "lowess(x, y, f = 2/3)\n"))
+    }), rcode = paste0("lowess(x, y, f = ", signif(f, 6), ")\n")))
   }
   NULL
 }
@@ -631,7 +646,7 @@ three_way <- function(args) {
   tab <- lapply(rownames(a)[-1], function(t) list(source = nm(t), term = t, ss = a[t, "Sum of Sq"], df = a[t, "Df"], ms = a[t, "Sum of Sq"] / a[t, "Df"], F = a[t, "F value"], p = a[t, "Pr(>F)"], pct = 100 * a[t, "Sum of Sq"] / sst))
   tab[[length(tab) + 1]] <- list(source = "Residual", term = "residual", ss = deviance(fit), df = df.residual(fit), ms = deviance(fit) / df.residual(fit), F = NA_real_, p = NA_real_, pct = NA_real_)
   list(kind = "grouped", test = "anova3", test_label = "Three-way ANOVA (Type III)", anova_table = tab, df_resid = df.residual(fit), comparisons = list(), warnings = list(),
-       rcode = "options(contrasts = c(\"contr.sum\", \"contr.poly\"))\nfit <- lm(value ~ A * B * C, data = d)\ndrop1(fit, . ~ ., test = \"F\")\n")
+       rcode = "# the names of the data sets hold two factors: level of B / level of C\nparts <- strsplit(as.character(long$col), \"\\\\s*/\\\\s*\")\ndat <- data.frame(A = long$row, B = factor(sapply(parts, `[`, 1)), C = factor(sapply(parts, `[`, 2)), value = long$value)\noptions(contrasts = c(\"contr.sum\", \"contr.poly\"))\nfit <- lm(value ~ A * B * C, data = dat)\ndrop1(fit, . ~ ., test = \"F\")\n")
 }
 
 # ---------------------------------------------------------------- mixed models (lme4 formulas on long-format data)
@@ -750,8 +765,8 @@ mixed_model <- function(args) {
        formula = back(deparse1(form)), family = fam, n = nrow(dd), coefficients = coefs, terms = terms_tab, random = re, groups = ng, singular = sing, notes = as.list(notes),
        aic = AIC(fit), bic = BIC(fit), loglik = as.numeric(logLik(fit)), pairwise = emm, means = means, pairwise_factor = if (!is.null(cmp)) back(cmp) else NULL, pairwise_by = if (!is.null(by)) back(by) else NULL,
        fixed_factors = lapply(fixed_f, back), adjust = adj, ratio = fam %in% c("binomial", "poisson", "negbin", "gamma"),
-       rcode = paste0(if (has_re) "library(lmerTest)\n" else "", "fit <- ", if (!has_re) (if (fam == "gaussian") "lm" else if (fam == "negbin") "MASS::glm.nb" else "glm") else if (fam == "gaussian") "lmer" else if (fam == "negbin") "glmer.nb" else "glmer",
-                      "(", backq(deparse1(form)), ", data = d", if (!fam %in% c("gaussian", "negbin")) paste0(", family = ", switch(fam, gamma = "Gamma(link = \"log\")", fam)) else "", ")\nsummary(fit)\n", if (fam == "gaussian") (if (has_re) "anova(fit, type = 3)\n" else "anova(fit)\n") else "drop1(fit, test = \"Chisq\")\n",
+       rcode = paste0(if (has_re) "library(lmerTest)\n" else "", args$dat_code %||% "dat <- d", "\n", "fit <- ", if (!has_re) (if (fam == "gaussian") "lm" else if (fam == "negbin") "MASS::glm.nb" else "glm") else if (fam == "gaussian") "lmer" else if (fam == "negbin") "glmer.nb" else "glmer",
+                      "(", backq(deparse1(form)), ", data = dat", if (!fam %in% c("gaussian", "negbin")) paste0(", family = ", switch(fam, gamma = "Gamma(link = \"log\")", fam)) else "", ")\nsummary(fit)\n", if (fam == "gaussian") (if (has_re) "anova(fit, type = 3)\n" else "anova(fit)\n") else "drop1(fit, test = \"Chisq\")\n",
                       if (!is.null(cmp)) paste0("emmeans::emmeans(fit, pairwise ~ ", backq(cmp), if (!is.null(by)) paste0(" | ", backq(by)) else "", ", type = \"response\", adjust = \"", adj, "\")\n") else ""))
 }
 
@@ -817,7 +832,7 @@ run_user_r <- function(args) {
   L <- max(c(0L, vapply(cols, function(c) length(c$values), 1L)))
   d <- as.data.frame(lapply(cols, function(c) {
     v <- c$values
-    if (isTRUE(c$text)) { x <- vapply(v, function(q) if (is.null(q)) NA_character_ else as.character(q), ""); x <- c(x, rep(NA, L - length(x))); factor(x) }
+    if (isTRUE(c$text)) { x <- vapply(v, function(q) if (is.null(q)) NA_character_ else as.character(q), ""); x <- c(x, rep(NA, L - length(x))); factor(x, levels = unique(x[!is.na(x)])) }
     else { x <- vapply(v, function(q) if (is.null(q)) NA_real_ else as.numeric(q), 0); c(x, rep(NA_real_, L - length(x))) }
   }), check.names = FALSE)
   if (length(cols)) names(d) <- vapply(cols, function(c) as.character(c$name), "")
@@ -826,7 +841,9 @@ run_user_r <- function(args) {
     lg <- args$long
     assign("long", data.frame(group = factor(vapply(lg$group, as.character, ""), levels = unique(vapply(lg$group, as.character, ""))),
                               value = vapply(lg$value, function(q) if (is.null(q)) NA_real_ else as.numeric(q), 0),
-                              row = if (!is.null(lg$row)) factor(vapply(lg$row, as.character, "")) else NA, stringsAsFactors = FALSE), envir = env)
+                              row = if (!is.null(lg$row)) { r <- vapply(lg$row, as.character, ""); factor(r, levels = unique(r)) } else NA, stringsAsFactors = FALSE), envir = env)
+    # Two factors tables: the data set is also called col, and subject is the replicate number
+    if (!is.null(lg$subject)) { l <- get("long", envir = env); l$col <- l$group; l$subject <- factor(vapply(lg$subject, as.character, ""), levels = unique(vapply(lg$subject, as.character, ""))); assign("long", l, envir = env) }
   }
   png_file <- tempfile(fileext = ".png")
   # plot size in inches (code mode draws graphs at their size on the page); 300 dpi so they print sharply
@@ -886,7 +903,7 @@ residual_normality <- function(args) {
   if (length(r) < 3 || sd(r) == 0) return(NULL)
   s <- shapiro.test(if (length(r) > 5000) sample(r, 5000) else r)
   list(n = length(r), W = unname(s$statistic), p = s$p.value, skew = mean((r - mean(r))^3) / sd(r)^3, passed = s$p.value > 0.05, qq = qq_points(r),
-       rcode = paste0("fit <- lm(value ~ row * col", if (rm) " + subject" else "", ", data = d)\nshapiro.test(resid(fit))\nqqnorm(resid(fit)); qqline(resid(fit))\n"))
+       rcode = paste0(if (rm) rm_dat_code(both, FALSE) else "dat <- long\n", "fit <- lm(value ~ row * col", if (rm) " + subject" else "", ", data = dat)\nshapiro.test(resid(fit))\nqqnorm(resid(fit)); qqline(resid(fit))\n"))
 }
 
 # Aligned rank transform ANOVA (Wobbrock et al. 2011): a rank-based two-way ANOVA that keeps the interaction.
@@ -924,7 +941,7 @@ grouped_art <- function(args) {
        test_label = paste0("Aligned rank transform ANOVA (nonparametric two-way", if (rm) ", repeated measures" else "", ")"),
        anova_table = tab, comparisons = list(), family = "within_rows",
        note = "Rank-based check of the two-way ANOVA: main effects and interaction only (no post tests).",
-       rcode = paste0("# Aligned rank transform ANOVA, the same as ARTool:\n# library(ARTool)\n# m <- art(value ~ row * col + Error(subject", if (rm) (if (both) "/(row*col)" else "/row") else "", "), data = d)\n# anova(m)\n"))
+       rcode = paste0("# Aligned rank transform ANOVA, the same as ARTool:\n", if (rm) rm_dat_code(both) else "dat <- long\n", "# library(ARTool)\n# m <- art(value ~ row * col + Error(subject", if (rm) (if (both) "/(row*col)" else "/row") else "", "), data = dat)\n# anova(m)\n"))
 }
 
 

@@ -420,7 +420,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
     if (d) {
       // choose where figure.R goes; the panel scripts are saved beside it
       const r = await d.saveFile({ defaultName: `${fileSafe(layout.name)} figure.R`, content: files[0].content, filters: [{ name: 'R script', extensions: ['R'] }] });
-      if (r) { await saveScriptsBeside(r, files.slice(1)); notify(`R code saved: figure script and ${files.length - 1} graph script${files.length === 2 ? '' : 's'}`); }
+      if (r) { await saveScriptsBeside(r, files.slice(1)); const k = files.filter((f) => f.name.endsWith('.R')).length - 1; notify(`R code saved: the figure script, and ${k} graph script${k === 1 ? '' : 's'} with ${k === 1 ? 'its' : 'their'} data`); }
     } else { await saveScriptsBeside(null, files, folder); notify('R code downloaded'); }
   };
   const doExport = async (fmt: 'pdf' | 'svg' | 'png') => {
@@ -433,7 +433,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
         // a folder of R scripts next to the figure: one per graph panel, and figure.R that puts them together
         const folder = `${fileSafe(layout.name)} - R code`;
         const saved = exportRCode() ? await saveScriptsBeside(r, figureScripts(layout, sheets, (it) => itemHeight(it, sheets)), folder) : null;
-        notify(saved ? `${fmt.toUpperCase()} saved, with the R code for every graph in “${folder}”` : `${fmt.toUpperCase()} saved`);
+        notify(saved ? `${fmt.toUpperCase()} saved, with the R code and data for every graph in “${folder}”` : `${fmt.toUpperCase()} saved`);
         onChange({ ...layout, exported: { time: new Date().toISOString(), prints } });
       }
     } catch (e) { notify(`Export failed: ${(e as Error).message}`); }
@@ -617,7 +617,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
         </section>
         <section className="fp-section"><h4>Export figure</h4>
           <div className="row-btns"><button onClick={() => doExport('pdf')}>PDF (vector)</button><button onClick={() => doExport('svg')} title="Each panel, text and shape is its own named layer in Illustrator or Inkscape">SVG (Illustrator layers)</button><button onClick={() => doExport('png')}>PNG 600 dpi</button></div>
-          <div className="row-btns"><button onClick={doPPTX}>PowerPoint</button><button onClick={exportSourceData}>Source data (Excel)</button><button onClick={exportRScripts} title="figure.R plus one script per graph: data, statistics and ggplot2 code">R code</button></div>
+          <div className="row-btns"><button onClick={doPPTX}>PowerPoint</button><button onClick={exportSourceData}>Source data (Excel)</button><button onClick={exportRScripts} title="figure.R, plus a script (statistics and ggplot2 code) and a data file for every graph">R code</button></div>
           <label className="fp-row"><span>With R code</span><input type="checkbox" checked={withR} onChange={(e) => { setWithR(e.target.checked); setExportRCode(e.target.checked); }} title="PDF, SVG and PNG exports also save a folder with the R code of every graph" /></label>
           <Tip line={layout.exported ? `Last exported ${new Date(layout.exported.time).toLocaleString()}` : 'Exports are fingerprinted'}>Exports record a fingerprint of each panel’s data, so Tessera can tell you later if the figure no longer matches its data.</Tip>
         </section>

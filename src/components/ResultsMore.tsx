@@ -364,7 +364,7 @@ export function partsResult(sheet: Sheet) {
   const d = sheet.data;
   const vals = d.values.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0));
   const tot = vals.reduce((a, b) => a + b, 0);
-  return { kind: 'parts', test_label: 'Fraction of total', total: tot, rows: d.categories.map((c, i) => ({ name: c, value: vals[i], pct: tot ? (100 * vals[i]) / tot : NaN })), rcode: `x <- c(${vals.join(', ')})\nprop.table(x) * 100\n` };
+  return { kind: 'parts', test_label: 'Fraction of total', total: tot, rows: d.categories.map((c, i) => ({ name: c, value: vals[i], pct: tot ? (100 * vals[i]) / tot : NaN })), rcode: 'x <- setNames(d$value, d$category)\nprop.table(x) * 100\n' };
 }
 
 export function PartsResults({ r }: { r: any }) {

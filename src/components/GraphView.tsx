@@ -13,7 +13,7 @@ import GraphGallery from './GraphGallery';
 import Icon from './Icon';
 import type { GraphSpec, Selection, Sheet } from '../types';
 import { copyGraph, exportPDF, exportPNG, exportSheetTIFF, exportSVG, exportRCode, setExportRCode, saveScriptsBeside } from '../export';
-import { graphScript, fileSafe } from '../model/rscript';
+import { graphFiles, fileSafe } from '../model/rscript';
 import { moveOnGraph, addView, copiedFormat, copyFormat, pasteFormat, removeView, renameView, switchView, viewList } from '../model/views';
 import CodeBox, { runR, useCodeMode } from './CodeBox';
 import { ggplotCode, marksToComparisons, plotInches } from '../model/rcode';
@@ -146,8 +146,8 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
       if (!r) return;
       // the R script that reproduces the graph goes next to it, under the same name
       const base = typeof r === 'string' ? r.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '') : fileSafe(sheet.name);
-      const saved = withR ? await saveScriptsBeside(r, [{ name: `${base}.R`, content: graphScript(sheet) }]) : null;
-      notify(saved ? `${what} saved, with ${base}.R to reproduce it in R` : `${what} saved`);
+      const saved = withR ? await saveScriptsBeside(r, graphFiles(sheet, base)) : null;
+      notify(saved ? `${what} saved, with its data and ${base}.R to reproduce it in R` : `${what} saved`);
     } catch (e) { notify(`Export failed: ${(e as Error).message}`); }
   };
   // ---------------------------------------------------------------- right-click (two-finger click) menus
@@ -296,10 +296,10 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   };
 
   const saveRScriptOnly = async () => {
-    const name = `${fileSafe(sheet.name)}.R`; const content = graphScript(sheet);
+    const files = graphFiles(sheet, fileSafe(sheet.name));
     const d = (window as unknown as { tessera?: { saveFile: (o: object) => Promise<string | null> } }).tessera;
-    if (d) { const r = await d.saveFile({ defaultName: name, content, filters: [{ name: 'R script', extensions: ['R'] }] }); if (r) notify('R script saved'); }
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain' })); a.download = name; a.click(); }
+    if (d) { const r = await d.saveFile({ defaultName: files[0].name, content: files[0].content, filters: [{ name: 'R script', extensions: ['R'] }] }); if (r) { await saveScriptsBeside(r, files.slice(1)); notify('R script saved, with its data file'); } }
+    else { await saveScriptsBeside(null, files); notify('R script and data downloaded'); }
   };
   // the R code that redraws this graph exactly as Tessera does (when it can), and the picture size it draws at
   const rExact = codeMode.on && codePanel ? (() => { try { return exactGgplot(sheet); } catch { return null; } })() : null;
@@ -370,7 +370,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
                 <button onClick={() => run(() => exportSVG(sheet), 'SVG')}>SVG (vector)</button>
                 <button onClick={() => run(() => exportPNG(sheet, dpi), 'PNG')}>PNG, {dpi} dpi</button>
                 <button onClick={() => run(() => exportSheetTIFF(sheet, dpi), 'TIFF')}>TIFF, {dpi} dpi</button>
-                <label className="dm-check" title="An .R file with the data, the statistics and the ggplot2 code, saved next to the picture"><input type="checkbox" checked={withR} onChange={(e) => { setWithR(e.target.checked); setExportRCode(e.target.checked); }} /> Also save the R code to reproduce it</label>
+                <label className="dm-check" title="The data as a CSV file, and an R script that reads it, repeats the statistics and draws the graph, saved next to the picture"><input type="checkbox" checked={withR} onChange={(e) => { setWithR(e.target.checked); setExportRCode(e.target.checked); }} /> Also save the R code to reproduce it</label>
                 <button onClick={() => { setExportMenu(false); saveRScriptOnly(); }}>R script only (.R)</button>
                 <div className="dm-sec">Formatting</div>
                 <button onClick={() => { setExportMenu(false); copyFormat(sheet.graph); notify('Formatting copied — open another graph and paste it'); }}>Copy formatting</button>

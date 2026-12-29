@@ -233,7 +233,7 @@ export function MethodsDialog({ project, rVersion, onClose }: { project: Project
 interface RCol { name: string; values: (number | string | null)[]; text?: boolean }
 
 /** The current table as columns for R (`d`), plus long format (`long`: group, value, row) where that makes sense. */
-export function tableForR(data: TableData): { columns: RCol[]; long?: { group: string[]; value: (number | null)[]; row?: string[] } } {
+export function tableForR(data: TableData): { columns: RCol[]; long?: { group: string[]; value: (number | null)[]; row?: string[]; subject?: string[] } } {
   switch (data.kind) {
     case 'column': {
       if (data.summary) return { columns: [{ name: 'group', values: data.groups, text: true }, { name: 'mean', values: data.values.map((v) => v[0] ?? null) }, { name: data.summary.error, values: data.summary.err }, { name: 'n', values: data.summary.n }] };
@@ -242,10 +242,12 @@ export function tableForR(data: TableData): { columns: RCol[]; long?: { group: s
       return { columns: data.groups.map((g, i) => ({ name: g, values: data.values[i] ?? [] })), long };
     }
     case 'grouped': {
-      const long = { group: [] as string[], value: [] as (number | null)[], row: [] as string[] };
+      const long = { group: [] as string[], value: [] as (number | null)[], row: [] as string[], subject: [] as string[] };
       const columns: RCol[] = [];
       data.cols.forEach((c, ci) => { for (let k = 0; k < data.reps; k++) columns.push({ name: data.reps > 1 ? `${c}_${k + 1}` : c, values: data.rows.map((_, r) => data.values[r]?.[ci]?.[k] ?? null) }); });
-      data.rows.forEach((rw, r) => data.cols.forEach((c, ci) => (data.values[r]?.[ci] ?? []).forEach((v) => { if (v !== null) { long.group.push(c); long.value.push(v); long.row.push(rw); } })));
+      // tables entered as mean, SD or SEM, and N: one column for each
+      if (data.summary) data.cols.forEach((c, ci) => { columns.push({ name: `${c} (${data.summary!.error.toUpperCase()})`, values: data.rows.map((_, r) => data.summary!.err[r]?.[ci] ?? null) }, { name: `${c} (N)`, values: data.rows.map((_, r) => data.summary!.n?.[r]?.[ci] ?? null) }); });
+      data.rows.forEach((rw, r) => data.cols.forEach((c, ci) => (data.values[r]?.[ci] ?? []).forEach((v, k) => { if (v !== null) { long.group.push(c); long.value.push(v); long.row.push(rw); long.subject.push(String(k + 1)); } })));
       return { columns: [{ name: 'row', values: data.rows, text: true }, ...columns], long };
     }
     case 'xy': {

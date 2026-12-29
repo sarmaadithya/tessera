@@ -1,6 +1,6 @@
 # Statistics in Tessera
 
-Every analysis runs in R. Tessera sends the table to a bundled R process, which runs the engine scripts in [`engine/`](../engine), and shows the result with the R code that reproduces it. This page lists what each analysis does and which R functions do the work.
+Every analysis runs in R. Tessera sends the table to a bundled R process, which runs the engine scripts in [`engine/`](../engine), and shows the result with the R code that reproduces it. The code reads the experiment's data by name, and exports save the data file with the script; `tests/rscript-run.test.ts` runs about 60 such exports in plain R and compares the P values with the ones Tessera reports. This page lists what each analysis does and which R functions do the work.
 
 ## Comparing groups (Groups tables, and Two factors tables with one row or one column)
 

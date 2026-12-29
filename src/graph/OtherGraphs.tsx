@@ -57,12 +57,31 @@ function xyModel(sheet: Sheet) {
   return { series, xAxis, yAxis, yAxis2, right, legend, L: frameLayout(g, yAxis, xAxis, legend, yAxis2) };
 }
 
+/** the straight line of a simple linear regression can be redrawn by R from the data */
+const linearInR = (sheet: Sheet) => { const g = sheet.graph; return !!(g.showFit && sheet.result?.kind === 'xy' && sheet.result.analysis === 'linear' && (!g.fitBand || g.fitBand === 'none')); };
+
+/** where an XY graph draws its data, in page units, so R can draw the points, error bars and lines from the table (model/rexact.ts) */
+export function xyGeometry(sheet: Sheet) {
+  const g = sheet.graph;
+  const { series, xAxis, yAxis, yAxis2, right, L } = xyModel(sheet);
+  return {
+    left: L.left, top: L.top, plotW: L.plotW, plotH: L.plotH, xDomain: xAxis.domain, yDomain: yAxis.domain, y2Domain: yAxis2?.domain, xLog: xAxis.log, yLog: yAxis.log,
+    linear: linearInR(sheet) ? { xLog: !!sheet.result.xLog } : null,
+    series: series.map((s) => {
+      const fill = g.seriesStyle?.[s.name]?.pointColor ?? (g.pointColor === 'white' ? '#fff' : g.pointColor === 'black' ? '#1a1a1a' : g.pointColor === 'custom' && g.pointCustom ? g.pointCustom : s.color);
+      return { name: s.name, index: (sheet.data as XYData).series.indexOf(s.name), color: s.color, shape: s.shape, size: s.size, fill, stroke: isLight(fill) ? '#333' : darken(fill, 0.35), right: right.has(s.name) };
+    })
+  };
+}
+
 export function XYGraph({ sheet, selection, onSelect, onEdit, forExport, zoom, onNoteMove }: GProps) {
   const g = sheet.graph;
   const { series, xAxis, yAxis, yAxis2, right, legend, L } = xyModel(sheet);
   const X = xAxis.scale, Y0 = yAxis.scale;
   const lw = g.lineWidth;
   const interactive = !forExport && !!onSelect;
+  const marks = !g.marksInR;
+  const noLine = g.marksInR && linearInR(sheet);
   return (
     <Frame spec={g} yAxis={yAxis} yAxis2={yAxis2} xAxis={xAxis} legend={legend} L={L} selection={selection} onSelect={onSelect} onEdit={onEdit} forExport={forExport} zoom={zoom} onNoteMove={onNoteMove}>
       <defs><clipPath id="plotclip"><rect x={-2} y={-4} width={L.plotW + 4} height={L.plotH + 8} /></clipPath></defs>
@@ -82,14 +101,14 @@ export function XYGraph({ sheet, selection, onSelect, onEdit, forExport, zoom, o
             {s.curve2 && (
               <path d={'M' + s.curve2.x.map((x, k) => (Number.isFinite(s.curve2!.y[k]) ? `${X(x)},${Y(s.curve2!.y[k])}` : '')).filter(Boolean).join('L')} fill="none" stroke={s.color} strokeWidth={lw} strokeDasharray="5 4" />
             )}
-            {s.curve && (
+            {s.curve && !noLine && (
               <path d={'M' + s.curve.x.map((x, k) => (Number.isFinite(s.curve!.y[k]) ? `${X(x)},${Y(s.curve!.y[k])}` : '')).filter(Boolean).join('L')}
                 fill="none" stroke={s.color} strokeWidth={lw * 1.3} strokeOpacity={sel ? 1 : 0.95} />
             )}
-            {g.connect && means.length > 1 && (
+            {marks && g.connect && means.length > 1 && (
               <path d={'M' + [...means].sort((a, b) => a.x - b.x).map((m) => `${X(m.x)},${Y(m.sm.mean)}`).join('L')} fill="none" stroke={s.color} strokeWidth={lw} />
             )}
-            {g.xyPoints === 'mean' && means.map((m, k) => {
+            {marks && g.xyPoints === 'mean' && means.map((m, k) => {
               const e = errorExtent(m.sm, g.errorBar);
               if (!e) return null;
               const cx = X(m.x), cap = Math.max(6, g.pointSize * 0.9);
@@ -101,7 +120,7 @@ export function XYGraph({ sheet, selection, onSelect, onEdit, forExport, zoom, o
                 </g>
               );
             })}
-            {g.xyPoints === 'mean'
+            {!marks ? null : g.xyPoints === 'mean'
               ? means.map((m, k) => <Marker key={k} x={X(m.x)} y={Y(m.sm.mean)} size={s.size} shape={s.shape} fill={fill} stroke={stroke} />)
               : means.flatMap((m, k) => m.vals.map((v, j) => <Marker key={`${k}-${j}`} x={X(m.x)} y={Y(v)} size={s.size} shape={s.shape} fill={fill} stroke={stroke} />))}
             {sel && means.map((m, k) => <circle key={`s${k}`} cx={X(m.x)} cy={Y(m.sm.mean)} r={g.pointSize} fill="none" stroke="#2f7cf6" strokeDasharray="3 2" />)}
