@@ -1,6 +1,7 @@
 // Figure layout editor: place live graphs, text, shapes, arrows and images on a page, align them with
 // smart guides, add panel letters, check the figure before submission and export it.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Selection, Sheet } from '../types';
 import GraphSVG, { graphSize, plotOrigin, type EditTarget } from '../graph/GraphSVG';
@@ -427,6 +428,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
   };
   const editSheet = editId ? sheets.find((s) => s.id === layout.items.find((i) => i.id === editId)?.sheetId) : undefined;
   const commitText = (value: string) => {
+    if (textEdit && value === textEdit.value) { setTextEdit(null); return; }
     if (textEdit?.key.startsWith('letter:')) { patchItem(textEdit.key.slice(7), { label: value.trim() }); setTextEdit(null); return; }
     if (!textEdit || !editSheet) return;
     if (textEdit.key.startsWith('group:')) onSheet(editSheet.id, applyTableChange(editSheet, renameSeries(editSheet.data, Number(textEdit.key.split(':')[1]), value)));
@@ -536,10 +538,9 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
           </div>
           {!editId && graphs.length > 0 && <div className="canvas-note">Click a panel to format it — drag to move, drag a letter to shift it, double-click a letter to change it</div>}
         </div>
-        {textEdit && (
+        {textEdit && createPortal(
           <input className="inline-edit" style={{ left: textEdit.x - 10, top: textEdit.y - 4, width: textEdit.w }} defaultValue={textEdit.value} autoFocus
-            onBlur={(e) => commitText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') commitText(e.currentTarget.value); if (e.key === 'Escape') setTextEdit(null); }} />
-        )}
+            onBlur={(e) => commitText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') commitText(e.currentTarget.value); if (e.key === 'Escape') setTextEdit(null); }} />, document.body)}
       </div>
       <Splitter onDrag={resizer(() => sideW, setSideW, -1)} onReset={resetSideW} title="Drag to make this panel wider or narrower" />
       {editSheet ? (

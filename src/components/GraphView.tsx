@@ -132,9 +132,13 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   useEffect(() => { if (textSignal) addText(); }, [textSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   // a right-click only selects: opening the Format panel would move the graph away from under the menu
   const quiet = useRef(false);
-  const select = (s: Selection) => { setSelection(s); selRef.current = s; if (s && !quiet.current) setInspector(true); };
+  // with the panel closed, wait a moment before opening it: the graph moves when it opens, and the second click of a double-click would miss
+  const opening = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(opening.current), []);
+  const select = (s: Selection) => { setSelection(s); selRef.current = s; if (s && !quiet.current && !inspector) { window.clearTimeout(opening.current); opening.current = window.setTimeout(() => setInspector(true), 280); } };
   const commitEdit = (value: string) => {
     if (!editing) return;
+    if (value === editing.value) { setEditing(null); return; }
     if (editing.key.startsWith('group:')) onRenameGroup(Number(editing.key.split(':')[1]), value);
     else if (editing.key.startsWith('note:')) { const id = editing.key.slice(5); onGraph({ ...sheet.graph, notes: (sheet.graph.notes ?? []).map((n) => (n.id === id ? { ...n, text: value } : n)) }); }
     else onGraph({ ...sheet.graph, [editing.key]: value });
@@ -404,7 +408,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
         </div>
         <div className="canvas" data-tour="graph" ref={canvasRef} onClick={() => setSelection(null)} onContextMenu={onContextMenu}>
           <div className="paper">
-            <GraphSVG sheet={sheet} selection={selection} onSelect={select} onEdit={setEditing} zoom={zoom}
+            <GraphSVG sheet={sheet} selection={selection} onSelect={select} onEdit={(t) => { window.clearTimeout(opening.current); setEditing(t); }} zoom={zoom}
               onNoteMove={(id, x, y) => onGraph(moveOnGraph(sheet.graph, id, x, y))} />
           </div>
           {stale && <div className="canvas-note">Running analysis…</div>}

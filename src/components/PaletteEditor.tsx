@@ -1,5 +1,6 @@
 // Make or edit a colour palette: pick each colour, reorder, paste hex codes, and save it to the palette library.
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Palette } from '../palettes';
 
 interface Props {
@@ -25,8 +26,8 @@ export default function PaletteEditor({ start, seed, existing, onSave, onDelete,
     if (found.length) { setColors(found); setPaste(''); }
   };
   const clash = !start && existing.includes(label.trim());
-  return (
-    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+  return createPortal(
+    <div className="modal-bg" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal small-modal palette-editor" onClick={(e) => e.stopPropagation()}>
         <h3>{start ? 'Edit palette' : 'New colour palette'}</h3>
         <label className="fp-row"><span>Name</span><input value={label} onChange={(e) => setLabel(e.target.value)} autoFocus /></label>
@@ -59,6 +60,5 @@ export default function PaletteEditor({ start, seed, existing, onSave, onDelete,
             onClick={() => onSave({ name: start?.name ?? `user_${Date.now().toString(36)}`, label: label.trim(), colors, kind: 'user' })}>Save palette</button>
         </div>
       </div>
-    </div>
-  );
+    </div>, document.body);
 }

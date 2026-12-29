@@ -1,5 +1,6 @@
 // "Change graph type" gallery: tabs of thumbnails, a Plot choice, and a live preview.
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ErrorBar, GraphSpec, Sheet } from '../types';
 import GraphSVG from '../graph/GraphSVG';
 
@@ -109,8 +110,8 @@ export default function GraphGallery({ sheet, onApply, onClose }: { sheet: Sheet
   const [g, setG] = useState<GraphSpec>(sheet.graph);
   const matches = (i: Choice) => i.on ? i.on(g) : i.type === g.type && (i.showPoints === undefined || i.showPoints === g.showPoints) && !!(i.patch?.horizontal) === !!g.horizontal && (i.patch?.stack ?? 'none') === (g.stack ?? 'none') && (g.type !== 'paired' || (i.patch?.pairedMean ?? 'none') === (g.pairedMean === 'on' ? 'beside' : g.pairedMean ?? 'none'));
   const current = tabs[tab].items.find(matches) ?? null;
-  return (
-    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+  return createPortal(
+    <div className="modal-bg" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="gallery" onClick={(e) => e.stopPropagation()}>
         <h3>Change graph type</h3>
         <div className="seg tabs3">{tabs.map((t, i) => <button key={t.name} className={i === tab ? 'on' : ''} onClick={() => setTab(i)}>{t.name}</button>)}</div>
@@ -128,6 +129,5 @@ export default function GraphGallery({ sheet, onApply, onClose }: { sheet: Sheet
         <div className="preview"><GraphSVG sheet={{ ...sheet, graph: g }} forExport zoom={0.9} /></div>
         <div className="wbtns"><button onClick={onClose}>Cancel</button><button className="primary" onClick={() => { onApply(g); onClose(); }}>OK</button></div>
       </div>
-    </div>
-  );
+    </div>, document.body);
 }

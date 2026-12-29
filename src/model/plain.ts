@@ -84,7 +84,7 @@ function plainCore(r: any, error?: string | null): Plain {
     return {
       headline: sig(p) ? 'The groups differ.' : 'No significant difference between the groups.',
       tone: sig(p) ? 'sig' : 'ns',
-      lines: [`${label}: ${stat(r.summary)}.`, ...(hits.length ? [`${r.posthoc_label ?? 'Comparisons'}: ${hits.length} of ${comps.length} pairs differ —`, ...hits.slice(0, 6).map((c: any) => `   ${c.a} vs ${c.b}: ${P(c.p_adj ?? c.p)}${c.d !== undefined && c.d !== null ? ` (d = ${n(c.d)})` : ''}`)] : comps.length ? [`No pair differs (${r.posthoc_label ?? 'multiple comparisons'}).`] : [])]
+      lines: [`${label}: ${stat(r.summary)}.`, ...(hits.length ? [`${r.posthoc_label ?? 'Comparisons'}: ${hits.length} of ${comps.length} pairs differ:`, ...hits.slice(0, 6).map((c: any) => `   ${c.a} vs ${c.b}: ${P(c.p_adj ?? c.p)}${c.d !== undefined && c.d !== null ? ` (d = ${n(c.d)})` : ''}`)] : comps.length ? [`No pair differs (${r.posthoc_label ?? 'multiple comparisons'}).`] : [])]
     };
   }
 
