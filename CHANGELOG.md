@@ -2,6 +2,45 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.2]
+
+A thorough check of every menu, setting, table, analysis, figure tool and export. The bugs it found are fixed.
+
+**Check your work if one of these applies to you**
+
+- **Importing text files with decimal commas.** CSV and text files saved by Excel in countries that write 1,5 instead of 1.5 (files with `;` or tabs between the columns) could be read wrongly: 1,5 became 15. If you imported such a file, with or without a link to it, import it again. Pasting from Excel was not affected.
+- **Remove baseline** with "the mean of the first K rows" used the first K values, which is only the same in tables without replicates.
+- **Estimation plot** of paired data with a missing value: the pairs shifted, so the difference drawn on the graph was wrong. The results of the paired tests were right.
+- **Deleting or moving** a column or row could leave excluded values, point and bar formatting, the columns chosen for an analysis, and formulas of calculated columns on the wrong column. They now move along.
+- **Figure source data (Excel)** held no proper table for survival, counts, shares, many-measures and nested panels.
+- **Methods paragraph**: it named the wrong Tessera version and described the post hoc tests and error bars inaccurately. Write it again if you used it.
+
+**Saving**
+
+- ⌘S saves to the same file without asking each time. **Save As…** (⇧⌘S) is new, and closing Tessera with unsaved changes offers to save them.
+- Unsaved work is kept more safely: the recovery copy is a file of its own, is written while you work, and is no longer lost when you open another project or close Tessera again. Tessera asks before another project takes the place of one with unsaved changes.
+- Undo after saving counts as a change, and cancelling Quit no longer stops R.
+
+**Graphs**
+
+- Right-click menus: **Point shape**, **Pattern** and all other submenus open again.
+- Choosing some point shapes on a line graph emptied the whole window. If something cannot be drawn, Tessera now says so and offers to undo.
+- An axis range smaller than the data cuts the graph at the axis instead of drawing past it. Log axes inside one power of ten have numbers.
+- **Graph type** offers what fits the table: line graphs, survival curves, counts, pies and many-measures graphs have lists of their own.
+- The Format panel only shows settings that do something for the graph on screen. Decimals, prefix, suffix and hiding a data set now work on survival curves; symbols and point colours on QQ and estimation plots.
+- Double-click a title or label to retype it, also when the Format panel is closed.
+- Figures with several line graphs of different sizes no longer cut them all to the size of the first.
+- PNG files carry their resolution, so they open at the right size in Word and PowerPoint.
+
+**Tables, analyses and figures**
+
+- Pasting recognises names of rows and columns in more tables and adds the columns it needs. Cells that are not numbers are mentioned.
+- Clear, Fill and Cut act on the whole selected block. Enter in the "value" box fills it.
+- One row or column that cannot be tested (no values, or all the same) no longer stops the whole analysis. R's error messages are explained in plain words.
+- In figures, Delete, the arrow keys and ⌘D work right after clicking an object, images keep their proportions, locked objects stay where they are, and several experiments can be added at once.
+- The power calculator and simulations clear an old answer when you change a number.
+- Escape closes every dialog.
+
 ## [1.1.1]
 
 - **Clearer R code for graphs.** The code starts by naming your table (`d <- experiments[["Body weight"]]`) and shows how its one-row-per-value form is made. The list of colours and positions is now called `bar_style`, with a note that it holds no measurements. Long lists of column names are shortened to one expression.

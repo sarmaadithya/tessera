@@ -45,7 +45,7 @@ You can also take the **Quick Tour** (in the **Help** menu), or watch the [intro
 
 | Part | What it is |
 |---|---|
-| **Project** | One file (`.tessera`) with everything in it. Save with ⌘S. |
+| **Project** | One file (`.tessera`) with everything in it. Save with ⌘S; **Save As…** (⇧⌘S) makes a second file. |
 | **Experiment** | One data table with its analyses, graphs and notes. Experiments are listed in the sidebar; drag them to change the order. |
 | **Graph** | One table can have several graphs. Click **＋** beside the graph's name above the graph to add one, and double-click a name to rename it. |
 | **Result card** | One analysis of the table. A table can have several. |
@@ -88,7 +88,7 @@ In the same window you can choose:
 
 **Rows and columns the wrong way round?** Use ⇧⌘V (**Paste transposed**). To always paste this way, right-click a cell and tick **Always transpose when pasting**.
 
-**Import a file.** Press ⌘I and choose a CSV, TSV or Excel file and the kind of table. Tick **Keep linked to the file** to have Tessera update the table, graph and analyses whenever the file changes.
+**Import a file.** Press ⌘I and choose a CSV, TSV or Excel file and the kind of table. Numbers with decimal commas and columns separated by `;`, commas or tabs are recognised; the preview shows what was read. Tick **Keep linked to the file** to have Tessera update the table, graph and analyses whenever the file changes.
 
 **Add columns and rows** with **＋ Group**, **＋ Row** or **＋ Column** at the edge of the table. In Many measures tables, **＋ Text column** adds a column with words, such as the group or the animal's name.
 
@@ -572,7 +572,7 @@ If you change the CSV file later, the statistics in the script follow the new nu
 
 **Add more** from the toolbar: text, shapes, lines, arrows, significance brackets, icons, images and SVG drawings.
 
-**Microscopy images.** Select the image to crop it or change its brightness and contrast (always for the whole image). Enter the **µm per pixel** and the length of the **bar**, and Tessera draws a scale bar that stays correct when you resize or crop the image.
+**Microscopy images.** Drag the corner to resize an image; it keeps its proportions unless you hold Shift. Select the image to crop it or change its brightness and contrast (always for the whole image). Enter the **µm per pixel** and the length of the **bar**, and Tessera draws a scale bar that stays correct when you resize or crop the image.
 
 **Move things precisely.** Pink guides show when things line up, and arrow keys nudge. ⇧-click selects several items, which you can align, distribute, group or lock from the toolbar.
 
@@ -720,7 +720,7 @@ This works with fixed rules on your computer, without AI and without internet.
 
 | Keys | What they do |
 |---|---|
-| ⌘N, ⌘O, ⌘S | new experiment, open, save |
+| ⌘N, ⌘O, ⌘S, ⇧⌘S | new experiment, open, save, save as |
 | ⌘I | import CSV or Excel |
 | ⇧⌘H | home screen |
 | ⌘Z, ⇧⌘Z | undo, redo |
