@@ -3,15 +3,28 @@ import { useState } from 'react';
 import * as XLSX from 'xlsx';
 import type { Cell, TableData } from '../types';
 import { desktop } from '../engine';
+import { decodeText, readDelimited } from '../model/csv';
+import { parseNumber } from '../model/xdates';
 
 export type Target = 'column' | 'multivar' | 'xy';
 export interface FileLink { path: string; sheet: string; target: Target; header: boolean; mtime?: number }
 
 const toNum = (v: unknown): Cell => {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
-  if (typeof v === 'string' && v.trim() !== '') { const n = Number(v.replace(/,(?=\d+$)/, '.')); return Number.isFinite(n) ? n : null; }
+  if (typeof v === 'string' && v.trim() !== '') { const n = parseNumber(v); return typeof n === 'number' ? n : null; }
   return null;
 };
+
+/** A workbook from a file: Excel and OpenDocument files as they are, text files with their own separator and decimal sign. */
+export function readWorkbook(bytes: Uint8Array): XLSX.WorkBook {
+  const zip = bytes[0] === 0x50 && bytes[1] === 0x4b, ole = bytes[0] === 0xd0 && bytes[1] === 0xcf;
+  const start = new TextDecoder('windows-1252').decode(bytes.subarray(0, 200)).trimStart();
+  if (zip || ole || /^<(\?xml|html|table|!doctype)/i.test(start)) return XLSX.read(bytes, { type: 'array' });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(readDelimited(decodeText(bytes))), 'Sheet1');
+  return wb;
+}
+const fromBase64 = (b: string) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
 
 function buildTable(rows: unknown[][], target: Target, header: boolean): TableData {
   const width = Math.max(0, ...rows.map((r) => r.length));
@@ -33,7 +46,7 @@ function buildTable(rows: unknown[][], target: Target, header: boolean): TableDa
 
 /** Re-read a linked file (base64 bytes) into a table. */
 export function tableFromLinked(base64: string, link: FileLink): TableData {
-  const w = XLSX.read(base64, { type: 'base64' });
+  const w = readWorkbook(fromBase64(base64));
   const sh = w.Sheets[link.sheet] ?? w.Sheets[w.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json(sh, { header: 1, raw: true, blankrows: false }) as unknown[][];
   return buildTable(rows, link.target, link.header);
@@ -51,9 +64,10 @@ export default function ImportDialog({ onCreate, onClose }: { onCreate: (name: s
 
   const load = (name: string, data: ArrayBuffer | string, base64 = false) => {
     try {
-      const w = base64 ? XLSX.read(data as string, { type: 'base64' }) : XLSX.read(data, { type: 'array' });
+      const w = readWorkbook(base64 ? fromBase64(data as string) : new Uint8Array(data as ArrayBuffer));
+      if (!w.SheetNames.length || !XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]], { header: 1 }).length) throw new Error('there is nothing in it');
       setWb(w); setFile(name); setSheet(w.SheetNames[0]); setErr(null);
-    } catch (e) { setErr(`Could not read ${name}: ${(e as Error).message}`); }
+    } catch (e) { setWb(null); setErr(`Could not read ${name}: ${(e as Error).message}`); }
   };
   const choose = async () => {
     const filters = [{ name: 'Spreadsheets', extensions: ['xlsx', 'xls', 'csv', 'tsv', 'txt', 'ods'] }];

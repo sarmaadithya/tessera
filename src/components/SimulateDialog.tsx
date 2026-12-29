@@ -1,5 +1,5 @@
 // Simulate data (groups or a curve with noise) and Monte Carlo power analysis.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { TableData } from '../types';
 import { rCall } from '../engine';
 import { EQUATIONS } from '../model/equations';
@@ -31,6 +31,11 @@ export default function SimulateDialog({ onCreate, onClose }: { onCreate: (name:
   const [err, setErr] = useState<string | null>(null);
   const isLogX = ['fpl', 'tpl', 'fpl_norm', 'fivepl', 'biphasic', 'inh_fpl', 'inh_tpl', 'inh_norm', 'comp_two_site', 'ec_anything', 'bell_shaped', 'comp_one_site_ki'].includes(model);
   const seedArg = seed.trim() ? Number(seed) : undefined;
+
+  // the result of a simulation belongs to the settings it was run with
+  useEffect(() => { setMc(null); }, [groups, dist, test, nsim, alpha, seed]);
+  // the choice of test follows the number of groups
+  useEffect(() => { if ((groups.length === 2) !== ['t', 'welch', 'mw'].includes(test)) setTest(groups.length === 2 ? 't' : 'anova'); }, [groups.length, test]);
 
   const pickModel = (v: string) => {
     setModel(v);

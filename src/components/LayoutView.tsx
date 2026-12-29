@@ -20,7 +20,7 @@ import Tip from './Tip';
 import NumInput from './NumInput';
 
 interface Props {
-  layout: FigureLayout; sheets: Sheet[]; onChange: (l: FigureLayout) => void; notify: (m: string) => void;
+  layout: FigureLayout; sheets: Sheet[]; onChange: (l: FigureLayout, history?: boolean) => void; notify: (m: string) => void;
   /** change a panel's experiment (its graph settings) straight from the figure */
   onSheet: (id: string, patch: Partial<Sheet>) => void;
   onOpenSheet: (id: string) => void;
@@ -239,9 +239,10 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
     const ids = e.shiftKey ? Array.from(new Set([...sel, ...withGroup(it.id)])) : sel.includes(it.id) ? sel : withGroup(it.id);
     setSel(ids);
     if (it.type === 'graph' && !e.shiftKey && ids.length === 1) { if (editId !== it.id) setElSel(null); setEditId(it.id); }
-    else if (editId && !ids.includes(editId)) { setEditId(null); setElSel(null); }
+    else if (editId && (ids.length > 1 || !ids.includes(editId))) { setEditId(null); setElSel(null); }
     // shapes attached to a graph travel with it
-    const moving = mode === 'move' ? Array.from(new Set([...ids, ...layout.items.filter((q) => q.attachTo && ids.includes(q.attachTo) && !q.locked).map((q) => q.id)])) : ids;
+    const free = ids.filter((id) => !layout.items.find((q) => q.id === id)?.locked);
+    const moving = mode === 'move' ? Array.from(new Set([...free, ...layout.items.filter((q) => q.attachTo && ids.includes(q.attachTo) && !q.locked).map((q) => q.id)])) : ids;
     setDrag({ ids: moving, mode, sx: e.clientX, sy: e.clientY, orig: layout.items.map((i) => ({ ...i })) });
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
@@ -297,17 +298,35 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
   });
 
   // ---- keyboard: delete, nudge, duplicate
-  const onKey = (e: React.KeyboardEvent) => {
+  // listened to on the whole window: clicking an object of the page does not always give the page the keyboard
+  const keyRef = useRef((_e: KeyboardEvent) => {});
+  useEffect(() => { const f = (e: KeyboardEvent) => keyRef.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
+  const onKey = (e: KeyboardEvent) => {
+    const at = e.target as HTMLElement;
+    if (at !== document.body && !wrap.current?.contains(at)) return; // typing or pressing keys elsewhere, e.g. in the sidebar
+    if (document.querySelector('.modal-bg, .cmd-bg, .ctx-menu')) return;
     if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA' || (e.target as HTMLElement).tagName === 'SELECT') return;
     if (e.key === 'Escape') { setEditId(null); setElSel(null); setSel([]); return; }
     if (!sel.length) return;
     const step = e.shiftKey ? 5 : 0.5;
     const nudge = (dx: number, dy: number) => { e.preventDefault(); setItems(layout.items.map((i) => (sel.includes(i.id) && !i.locked ? { ...i, x: i.x + dx, y: i.y + dy } : i))); };
-    if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); setItems(layout.items.filter((i) => !sel.includes(i.id))); setSel([]); }
+    if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); removeSel(); }
     else if (e.key === 'ArrowLeft') nudge(-step, 0); else if (e.key === 'ArrowRight') nudge(step, 0);
     else if (e.key === 'ArrowUp') nudge(0, -step); else if (e.key === 'ArrowDown') nudge(0, step);
     else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicate(); }
   };
+  const removeSel = () => {
+    // inside a graph that is being edited, Delete is about what is selected in the graph, not the whole panel
+    if (editSheet && elSel) {
+      if (elSel.kind === 'note') { onSheet(editSheet.id, { graph: { ...editSheet.graph, notes: (editSheet.graph.notes ?? []).filter((n) => n.id !== elSel.id) } }); setElSel(null); }
+      else notify('To remove the whole graph from the figure, press Escape, click the graph once and press Delete');
+      return;
+    }
+    const gone = layout.items.filter((i) => sel.includes(i.id) && !i.locked);
+    if (gone.length < sel.length) notify('Locked objects stay. Unlock them first to delete them');
+    if (gone.length) { setItems(layout.items.filter((i) => !gone.includes(i))); setSel([]); setEditId(null); }
+  };
+  keyRef.current = onKey;
   const duplicate = () => {
     // copies form groups of their own, and follow the copy of the graph they were attached to
     const fresh = new Map<string, string>(); const idFor = (old: string) => { if (!fresh.has(old)) fresh.set(old, Math.random().toString(36).slice(2, 10)); return fresh.get(old)!; };
@@ -322,7 +341,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
     const bs = selItems.map(bboxOf);
     const L0 = Math.min(...bs.map((b) => b.l)), R0 = Math.max(...bs.map((b) => b.r)), T0 = Math.min(...bs.map((b) => b.t)), B0 = Math.max(...bs.map((b) => b.b));
     setItems(layout.items.map((i) => {
-      if (!sel.includes(i.id)) return i; const b = bboxOf(i);
+      if (!sel.includes(i.id) || i.locked) return i; const b = bboxOf(i); // locked objects stay, the others line up with them
       switch (how) {
         case 'l': return { ...i, x: i.x + (L0 - b.l) }; case 'r': return { ...i, x: i.x + (R0 - b.r) }; case 'c': return { ...i, x: i.x + ((L0 + R0) / 2 - (b.l + b.r) / 2) };
         case 't': return { ...i, y: i.y + (T0 - b.t) }; case 'b': return { ...i, y: i.y + (B0 - b.b) }; default: return { ...i, y: i.y + ((T0 + B0) / 2 - (b.t + b.b) / 2) };
@@ -337,7 +356,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
     const gap = ((axis === 'h' ? last.r - first.l : last.b - first.t) - total) / (s.length - 1);
     let pos = axis === 'h' ? first.l : first.t;
     const moved = new Map<string, LayoutItem>();
-    for (const i of s) { const b = bboxOf(i); moved.set(i.id, axis === 'h' ? { ...i, x: i.x + (pos - b.l) } : { ...i, y: i.y + (pos - b.t) }); pos += (axis === 'h' ? b.r - b.l : b.b - b.t) + gap; }
+    for (const i of s) { const b = bboxOf(i); if (!i.locked) moved.set(i.id, axis === 'h' ? { ...i, x: i.x + (pos - b.l) } : { ...i, y: i.y + (pos - b.t) }); pos += (axis === 'h' ? b.r - b.l : b.b - b.t) + gap; }
     setItems(layout.items.map((i) => moved.get(i.id) ?? i));
   };
   const groupSel = () => { if (selItems.length < 2) { notify('Select two or more objects (shift-click) to group'); return; } const gid = Math.random().toString(36).slice(2, 8); setItems(layout.items.map((i) => (sel.includes(i.id) ? { ...i, group: gid } : i))); notify('Grouped — they now move together'); };
@@ -370,6 +389,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
   // Lay graphs out in a grid with their axes lined up: every panel gets the same scale, and each one is shifted
   // so that the plot areas (not the outer edges, which depend on label widths) form straight rows and columns.
   const arrangeGrid = () => {
+    if (graphs.some((g) => g.locked)) { notify('Some graphs are locked in place. Unlock them first'); return; }
     if (!graphs.length) { notify('Add graphs first'); return; }
     const margin = 6, gap = 5, c = Math.max(1, Math.min(cols, graphs.length));
     const info = graphs.map((g) => { const s = sheets.find((x) => x.id === g.sheetId); const sz = s ? graphSize(s) : { width: 300, height: 220 }; const o = s ? plotOrigin(s) : { left: 0, top: 0 }; return { g, ...sz, ...o }; });
@@ -442,7 +462,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
         const folder = `${fileSafe(layout.name)} - R code`;
         const saved = exportRCode() ? await saveScriptsBeside(r, figureScripts(layout, sheets, (it) => itemHeight(it, sheets)), folder) : null;
         notify(saved ? `${fmt.toUpperCase()} saved, with the R code and data for every graph in “${folder}”` : `${fmt.toUpperCase()} saved`);
-        onChange({ ...layout, exported: { time: new Date().toISOString(), prints } });
+        onChange({ ...layout, exported: { time: new Date().toISOString(), prints } }, false);
       }
     } catch (e) { notify(`Export failed: ${(e as Error).message}`); }
   };
@@ -451,7 +471,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
   const preset = [...journalPresets, ...presets].find((p) => Math.abs(p.w - layout.widthMm) < 0.1 && Math.abs(p.h - layout.heightMm) < 0.1)?.name ?? '';
 
   return (
-    <div className="layout-view" tabIndex={0} onKeyDown={onKey} ref={wrap}>
+    <div className="layout-view" tabIndex={0} ref={wrap}>
       <div className="canvas-col">
         <div className="canvas-toolbar ltools">
           <select value="" onChange={(e) => { if (e.target.value) add('graph', { sheetId: e.target.value }); }}>
@@ -492,7 +512,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
           <button onClick={ungroupSel} disabled={!selItems.some((i) => i.group)} title="Ungroup">⊟</button>
           <button onClick={() => lockSel(!selItems.every((i) => i.locked))} disabled={!sel.length} title="Lock / unlock">{selItems.length && selItems.every((i) => i.locked) ? '🔒' : '🔓'}</button>
           <button className={layout.grid?.on ? 'on' : ''} onClick={() => set({ grid: { on: !layout.grid?.on, mm: layout.grid?.mm ?? 5 } })} title="Snap to grid (hold ⌥ to move freely)">#</button>
-          <button onClick={() => { setItems(layout.items.filter((i) => !sel.includes(i.id))); setSel([]); }} disabled={!sel.length} title="Delete">🗑</button>
+          <button onClick={removeSel} disabled={!sel.length} title="Delete">🗑</button>
           <div className="zoom"><button onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.25).toFixed(2)))}>−</button><span>{Math.round(zoom * 100)}%</span><button onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))}>＋</button></div>
         </div>
         <div className={`canvas${dropping ? ' dropping' : ''}`} onPointerDown={() => { setSel([]); if (editId) { setEditId(null); setElSel(null); } }}

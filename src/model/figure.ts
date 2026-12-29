@@ -76,7 +76,10 @@ export function sourceDataWorkbook(layout: FigureLayout, sheets: Sheet[], letter
     about.push([letter, s.name, fingerprint(s)]);
     const rows: (string | number | null)[][] = [[`Panel ${letter}: ${s.name}`], []];
     const d = effectiveData(s);
-    if (d.kind === 'column') {
+    if (d.kind === 'column' && d.summary) {
+      const sm = d.summary;
+      rows.push(['', ...d.groups], ['Mean', ...d.values.map((v) => (typeof v[0] === 'number' ? v[0] : null))], [sm.error === 'sd' ? 'SD' : 'SEM', ...sm.err], ['N', ...sm.n]);
+    } else if (d.kind === 'column') {
       const n = Math.max(0, ...d.values.map((v) => v.length));
       rows.push(d.groups);
       for (let r = 0; r < n; r++) rows.push(d.values.map((v) => (typeof v[r] === 'number' ? v[r] as number : null)));
@@ -90,9 +93,28 @@ export function sourceDataWorkbook(layout: FigureLayout, sheets: Sheet[], letter
     } else if (d.kind === 'xy') {
       rows.push(['X', ...d.series.flatMap((sn) => Array.from({ length: d.reps }, (_, k) => (d.reps > 1 ? `${sn} ${k + 1}` : sn)))]);
       d.x.forEach((x, r) => rows.push([x, ...d.series.flatMap((_, c) => Array.from({ length: d.reps }, (_, k) => (d.values[r]?.[c]?.[k] ?? null)))]));
+    } else if (d.kind === 'survival') {
+      rows.push([d.timeName || 'Time', ...d.groups]);
+      d.time.forEach((t, r) => { if (t !== null || d.groups.some((_, c) => typeof d.values[r]?.[c] === 'number')) rows.push([t, ...d.groups.map((_, c) => d.values[r]?.[c] ?? null)]); });
+      rows.push([], ['1 = event, 0 = censored']);
+    } else if (d.kind === 'contingency') {
+      rows.push(['', ...d.cols]);
+      d.rows.forEach((rn, r) => rows.push([rn, ...d.cols.map((_, c) => d.counts[r]?.[c] ?? null)]));
+    } else if (d.kind === 'parts') {
+      const tot = d.values.reduce<number>((a, v) => a + (typeof v === 'number' ? v : 0), 0);
+      rows.push(['', 'Value', '% of total']);
+      d.categories.forEach((n, i) => { const v = d.values[i]; rows.push([n, v ?? null, typeof v === 'number' && tot ? (100 * v) / tot : null]); });
+    } else if (d.kind === 'multivar') {
+      const labels = d.labels ?? [];
+      const n = Math.max(0, ...d.values.map((v) => v.length), ...labels.map((l) => l.values.length));
+      rows.push([...labels.map((l) => l.name), ...d.vars]);
+      for (let r = 0; r < n; r++) rows.push([...labels.map((l) => l.values[r] ?? null), ...d.values.map((v) => v[r] ?? null)]);
     } else {
-      rows.push([JSON.stringify(d).slice(0, 30000)]);
+      rows.push(d.groups.flatMap((gn, i) => d.units[i].map(() => gn)), d.units.flat());
+      const n = Math.max(0, ...d.values.flatMap((gv) => gv.map((u) => u.length)));
+      for (let r = 0; r < n; r++) rows.push(d.values.flatMap((gv) => gv.map((u) => u[r] ?? null)));
     }
+    if (s.excluded?.length) rows.push([], [`${s.excluded.length} value${s.excluded.length === 1 ? ' was' : 's were'} excluded in Tessera and ${s.excluded.length === 1 ? 'is' : 'are'} left blank here.`]);
     rows.push([], ['Analyses']);
     for (const l of allSlots(s)) {
       const v = slotSheet(s, l.id);
@@ -100,7 +122,10 @@ export function sourceDataWorkbook(layout: FigureLayout, sheets: Sheet[], letter
       const p = plainSummary(v.result, v.resultError);
       rows.push([v.result?.test_label ?? v.analysis.test], [p.headline], ...p.lines.map((x) => [x.trim()]), []);
     }
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), `${letter} ${s.name}`.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31));
+    const base = `${letter} ${s.name}`.replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 31).replace(/'$/, '');
+    let name = base; // Excel wants every sheet name once, whatever the capitals
+    for (let k = 2; wb.SheetNames.some((x) => x.toLowerCase() === name.toLowerCase()); k++) name = `${base.slice(0, 27)} (${k})`;
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), name);
   }
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(about), 'About');
   wb.SheetNames.unshift(wb.SheetNames.pop()!);

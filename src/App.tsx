@@ -202,7 +202,7 @@ export default function App() {
       return { ...p, sheets, layouts };
     }, history);
   }, [commit]);
-  const updateLayout = (l: FigureLayout) => commit((p) => ({ ...p, layouts: (p.layouts ?? []).map((x) => (x.id === l.id ? l : x)) }));
+  const updateLayout = (l: FigureLayout, history = true) => commit((p) => ({ ...p, layouts: (p.layouts ?? []).map((x) => (x.id === l.id ? l : x)) }), history);
 
   // ---- a copy of unsaved work (recovery.ts), written at most every 15 s; what was left unsaved is offered on the Home screen
   const projectText = (p: Project) => JSON.stringify({ time: new Date().toLocaleString(), name: fileName, project: serializeProject({ ...p, palettes: usedPalettes(p) }) });

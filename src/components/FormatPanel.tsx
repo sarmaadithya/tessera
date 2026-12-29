@@ -110,6 +110,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
   const drawsPoints = !categorical || ['dot', 'paired', 'meanerr', 'lines', 'qq', 'estimation'].includes(g.type) || kind === 'nested' || (['bar', 'box', 'violin'].includes(g.type) && g.showPoints && !stacked);
   const spreads = categorical && drawsPoints && !['paired', 'meanerr', 'lines', 'qq', 'estimation'].includes(g.type);
   const numericX = g.type === 'histogram' || g.type === 'qq';
+  const matrix = kind === 'multivar' && sheet.result?.analysis === 'correlation_matrix';
   const canHide = categorical || kind === 'xy' || kind === 'survival';
   const hasPoints = kind !== 'survival' && kind !== 'contingency' && kind !== 'parts';
 
@@ -209,12 +210,13 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
             {selName !== null && sel !== null && (
               <>
                 <Row label="Name"><input value={selName} onChange={(e) => onRenameGroup(sel, e.target.value)} /></Row>
-                <Row label="Colour">
+                {kind === 'nested' && !hasFill && <p className="muted small">Points are coloured by animal (the subcolumns), with the colours of the palette.</p>}
+                {!(kind === 'nested' && !hasFill) && <Row label="Colour">
                   <span className="colorrow">
                     <input type="color" value={groupColor(g.palette, g.colorOverrides, selName, sel)} onChange={(e) => set('colorOverrides', { ...g.colorOverrides, [selName]: e.target.value })} />
                     {g.colorOverrides[selName] && <button className="link" onClick={() => { const o = { ...g.colorOverrides }; delete o[selName]; set('colorOverrides', o); }}>Use palette</button>}
                   </span>
-                </Row>
+                </Row>}
                 {hasPoints && (
                   <Row label="Point colour">
                     <span className="colorrow">
@@ -316,7 +318,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
             </Section>
           )}
 
-          {g.type !== 'heatmap' && <Section title="Colours">
+          {g.type !== 'heatmap' && !matrix && <Section title="Colours">
             <div className="seg pal-tabs">
               {([['categorical', 'Distinct'], ['sequential', 'Graded'], ['user', 'Yours']] as const).map(([k, l]) => <button key={k} className={palGroup === k ? 'on' : ''} onClick={() => setPalGroup(k)}>{l}</button>)}
             </div>
@@ -340,17 +342,17 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
             {hasFill && <Row label="Opacity"><input type="range" min={0.1} max={1} step={0.05} value={g.fillOpacity} onChange={(e) => set('fillOpacity', Number(e.target.value))} /></Row>}
           </Section>}
 
-          {hasPoints && sel !== null && (
+          {hasPoints && !matrix && sel !== null && (
             <Section title="Symbols (all data sets)">
               <Tip line={<>Only <b>{selName}</b></>}>You are formatting <b>{selName}</b> only — its symbol, size and point colour are above. To change every data set at once, choose “Global (all data sets)” under Data set.</Tip>
             </Section>
           )}
-          {hasPoints && sel === null && (
+          {hasPoints && !matrix && sel === null && (
             <Section title="Symbols (all data sets)">
               {!drawsPoints && <p className="muted small">{['bar', 'box', 'violin'].includes(g.type) && !stacked ? <>No points on this graph. <button className="link" onClick={() => set('showPoints', true)}>Show points</button></> : 'This type of graph has no symbols.'}</p>}
               {drawsPoints && <div className="fp-row col"><span>Shape</span><ShapePicker value={g.pointShape} onChange={(v) => set('pointShape', v)} /></div>}
               {drawsPoints && <Row label="Size"><input type="range" min={2} max={16} step={0.5} value={g.pointSize} onChange={(e) => set('pointSize', Number(e.target.value))} /></Row>}
-              {drawsPoints && !(g.type === 'meanerr' && kind === 'column') && <Row label="Colour"><Seg value={g.pointColor} options={[{ v: 'darker', label: 'Auto' }, { v: 'match', label: 'Fill' }, { v: 'black', label: 'Black' }, { v: 'white', label: 'White' }, { v: 'custom', label: 'Pick' }]} onChange={(v) => onChange({ ...g, pointColor: v, pointCustom: v === 'custom' ? g.pointCustom ?? '#1a1a1a' : g.pointCustom })} /></Row>}
+              {drawsPoints && kind !== 'nested' && !(g.type === 'meanerr' && kind === 'column') && <Row label="Colour"><Seg value={g.pointColor} options={[{ v: 'darker', label: 'Auto' }, { v: 'match', label: 'Fill' }, { v: 'black', label: 'Black' }, { v: 'white', label: 'White' }, { v: 'custom', label: 'Pick' }]} onChange={(v) => onChange({ ...g, pointColor: v, pointCustom: v === 'custom' ? g.pointCustom ?? '#1a1a1a' : g.pointCustom })} /></Row>}
               {drawsPoints && g.pointColor === 'custom' && <Row label="Point colour"><input type="color" value={g.pointCustom ?? '#1a1a1a'} onChange={(e) => set('pointCustom', e.target.value)} /></Row>}
               <Tip line="One data set: click it first">To colour one data set’s points differently, click it on the graph and use “Point colour”.</Tip>
               {spreads && <Row label="Spread"><Seg value={g.pointSpread ?? 'swarm'} options={[{ v: 'swarm', label: 'No overlap' }, { v: 'column', label: 'Narrow column' }]} onChange={(v) => set('pointSpread', v)} /></Row>}
@@ -432,7 +434,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               return (
                 <div key={n + i} className={`setrow${sel === idx ? ' on' : ''}`} onClick={() => onSelect({ kind: 'group', index: idx })}>
                   {canHide && <input type="checkbox" checked={!hidden} onChange={(e) => set('seriesStyle', { ...g.seriesStyle, [n]: { ...(g.seriesStyle?.[n] ?? {}), hidden: !e.target.checked } })} onClick={(e) => e.stopPropagation()} />}
-                  <input type="color" className="swatch-in" value={groupColor(g.palette, g.colorOverrides, n, idx)} onClick={(e) => e.stopPropagation()} onChange={(e) => set('colorOverrides', { ...g.colorOverrides, [n]: e.target.value })} title="Colour of this data set" />
+                  {!matrix && !(kind === 'nested' && !hasFill) && <input type="color" className="swatch-in" value={groupColor(g.palette, g.colorOverrides, n, idx)} onClick={(e) => e.stopPropagation()} onChange={(e) => set('colorOverrides', { ...g.colorOverrides, [n]: e.target.value })} title="Colour of this data set" />}
                   <span>{n}</span>
                   {categorical && <span className="setbtns">
                     <button disabled={i === 0} onClick={(e) => { e.stopPropagation(); move(i, 0); }} title="Top">⤒</button>
@@ -448,7 +450,15 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
         </Section>
       )}
 
-      {tab === 'axes' && (
+      {tab === 'axes' && (matrix || kind === 'parts') && (
+        <Section title="Size">
+          <div className="fp-row three"><span>{matrix ? 'Width (cm)' : 'Diameter (cm)'}</span>
+            <NumInput min={2} max={40} step={0.5} value={matrix ? g.widthCm : Math.min(g.widthCm, g.heightCm)} onChange={(e) => { const v = Number(e.target.value) || 8; onChange({ ...g, widthCm: v, heightCm: v }); }} title="Size" /><span /><span />
+          </div>
+          <p className="muted small">{matrix ? 'A correlation matrix' : 'A pie'} has no axes.</p>
+        </Section>
+      )}
+      {tab === 'axes' && !matrix && kind !== 'parts' && (
         <>
           <Section title="Frame and origin">
             <Row label="Axis style"><Seg value={g.axisStyle} options={[{ v: 'offset', label: 'Offset' }, { v: 'standard', label: 'Joined' }]} onChange={(v) => set('axisStyle', v)} /></Row>
@@ -461,7 +471,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               <NumInput min={2} max={40} step={0.5} value={g.heightCm} onChange={(e) => set('heightCm', Number(e.target.value) || 8)} title="Y axis length" /><span />
             </div>
           </Section>
-          {kind !== 'parts' && (
+          {(
             <Section title="Left Y axis" highlight={selection?.kind === 'yaxis'}>
               {kind !== 'survival' && kind !== 'contingency' && !special && <Row label="Scale"><Seg value={g.yLog ? 'log' : 'lin'} options={[{ v: 'lin', label: 'Linear' }, { v: 'log', label: 'Log10' }]} onChange={(v) => onChange({ ...g, yLog: v === 'log', yMin: null, yMax: null, yTick: null })} /></Row>}
               <div className="fp-row three"><span>Min / max / tick</span><NumIn value={g.yMin} onSet={(v) => set('yMin', v)} /><NumIn value={g.yMax} onSet={(v) => set('yMax', v)} /><NumIn value={g.yTick} onSet={(v) => set('yTick', v)} placeholder="tick" disabled={g.yLog} /></div>
@@ -487,7 +497,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               <p className="muted small">Tick a data set to plot it against a second axis on the right.</p>
             </Section>
           )}
-          {kind !== 'parts' && (
+          {(
             <Section title="X axis" highlight={selection?.kind === 'xaxis'}>
               <Row label="Labels"><Seg value={g.xLabelAngle} options={[{ v: 0, label: 'Horizontal' }, { v: 45, label: '45°' }, { v: 90, label: '90°' }]} onChange={(v) => set('xLabelAngle', v)} /></Row>
               {(kind === 'column' || kind === 'nested') && !special && (
@@ -533,12 +543,12 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
         <>
           <Section title="Titles">
             <Row label="Graph title"><input value={g.title} placeholder="(none)" onChange={(e) => set('title', e.target.value)} /></Row>
-            {kind !== 'parts' && <Row label="Y axis title"><input value={g.yTitle} onChange={(e) => set('yTitle', e.target.value)} /></Row>}
-            {kind !== 'parts' && <Row label="X axis title"><input value={g.xTitle} placeholder="(none)" onChange={(e) => set('xTitle', e.target.value)} /></Row>}
-            {kind !== 'column' && kind !== 'nested' && <Row label="Legend"><input type="checkbox" checked={g.showLegend} onChange={(e) => set('showLegend', e.target.checked)} /></Row>}
-            {kind !== 'column' && kind !== 'nested' && g.showLegend && <LegendPlace g={g} set={set} />}
+            {kind !== 'parts' && !matrix && <Row label="Y axis title"><input value={g.yTitle} onChange={(e) => set('yTitle', e.target.value)} /></Row>}
+            {kind !== 'parts' && !matrix && <Row label="X axis title"><input value={g.xTitle} placeholder="(none)" onChange={(e) => set('xTitle', e.target.value)} /></Row>}
+            {kind !== 'column' && kind !== 'nested' && !matrix && <Row label="Legend"><input type="checkbox" checked={g.showLegend} onChange={(e) => set('showLegend', e.target.checked)} /></Row>}
+            {kind !== 'column' && kind !== 'nested' && !matrix && kind !== 'parts' && g.showLegend && <LegendPlace g={g} set={set} />}
           </Section>
-          <Section title="Text on the graph">
+          {!matrix && <Section title="Text on the graph">
             {(g.notes ?? []).map((n) => (
               <div key={n.id} className={`note-row${selection?.kind === 'note' && selection.id === n.id ? ' on' : ''}`} onClick={() => onSelect({ kind: 'note', id: n.id })}>
                 <span>{n.text || '(empty)'}</span>
@@ -546,7 +556,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               </div>
             ))}
             <button onClick={() => { const n = newNote(); set('notes', [...(g.notes ?? []), n]); onSelect({ kind: 'note', id: n.id }); }}>＋ Add text</button>
-          </Section>
+          </Section>}
           <Section title="Fonts">
             <Row label="Font"><select value={g.fontFamily} onChange={(e) => set('fontFamily', e.target.value)}>
               <option value="Arial, Helvetica, sans-serif">Arial</option><option value="Helvetica, Arial, sans-serif">Helvetica</option>

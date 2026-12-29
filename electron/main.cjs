@@ -206,7 +206,7 @@ function buildMenu() {
       { role: 'about', label: 'About Tessera' }, { label: 'Check for Updates…', click: () => checkForUpdates(true) }, { label: 'Acknowledgements…', click: send('acknowledgements') }, { type: 'separator' },
       { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }] : []),
     { label: 'File', submenu: [
-      { label: 'New Data Table…', accelerator: 'CmdOrCtrl+N', click: send('new') },
+      { label: 'New Experiment…', accelerator: 'CmdOrCtrl+N', click: send('new') },
       { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: send('open') },
       { label: 'Home', accelerator: 'CmdOrCtrl+Shift+H', click: send('home') },
       { role: 'recentDocuments', submenu: [{ role: 'clearRecentDocuments' }] },
@@ -260,7 +260,7 @@ function buildMenu() {
       { label: 'Experiment Notes', accelerator: 'CmdOrCtrl+Shift+N', click: send('notes') },
       { type: 'separator' },
       { label: 'Appearance', submenu: [
-        { label: 'Light', click: send('theme-light') }, { label: 'Dark', click: send('theme-dark') }, { label: 'Match Mac', click: send('theme-auto') }
+        { label: 'Light', click: send('theme-light') }, { label: 'Dark', click: send('theme-dark') }, { label: process.platform === 'darwin' ? 'Match Mac' : 'Match the System', click: send('theme-auto') }
       ] },
       { type: 'separator' }, { role: 'togglefullscreen' }, ...(isDev ? [{ role: 'toggleDevTools' }] : [])
     ] },

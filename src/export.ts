@@ -28,6 +28,25 @@ export const toBase64 = (buf: ArrayBuffer) => {
   return btoa(s);
 };
 
+/** The resolution (dots per inch) written into a PNG file, so other programs place the picture at its printed size. */
+export function withDpi(png: Uint8Array, dpi: number): Uint8Array {
+  const chunk = new Uint8Array(21), v = new DataView(chunk.buffer); // length, "pHYs", x and y per metre, unit, CRC
+  const perMetre = Math.round(dpi / 0.0254);
+  v.setUint32(0, 9); chunk.set([0x70, 0x48, 0x59, 0x73], 4); v.setUint32(8, perMetre); v.setUint32(12, perMetre); chunk[16] = 1;
+  let crc = 0xffffffff;
+  for (let i = 4; i < 17; i++) { crc ^= chunk[i]; for (let k = 0; k < 8; k++) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1; }
+  v.setUint32(17, (crc ^ 0xffffffff) >>> 0);
+  const out = new Uint8Array(png.length + 21); // straight after the header chunk, which always ends at byte 33
+  out.set(png.subarray(0, 33)); out.set(chunk, 33); out.set(png.subarray(33), 54);
+  return out;
+}
+
+async function pngBlob(canvas: HTMLCanvasElement, dpi: number): Promise<Blob> {
+  const b: Blob | null = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+  if (!b) throw new Error(`The picture would be ${canvas.width} × ${canvas.height} pixels, which is too large. Make it smaller, or save it as PDF.`);
+  return new Blob([withDpi(new Uint8Array(await b.arrayBuffer()), dpi) as unknown as BlobPart], { type: 'image/png' });
+}
+
 export async function exportSVG(sheet: Sheet) {
   const svg = svgMarkup(sheet);
   const name = `${safeName(sheet.name)}.svg`;
@@ -52,7 +71,7 @@ export async function exportPNG(sheet: Sheet, dpi = 300) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   URL.revokeObjectURL(url);
-  const blob: Blob = await new Promise((res) => canvas.toBlob((b) => res(b!), 'image/png'));
+  const blob = await pngBlob(canvas, dpi);
   const name = `${safeName(sheet.name)}.png`;
   const d = desktop();
   if (d) return d.saveFile({ defaultName: name, content: toBase64(await blob.arrayBuffer()), encoding: 'base64', filters: [{ name: 'PNG image', extensions: ['png'] }] });
@@ -171,7 +190,7 @@ export async function exportMarkup(svgBody: string, widthPx: number, heightPx: n
   canvas.width = Math.round(widthPx * scale); canvas.height = Math.round(heightPx * scale);
   const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height); URL.revokeObjectURL(url);
-  const blob: Blob = await new Promise((res) => canvas.toBlob((b) => res(b!), 'image/png'));
+  const blob = await pngBlob(canvas, dpi);
   if (d) return d.saveFile({ defaultName: `${base}.png`, content: toBase64(await blob.arrayBuffer()), encoding: 'base64', filters: [{ name: 'PNG image', extensions: ['png'] }] });
   download(`${base}.png`, blob); return base;
 }
@@ -210,7 +229,7 @@ export async function exportSheetTIFF(sheet: Sheet, dpi = 300) {
 export async function copyGraph(sheet: Sheet) {
   const { width, height } = graphSize(sheet);
   const c = await rasterize(svgMarkup(sheet), width, height, 300);
-  const blob: Blob = await new Promise((res) => c.toBlob((b) => res(b!), 'image/png'));
+  const blob = await pngBlob(c, 300);
   const d = desktop();
   if (d?.copyImage) { await d.copyImage(toBase64(await blob.arrayBuffer())); return true; }
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
@@ -234,6 +253,6 @@ export async function graphFile(sheet: Sheet, fmt: string, dpi = 300): Promise<{
     const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
     return { base64: toBase64(encodeTIFF(data, c.width, c.height, dpi).buffer as ArrayBuffer) };
   }
-  const blob: Blob = await new Promise((res) => c.toBlob((b) => res(b!), 'image/png'));
+  const blob = await pngBlob(c, dpi);
   return { base64: toBase64(await blob.arrayBuffer()) };
 }

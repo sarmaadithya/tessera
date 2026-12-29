@@ -1,6 +1,6 @@
 // Tools that work across the project: power and sample size, correction across analyses,
 // a methods paragraph, and the table as R sees it (for code mode and the console).
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Project, TableData } from '../types';
 import { rCall } from '../engine';
 import { allSlots, slotSheet } from '../model/slots';
@@ -38,6 +38,8 @@ export function PowerDialog({ onClose }: { onClose: () => void }) {
   const [p2, setP2] = useState(0.3);
   const [res, setRes] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
+  // an answer belongs to the numbers it was worked out from: change one and it goes
+  useEffect(() => { setRes(null); setErr(null); }, [design, solve, d, n, power, alpha, groups, p1, p2]);
   const run = async () => {
     setErr(null);
     try {
@@ -52,7 +54,7 @@ export function PowerDialog({ onClose }: { onClose: () => void }) {
     <Modal title="Power and sample size" onClose={onClose}>
       <div className="tool-form">
         <label>Design
-          <select value={design} onChange={(e) => { setDesign(e.target.value as Design); setRes(null); }}>
+          <select value={design} onChange={(e) => { setDesign(e.target.value as Design); if (e.target.value === 'proportions' && solve === 'd') setSolve('n'); }}>
             <option value="two_sample">Two groups (unpaired t test)</option>
             <option value="paired">Before and after (paired t test)</option>
             <option value="one_sample">One group against a value (one sample t test)</option>
@@ -184,7 +186,21 @@ export function AdjustDialog({ project, onClose }: { project: Project; onClose: 
 
 // ------------------------------------------------------------ methods paragraph
 
-const errName: Record<string, string> = { sd: 'mean ± SD', sem: 'mean ± SEM', ci95: 'mean with 95% confidence interval', range: 'median with range', iqr: 'median with interquartile range' };
+declare const __TESSERA_VERSION__: string | undefined;
+const appVersion = typeof __TESSERA_VERSION__ === 'string' ? __TESSERA_VERSION__ : '';
+/** "One-way ANOVA" → "one-way ANOVA", but names of people keep their capital: "Mann-Whitney test", "Welch's ANOVA". */
+const inSentence = (t: string) => (/^(One|Two|Three|Ordinary|Unpaired|Paired|Multiple|Repeated|Simple|Linear|Nonlinear|Nested|Aligned|Generalized|Correlation|Principal|Hierarchical|Survival|Area|Descriptive|Frequency|Normality|Logistic|Mixed|Fraction|Compact|K-means|Restricted)\b/.test(t) && !/^K-means/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+/** whether a graph really shows the error bars its settings name */
+function showsErrors(s: Project['sheets'][number]): boolean {
+  const g = s.graph, k = s.data.kind;
+  if (!g.errorBar || g.errorBar === 'none') return false;
+  if (k === 'xy') return s.data.kind === 'xy' && s.data.reps > 1 && g.xyPoints === 'mean';
+  if (k === 'nested') return true;
+  if (k !== 'column' && k !== 'grouped') return false;
+  return (g.type === 'bar' && (k === 'column' || (g.stack ?? 'none') === 'none')) || ['dot', 'meanerr', 'lines'].includes(g.type) || (g.type === 'paired' && (g.pairedMean ?? 'none') !== 'none');
+}
+
+const errName: Record<string, string> = { sd: 'mean ± SD', sem: 'mean ± SEM', ci95: 'mean with 95% confidence interval', range: 'mean with range', iqr: 'median with interquartile range' };
 
 export function methodsText(project: Project, rVersion?: string): string {
   const tests = new Map<string, string[]>();
@@ -192,7 +208,7 @@ export function methodsText(project: Project, rVersion?: string): string {
   const errs = new Set<string>();
   let effects = false;
   project.sheets.forEach((s) => {
-    if (s.graph.errorBar && s.graph.errorBar !== 'none') errs.add(errName[s.graph.errorBar] ?? s.graph.errorBar);
+    if (showsErrors(s)) errs.add(errName[s.graph.errorBar] ?? s.graph.errorBar);
     allSlots(s).forEach((slot) => {
       const r: any = slotSheet(s, slot.id).result;
       if (!r?.test_label) return;
@@ -204,10 +220,12 @@ export function methodsText(project: Project, rVersion?: string): string {
   });
   if (!tests.size) return 'Run an analysis first — the paragraph is written from the analyses in this project.';
   const lines: string[] = [];
-  lines.push(`Statistical analyses were performed in Tessera (version 0.8) using R${rVersion ? ` (${rVersion.replace(/^R version /, 'version ').replace(/\s*\(.*\)$/, '')})` : ''}.`);
-  const list = [...tests.entries()].map(([t, names]) => `${t.charAt(0).toLowerCase() + t.slice(1)} (${[...new Set(names)].join(', ')})`);
+  lines.push(`Statistical analyses were performed in Tessera${appVersion ? ` (version ${appVersion})` : ''} using R${rVersion ? ` (${rVersion.replace(/^R version /, 'version ').replace(/\s*\(.*\)$/, '')})` : ''}.`);
+  const list = [...tests.entries()].map(([t, names]) => `${inSentence(t)} (${[...new Set(names)].join(', ')})`);
   lines.push(`Data were analysed with ${list.length > 1 ? list.slice(0, -1).join('; ') + '; and ' + list[list.length - 1] : list[0]}.`);
-  if (posthocs.size) lines.push(`Where the overall test was significant, groups were compared with ${[...posthocs].join(' or ')} to correct for multiple comparisons.`);
+  const uncorrected = [...posthocs].filter((x) => /no correction|LSD|uncorrected/i.test(x)), corrected = [...posthocs].filter((x) => !uncorrected.includes(x));
+  if (corrected.length) lines.push(`P values of comparisons between groups were corrected for multiple comparisons with ${corrected.map((x) => x.replace(/ multiple comparisons test/, ' test')).join(' or ')}.`);
+  if (uncorrected.length) lines.push('Some comparisons between groups were not corrected for multiple comparisons (Fisher’s LSD).');
   if ([...tests.keys()].some((t) => /mixed model/i.test(t))) lines.push('Mixed models were fitted with lme4, with P values for fixed effects from Satterthwaite’s approximation (lmerTest) and pairwise comparisons from estimated marginal means (emmeans).');
   if (effects) lines.push('Effect sizes are reported as Cohen’s d (t tests), rank-biserial r (rank tests) or η² (ANOVA).');
   if (errs.size) lines.push(`Data are shown as ${[...errs].join(' or ')}.`);

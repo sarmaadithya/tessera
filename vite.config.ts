@@ -47,6 +47,7 @@ function rEnginePlugin(): Plugin {
 }
 
 export default defineConfig({
+  define: { __TESSERA_VERSION__: JSON.stringify(require('./package.json').version) },
   base: './',
   plugins: [react(), rEnginePlugin()],
   server: { port: 5173, strictPort: true }

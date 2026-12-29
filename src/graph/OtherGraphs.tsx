@@ -319,7 +319,7 @@ export function PieGraph({ sheet, selection, onSelect, onEdit, forExport, zoom =
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={width * zoom} height={height * zoom} viewBox={`0 0 ${width} ${height}`} fontFamily={g.fontFamily} fontSize={g.fontSize} style={{ background: '#fff', display: 'block' }} onClick={interactive ? () => onSelect?.(null) : undefined}>
       <rect width={width} height={height} fill="#fff" />
-      {g.title && <text x={pad + D / 2} y={g.fontSize * 1.4} textAnchor="middle" fontWeight={700} fontSize={g.fontSize * 1.3}>{g.title}</text>}
+      {g.title && <text x={pad + D / 2} y={g.fontSize * 1.4} textAnchor="middle" fontWeight={g.boldTitles ? 700 : 400} fontSize={g.fontSize * 1.3}>{g.title}</text>}
       {slices}
       {g.showLegend && d.categories.map((c, i) => (
         <g key={i} transform={`translate(${D + 2 * pad + 4},${cy - (d.categories.length * g.fontSize * 1.6) / 2 + i * g.fontSize * 1.6})`}>
@@ -404,10 +404,12 @@ export function MultivarGraph({ sheet, selection, onSelect, onEdit, forExport, z
   if (M.heat) {
     const vars: string[] = [].concat(M.heat.vars); const k = vars.length; const cell = Math.min(60, (g.widthCm * PX_PER_CM) / k);
     const lab = Math.max(...vars.map((v) => v.length)) * g.fontSize * 0.56 + 10;
-    const W = lab + k * cell + 70, H = lab + k * cell + 20;
+    const W = lab + k * cell + 70, H0 = lab + k * cell + 20, up = g.title ? g.fontSize * 2 : 0, H = H0 + up;
     return (
       <svg xmlns="http://www.w3.org/2000/svg" width={W * zoom} height={H * zoom} viewBox={`0 0 ${W} ${H}`} fontFamily={g.fontFamily} fontSize={g.fontSize * 0.85} style={{ background: '#fff', display: 'block' }}>
         <rect width={W} height={H} fill="#fff" />
+        {g.title && <text x={lab + (k * cell) / 2} y={g.fontSize * 1.4} textAnchor="middle" fontSize={g.fontSize * 1.2} fontWeight={g.boldTitles ? 700 : 400}>{g.title}</text>}
+        <g transform={`translate(0,${up})`}>
         {vars.map((v, i) => <text key={`r${i}`} x={lab - 6} y={lab + (i + 0.5) * cell} dy="0.34em" textAnchor="end">{v}</text>)}
         {vars.map((v, j) => <text key={`c${j}`} transform={`translate(${lab + (j + 0.5) * cell},${lab - 6}) rotate(-45)`}>{v}</text>)}
         {vars.map((_, i) => vars.map((_, j) => { const r = [].concat(M.heat.r[i])[j] as number; const p = [].concat(M.heat.p[i])[j] as number | null;
@@ -419,6 +421,7 @@ export function MultivarGraph({ sheet, selection, onSelect, onEdit, forExport, z
         <defs><linearGradient id={`hg-${sheet.id}`} x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor={heatColor(-1)} /><stop offset="0.5" stopColor={heatColor(0)} /><stop offset="1" stopColor={heatColor(1)} /></linearGradient></defs>
         <rect x={lab + k * cell + 18} y={lab} width={12} height={k * cell} fill={`url(#hg-${sheet.id})`} />
         <text x={lab + k * cell + 34} y={lab + 8}>1</text><text x={lab + k * cell + 34} y={lab + (k * cell) / 2 + 4}>0</text><text x={lab + k * cell + 34} y={lab + k * cell}>−1</text>
+        </g>
       </svg>
     );
   }
@@ -471,7 +474,7 @@ export function otherGraphSize(sheet: Sheet) {
   if (sheet.data.kind === 'parts') { const p = pieSize(sheet); return { width: p.width, height: p.height }; }
   if (sheet.data.kind === 'multivar') {
     const M = mvModel(sheet);
-    if (M.heat) { const vars: string[] = [].concat(M.heat.vars); const k = vars.length; const cell = Math.min(60, (sheet.graph.widthCm * PX_PER_CM) / k); const lab = Math.max(...vars.map((v) => v.length)) * sheet.graph.fontSize * 0.56 + 10; return { width: lab + k * cell + 70, height: lab + k * cell + 20 }; }
+    if (M.heat) { const vars: string[] = [].concat(M.heat.vars); const k = vars.length; const cell = Math.min(60, (sheet.graph.widthCm * PX_PER_CM) / k); const lab = Math.max(...vars.map((v) => v.length)) * sheet.graph.fontSize * 0.56 + 10; return { width: lab + k * cell + 70, height: lab + k * cell + 20 + (sheet.graph.title ? sheet.graph.fontSize * 2 : 0) }; }
     return M.L.size;
   }
   return contModel(sheet).L.size;
