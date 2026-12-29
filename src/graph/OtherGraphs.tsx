@@ -84,7 +84,7 @@ export function XYGraph({ sheet, selection, onSelect, onEdit, forExport, zoom, o
   const noLine = g.marksInR && linearInR(sheet);
   return (
     <Frame spec={g} yAxis={yAxis} yAxis2={yAxis2} xAxis={xAxis} legend={legend} L={L} selection={selection} onSelect={onSelect} onEdit={onEdit} forExport={forExport} zoom={zoom} onNoteMove={onNoteMove}>
-      <defs><clipPath id="plotclip"><rect x={-2} y={-4} width={L.plotW + 4} height={L.plotH + 8} /></clipPath></defs>
+      <defs><clipPath id={`plotclip-${sheet.id}`}><rect x={-2} y={-4} width={L.plotW + 4} height={L.plotH + 8} /></clipPath></defs>
       {series.map((s) => {
         const i = (sheet.data as XYData).series.indexOf(s.name);
         const sel = !forExport && selection?.kind === 'group' && selection.index === i;
@@ -93,7 +93,7 @@ export function XYGraph({ sheet, selection, onSelect, onEdit, forExport, zoom, o
         const fill = g.seriesStyle?.[s.name]?.pointColor ?? (g.pointColor === 'white' ? '#fff' : g.pointColor === 'black' ? '#1a1a1a' : g.pointColor === 'custom' && g.pointCustom ? g.pointCustom : s.color);
         const stroke = isLight(fill) ? '#333' : darken(fill, 0.35);
         return (
-          <g key={i} clipPath="url(#plotclip)" onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.({ kind: 'group', index: i }); } : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
+          <g key={i} clipPath={`url(#plotclip-${sheet.id})`} onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.({ kind: 'group', index: i }); } : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
             {s.band && (() => {
               const ok = s.band.x.map((x, k) => [x, s.band!.lo[k], s.band!.hi[k]] as const).filter(([, a, b]) => Number.isFinite(a) && Number.isFinite(b));
               return ok.length > 1 ? <path d={'M' + ok.map(([x, a]) => `${X(x)},${Y(a)}`).join('L') + 'L' + [...ok].reverse().map(([x, , b]) => `${X(x)},${Y(b)}`).join('L') + 'Z'} fill={s.color} fillOpacity={0.15} stroke="none" /> : null;
@@ -145,30 +145,32 @@ function survModel(sheet: Sheet) {
   const k = g.survPercent ? 100 : 1;
   const plotW = g.widthCm * PX_PER_CM, plotH = g.heightCm * PX_PER_CM;
   const xAxis = numAxis(0, maxT, 0, plotW, { min: g.xMin, max: g.xMax, tick: g.xTick, zero: true });
-  const yAxis = numAxis(0, k, plotH, 0, { min: g.yMin ?? 0, max: g.yMax ?? k, tick: g.yTick ?? (g.survPercent ? 25 : 0.25), zero: true });
-  const legend: LegendItem[] = d.groups.map((n, i) => ({ name: n, color: groupColor(g.palette, g.colorOverrides, n, i), kind: 'line' }));
+  const yAxis = numAxis(0, k, plotH, 0, yOpts(g, { log: false, min: g.yMin ?? 0, max: g.yMax ?? k, tick: g.yTick ?? (g.survPercent ? 25 : 0.25) }));
+  const shown = (n: string) => !g.seriesStyle?.[n]?.hidden;
+  const legend = d.groups.map((n, i): LegendItem => ({ name: n, color: groupColor(g.palette, g.colorOverrides, n, i), kind: 'line' })).filter((l) => shown(l.name));
   let L = frameLayout(g, yAxis, xAxis, legend);
   // number at risk at each X tick: subjects whose time is at or beyond it
   let atRisk: { y0: number; lineH: number; ticks: number[]; rows: { name: string; n: number[] }[] } | null = null;
   if (g.showAtRisk) {
     const ticks = xAxis.ticks.filter((t) => t >= xAxis.domain[0] && t <= xAxis.domain[1]);
-    const rows = d.groups.map((name, gi) => ({ name, n: ticks.map((t) => d.time.reduce<number>((acc, tt, r) => acc + (typeof tt === 'number' && tt >= t && typeof d.values[r]?.[gi] === 'number' ? 1 : 0), 0)) }));
+    const rows = d.groups.map((name, gi) => ({ name, n: ticks.map((t) => d.time.reduce<number>((acc, tt, r) => acc + (typeof tt === 'number' && tt >= t && typeof d.values[r]?.[gi] === 'number' ? 1 : 0), 0)) })).filter((r) => shown(r.name));
     const lineH = L.fs * 1.35;
     atRisk = { y0: L.size.height - L.top + L.fs * 0.6, lineH, ticks, rows };
     L = { ...L, size: { ...L.size, height: L.size.height + lineH * (rows.length + 1) + L.fs * 0.6 } };
   }
-  return { curves, k, xAxis, yAxis, legend, L, names: d.groups, atRisk };
+  return { curves: curves.filter((c) => shown(c.name)), any: curves.length > 0, k, xAxis, yAxis, legend, L, names: d.groups, atRisk };
 }
 
 export function SurvivalGraph({ sheet, selection, onSelect, onEdit, forExport, zoom, onNoteMove }: GProps) {
   const g = sheet.graph;
-  const { curves, k, xAxis, yAxis, legend, L, names, atRisk } = survModel(sheet);
+  const { curves, any, k, xAxis, yAxis, legend, L, names, atRisk } = survModel(sheet);
   const X = xAxis.scale, Y = yAxis.scale;
   const interactive = !forExport && !!onSelect;
   const tEnd = xAxis.domain[1];
   return (
     <Frame spec={g} yAxis={yAxis} xAxis={xAxis} legend={legend} L={L} selection={selection} onSelect={onSelect} onEdit={onEdit} forExport={forExport} zoom={zoom} onNoteMove={onNoteMove}>
-      {!curves.length && <text x={L.plotW / 2} y={L.plotH / 2} textAnchor="middle" fill="#999">Survival curves appear once R has analysed the table</text>}
+      <defs><clipPath id={`surv-${sheet.id}`}><rect x={-4} y={-6} width={L.plotW + 8} height={L.plotH + 12} /></clipPath></defs>
+      {!any && <text x={L.plotW / 2} y={L.plotH / 2} textAnchor="middle" fill="#999">Survival curves appear once R has analysed the table</text>}
       {curves.map((c) => {
         const i = names.indexOf(c.name);
         const color = groupColor(g.palette, g.colorOverrides, c.name, i);
@@ -189,7 +191,7 @@ export function SurvivalGraph({ sheet, selection, onSelect, onEdit, forExport, z
         };
         const sel = !forExport && selection?.kind === 'group' && selection.index === i;
         return (
-          <g key={c.name} onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.({ kind: 'group', index: i }); } : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
+          <g key={c.name} clipPath={`url(#surv-${sheet.id})`} onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.({ kind: 'group', index: i }); } : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
             {g.showCIBand && <path d={band()} fill={color} fillOpacity={0.15} stroke="none" />}
             <path d={step(c.surv) + `H${X(Math.min(lastT, tEnd))}`} fill="none" stroke={color} strokeWidth={g.lineWidth * (sel ? 1.8 : 1.3)} />
             {g.showCensor && c.censor_time.map((t, j) => (
@@ -203,7 +205,7 @@ export function SurvivalGraph({ sheet, selection, onSelect, onEdit, forExport, z
           <text x={-L.left + 4} y={atRisk.y0 + atRisk.lineH * 0.8} fontWeight={600}>Number at risk</text>
           {atRisk.rows.map((r, ri) => (
             <g key={r.name}>
-              <text x={-L.left + 4} y={atRisk.y0 + atRisk.lineH * (ri + 1.8)} fill={groupColor(g.palette, g.colorOverrides, r.name, ri)}>{r.name}</text>
+              <text x={-L.left + 4} y={atRisk.y0 + atRisk.lineH * (ri + 1.8)} fill={groupColor(g.palette, g.colorOverrides, r.name, names.indexOf(r.name))}>{r.name}</text>
               {r.n.map((n, ti) => <text key={ti} x={X(atRisk.ticks[ti])} y={atRisk.y0 + atRisk.lineH * (ri + 1.8)} textAnchor="middle">{n}</text>)}
             </g>
           ))}
@@ -265,7 +267,7 @@ export function ContingencyGraph({ sheet, selection, onSelect, onEdit, forExport
       {bars}
       {g.showSig && typeof p === 'number' && (
         <text x={L.plotW / 2} y={-4} textAnchor="middle" fill={INK} fontSize={g.fontSize * 0.9}>
-          {g.sigStyle === 'stars' ? stars(p) : p < 0.0001 ? 'p<0.0001' : `p=${formatP(p)}`}
+          {g.sigStyle === 'stars' ? stars(p) : `${g.sigStyle === 'both' ? `${stars(p)} ` : ''}${p < 0.0001 ? 'p<0.0001' : `p=${formatP(p)}`}`}
         </text>
       )}
     </Frame>
@@ -414,8 +416,8 @@ export function MultivarGraph({ sheet, selection, onSelect, onEdit, forExport, z
               <rect x={lab + j * cell} y={lab + i * cell} width={cell} height={cell} fill={r === null ? '#eee' : heatColor(r)} stroke="#fff" />
               <text x={lab + (j + 0.5) * cell} y={lab + (i + 0.5) * cell} dy="0.34em" textAnchor="middle" fontSize={g.fontSize * 0.75} fill={Math.abs(r) > 0.6 ? '#fff' : INK}>{r === null ? '' : r.toFixed(2)}{p !== null && p < 0.05 && i !== j ? '*' : ''}</text>
             </g>); }))}
-        <defs><linearGradient id="hg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor={heatColor(-1)} /><stop offset="0.5" stopColor={heatColor(0)} /><stop offset="1" stopColor={heatColor(1)} /></linearGradient></defs>
-        <rect x={lab + k * cell + 18} y={lab} width={12} height={k * cell} fill="url(#hg)" />
+        <defs><linearGradient id={`hg-${sheet.id}`} x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor={heatColor(-1)} /><stop offset="0.5" stopColor={heatColor(0)} /><stop offset="1" stopColor={heatColor(1)} /></linearGradient></defs>
+        <rect x={lab + k * cell + 18} y={lab} width={12} height={k * cell} fill={`url(#hg-${sheet.id})`} />
         <text x={lab + k * cell + 34} y={lab + 8}>1</text><text x={lab + k * cell + 34} y={lab + (k * cell) / 2 + 4}>0</text><text x={lab + k * cell + 34} y={lab + k * cell}>−1</text>
       </svg>
     );
@@ -445,10 +447,10 @@ export function MultivarGraph({ sheet, selection, onSelect, onEdit, forExport, z
           : <Marker key={i} x={X(p.x)} y={Y(p.y)} size={p.hit === 0 ? g.pointSize * 0.8 : g.pointSize} shape={g.pointShape} fill={c} stroke={darken(c, 0.35)} />;
       })}
       {M.pts.filter((p) => p.hit && p.label).sort((a, b) => b.y - a.y).slice(0, 12).map((p, i) => <text key={`l${i}`} x={X(p.x) + 5} y={Y(p.y) - 4} fontSize={fs}>{p.label}</text>)}
-      {M.arrows.length > 0 && <defs><marker id="pcarrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#c0392b" /></marker></defs>}
+      {M.arrows.length > 0 && <defs><marker id={`pcarrow-${sheet.id}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#c0392b" /></marker></defs>}
       {M.arrows.map((a, i) => (
         <g key={`a${i}`}>
-          <line x1={X(0)} y1={Y(0)} x2={X(a.x)} y2={Y(a.y)} stroke="#c0392b" strokeWidth={g.lineWidth} markerEnd="url(#pcarrow)" />
+          <line x1={X(0)} y1={Y(0)} x2={X(a.x)} y2={Y(a.y)} stroke="#c0392b" strokeWidth={g.lineWidth} markerEnd={`url(#pcarrow-${sheet.id})`} />
           <text x={X(a.x) + (a.x >= 0 ? 4 : -4)} y={Y(a.y) + (a.y >= 0 ? -4 : 10)} textAnchor={a.x >= 0 ? 'start' : 'end'} fontSize={fs} fill="#c0392b">{a.name}</text>
         </g>
       ))}

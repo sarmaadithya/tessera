@@ -38,7 +38,7 @@ export default function Acknowledgements({ onClose }: { onClose: () => void }) {
   const r = useMemo(() => (data.rPackages as Entry[]).filter(match), [q]);
   const js = useMemo(() => (data.js as Entry[]).filter(match), [q]);
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal ack" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Acknowledgements">
         <div className="ack-head">
           <h3>Acknowledgements</h3>

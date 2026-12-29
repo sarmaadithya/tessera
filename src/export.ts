@@ -102,7 +102,7 @@ export function serializeProject(p: Project): string {
 
 export function parseProject(text: string): Project {
   const p = JSON.parse(text);
-  if (p?.format !== 'tessera' || !Array.isArray(p.sheets)) throw new Error('This is not a Tessera project file');
+  if (p?.format !== 'tessera' || !Array.isArray(p.sheets) || !p.sheets.length) throw new Error('This is not a Tessera project file');
   // fill in settings added in newer versions
   for (const s of p.sheets) {
     s.graph = { ...defaultGraph(s.data.kind), ...s.graph }; s.excluded = s.excluded ?? [];
@@ -112,9 +112,10 @@ export function parseProject(text: string): Project {
   return p as Project;
 }
 
-export async function saveProject(p: Project, name: string) {
+export async function saveProject(p: Project, name: string, path?: string | null) {
   const content = serializeProject(p);
   const d = desktop();
+  if (path && d?.projectSave) { const r = await d.projectSave({ path, content }); if (r) return r; }
   if (d) return d.saveFile({ defaultName: name, content, filters: [{ name: 'Tessera project', extensions: ['tessera'] }] });
   download(name, new Blob([content], { type: 'application/json' }));
   return name;
@@ -126,13 +127,13 @@ export function openBytes(name: string, bytes: Uint8Array): { project: Project; 
   return { project: parseProject(new TextDecoder().decode(bytes)), name };
 }
 
-export async function openProject(): Promise<{ project: Project; name: string } | null> {
+export async function openProject(): Promise<{ project: Project; name: string; path?: string } | null> {
   const filters = [{ name: 'Tessera project', extensions: ['tessera', 'json'] }];
   const d = desktop();
   if (d?.readFile) {
     const f = await d.readFile({ filters });
     if (!f) return null;
-    return openBytes(f.name, Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0)));
+    return { ...openBytes(f.name, Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0))), path: f.path };
   }
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');

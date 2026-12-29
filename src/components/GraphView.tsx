@@ -203,7 +203,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
         { label: 'Format entire data set…', onClick: () => open({ kind: 'group', index: gi }) },
         { label: 'Format all data sets…', onClick: () => { setSelection(null); setInspector(true); } },
         { label: 'Use palette colour', disabled: !g.colorOverrides[name], onClick: () => { const o = { ...g.colorOverrides }; delete o[name]; onGraph({ ...g, colorOverrides: o }); } },
-        { label: 'Hide this data set', onClick: () => setStyle(name, { hidden: true }) },
+        ...(!['column', 'grouped', 'nested', 'xy', 'survival'].includes(sheet.data.kind) ? [] : [{ label: 'Hide this data set', onClick: () => setStyle(name, { hidden: true }) }]),
         ...(names.some((n) => g.seriesStyle?.[n]?.hidden) ? [{ label: 'Show all data sets', onClick: () => onGraph({ ...g, seriesStyle: Object.fromEntries(Object.entries(g.seriesStyle ?? {}).map(([k, v]) => [k, { ...v, hidden: false }])) }) }] : [])
       ];
     };

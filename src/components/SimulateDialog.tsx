@@ -77,7 +77,7 @@ export default function SimulateDialog({ onCreate, onClose }: { onCreate: (name:
   );
 
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 640 }}>
         <h3>Simulate data</h3>
         <div className="seg" style={{ marginBottom: 10 }}>

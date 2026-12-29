@@ -67,16 +67,29 @@ function numAxisRaw(lo: number, hi: number, r0: number, r1: number, opts: AxisOp
       for (let m = 2; m <= 9; m++) { const v = m * Math.pow(10, e); if (v > d0 && v < d1) minor.push(v); }
     }
     d0 = s.domain()[0]; d1 = s.domain()[1];
+    if (ticks.length < 2) {
+      // less than two powers of ten on the axis: 1, 2, 5 steps with plain numbers
+      const small: number[] = [];
+      for (let e = Math.floor(Math.log10(d0)); e <= Math.ceil(Math.log10(d1)); e++) for (const m of [1, 2, 5]) { const v = Number((m * Math.pow(10, e)).toPrecision(6)); if (v >= d0 * (1 - 1e-9) && v <= d1 * (1 + 1e-9)) small.push(v); }
+      const at = small.length > 1 ? small : [d0, d1];
+      return { kind: 'num', log: true, scale: (v) => s(v), ticks: at, minor: minor.filter((v) => !at.some((t) => Math.abs(t - v) < v * 1e-6)), fmt: (v) => String(Number(v.toPrecision(3))), domain: [d0, d1] };
+    }
     return { kind: 'num', log: true, scale: (v) => s(v), ticks, minor, fmt: (v) => pow10Label(Math.round(Math.log10(v))), domain: [d0, d1] };
   }
   let a = lo, b = hi;
   if (opts.zero && a >= 0) a = 0;
   if (a === b) { a -= 1; b += 1; }
-  const s = scaleLinear().domain([opts.min ?? a, opts.max ?? b]).range([r0, r1]);
-  if (opts.min === null || opts.min === undefined || opts.max === null || opts.max === undefined) {
+  // typed the wrong way round: swap; a single limit beyond the data: leave room on its other side
+  let mn = opts.min ?? null, mx = opts.max ?? null;
+  const room = b - a || 1;
+  if (mn !== null && mx !== null) { if (mn > mx) [mn, mx] = [mx, mn]; if (mn === mx) mx = mn + room; }
+  else if (mn !== null && mn >= b) mx = mn + room;
+  else if (mx !== null && mx <= a) mn = mx - room;
+  const s = scaleLinear().domain([mn ?? a, mx ?? b]).range([r0, r1]);
+  if (mn === null || mx === null) {
     s.nice(6);
     const [n0, n1] = s.domain();
-    s.domain([opts.min ?? n0, opts.max ?? n1]);
+    s.domain([mn ?? n0, mx ?? n1]);
   }
   const [d0, d1] = s.domain() as [number, number];
   let ticks: number[];

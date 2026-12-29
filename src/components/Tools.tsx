@@ -13,7 +13,7 @@ const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? x : x === null || x ===
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`modal ${wide ? 'wide-modal' : 'small-modal'} tool-modal`} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head"><h3>{title}</h3><button className="x" onClick={onClose} title="Close">×</button></div>
         {children}

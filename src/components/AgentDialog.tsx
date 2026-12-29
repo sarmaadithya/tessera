@@ -22,7 +22,7 @@ export default function AgentDialog({ state, onChange, onClose }: { state: Agent
     setMsg(r?.ok ? 'Added. Quit the ChatGPT app completely and open it again, then ask it something like “What experiments are open in Tessera?”' : r?.error ?? 'Could not change the ChatGPT settings');
   };
   if (!d?.agentState) return (
-    <div className="modal-bg" onClick={onClose}><div className="modal agent-dialog" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><div className="modal agent-dialog" onClick={(e) => e.stopPropagation()}>
       <h3>Connect an AI agent</h3><p>Agents can connect to the desktop app only. Download Tessera for Mac or Windows to use this.</p>
       <div className="modal-foot"><button className="primary" onClick={onClose}>Close</button></div>
     </div></div>
@@ -30,7 +30,7 @@ export default function AgentDialog({ state, onChange, onClose }: { state: Agent
   const on = !!state?.on;
   const snippet = tab === 'desktop' ? state?.claudeDesktop : tab === 'code' ? state?.claudeCode : tab === 'chatgpt' ? state?.codex : state?.generic;
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal agent-dialog" onClick={(e) => e.stopPropagation()}>
         <h3>Connect an AI agent</h3>
         <p>Tessera has no AI in it. If you already use an AI assistant on this computer, such as Claude Desktop, ChatGPT or Cursor, you can let it work in Tessera for you: read your experiments, run R in the console, choose analyses, change graphs and save figures.</p>

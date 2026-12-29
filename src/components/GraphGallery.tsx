@@ -74,7 +74,7 @@ export default function GraphGallery({ sheet, onApply, onClose }: { sheet: Sheet
   const matches = (i: Choice) => i.type === g.type && (i.showPoints === undefined || i.showPoints === g.showPoints) && !!(i.patch?.horizontal) === !!g.horizontal && (i.patch?.stack ?? 'none') === (g.stack ?? 'none') && (g.type !== 'paired' || (i.patch?.pairedMean ?? 'none') === (g.pairedMean === 'on' ? 'beside' : g.pairedMean ?? 'none'));
   const current = tabs[tab].items.find(matches) ?? null;
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="gallery" onClick={(e) => e.stopPropagation()}>
         <h3>Change graph type</h3>
         <div className="seg tabs3">{tabs.map((t, i) => <button key={t.name} className={i === tab ? 'on' : ''} onClick={() => setTab(i)}>{t.name}</button>)}</div>

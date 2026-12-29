@@ -67,7 +67,7 @@ export default function ImportDialog({ onCreate, onClose }: { onCreate: (name: s
   const rows: unknown[][] = wb && sheet ? (XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, raw: true, blankrows: false }) as unknown[][]) : [];
 
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h3>Import data</h3>
         <div className="row-btns"><button onClick={choose}>Choose a CSV, TSV or Excel file…</button><span className="muted">{file}</span></div>

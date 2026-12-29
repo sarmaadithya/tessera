@@ -53,7 +53,7 @@ export default function ProcessDialog({ kind, sheet, onCreate, onExclude, onClos
   };
 
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal small-modal" onClick={(e) => e.stopPropagation()}>
         <h3>{({ transform: 'Transform', normalize: 'Normalize', outliers: 'Identify outliers', baseline: 'Remove baseline', curve: 'Smooth, differentiate or integrate', transpose: 'Transpose' } as Record<ProcessKind, string>)[kind]} — {sheet.name}</h3>
         {!supported && <p className="error-box">This table type cannot be processed.</p>}

@@ -307,8 +307,9 @@ function columnModel(sheet: Sheet) {
 function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, onNoteMove }: Props) {
   const M = columnModel(sheet);
   const { spec, items, yAxis, L, hz } = M;
-  const Y = yAxis.scale;
   const plotH = L.plotH;
+  // a log axis has no place for zero or less: such ends (e.g. mean − SD) go to the bottom of the axis
+  const Y = (v: number) => (spec.yLog && !(v > 0) ? plotH : yAxis.scale(v));
   // horizontal graphs are drawn upright and turned; text and symbols are turned back so they read normally
   const up = (x: number, y: number) => (hz ? `rotate(-90 ${x} ${y})` : undefined);
   const Mk = (p: Parameters<typeof Marker>[0] & { k?: string | number }) => (hz ? <g key={p.k} transform={up(p.x, p.y)}><Marker {...p} /></g> : <Marker key={p.k} {...p} />);
@@ -342,9 +343,13 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
   const els: ReactNode[] = [];
   if (showZero) els.push(<line key="zero" x1={0} x2={L.plotW} y1={Y(0)} y2={Y(0)} stroke={INK} strokeWidth={lw} strokeDasharray={spec.zeroLineStyle === 'dotted' ? `${lw * 1.2} ${lw * 2.4}` : undefined} />);
   const patternDefs = new Map<string, ReactNode>();
+  // an axis range chosen by the user can be smaller than the data: what lies outside is cut off at the axis
+  const cut = spec.yMin !== null || spec.yMax !== null || spec.yLog;
+  const clipId = `cut-${sheet.id}`, over = cut ? (spec.type === 'bar' || spec.type === 'box' || spec.type === 'violin') && !spec.showPoints ? lw / 2 : 4 : 0;
+  const clipTo = cut ? `url(#${clipId})` : undefined;
   items.forEach((it, i) => {
     const { s, cx, width: w } = it;
-    const parts: ReactNode[] = [];
+    const parts: ReactNode[] = [], labels: ReactNode[] = [];
     const own = spec.seriesStyle?.[it.name] ?? {};
     // a bar formatted on its own (right-click → Format this bar) overrides its data set
     const bo = spec.barOverrides?.[`${it.groupIndex}:${it.rowIndex}`] ?? {};
@@ -470,14 +475,14 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
         else { const mw = w * 0.7; parts.push(<line key="mean" x1={cx - mw / 2} x2={cx + mw / 2} y1={Y(centre)} y2={Y(centre)} stroke={INK} strokeWidth={lw * 1.6} />); }
       }
       if (spec.valueLabels !== 'none') {
-        const top = Number.isFinite(M.tops[i]) ? Y(M.iT(M.tops[i])) : Y(centre);
+        const top = Math.max(0, Number.isFinite(M.tops[i]) ? Y(M.iT(M.tops[i])) : Y(centre));
         const txt = spec.valueLabels === 'n' ? `n=${s.n}` : spec.valueLabels === 'median' ? fmtShort(s.median) : fmtShort(s.mean);
-        parts.push(<text key="vl" x={cx} y={top - 6} textAnchor={hz ? 'start' : 'middle'} dominantBaseline={hz ? 'middle' : undefined} fontSize={spec.fontSize * 0.8} fill={INK} transform={up(cx, top - 6)}>{txt}</text>);
+        labels.push(<text key="vl" x={cx} y={top - 6} textAnchor={hz ? 'start' : 'middle'} dominantBaseline={hz ? 'middle' : undefined} fontSize={spec.fontSize * 0.8} fill={INK} transform={up(cx, top - 6)}>{txt}</text>);
       }
       if (M.letters && M.letters[it.name]) {
-        const top = Number.isFinite(M.tops[i]) ? Y(M.iT(M.tops[i])) : Y(centre);
+        const top = Math.max(0, Number.isFinite(M.tops[i]) ? Y(M.iT(M.tops[i])) : Y(centre));
         const ly = top - (spec.valueLabels !== 'none' ? 20 : 7);
-        parts.push(<text key="cld" x={cx} y={ly} textAnchor={hz ? 'start' : 'middle'} dominantBaseline={hz ? 'middle' : undefined} fontSize={spec.fontSize * 1.05} fontWeight={700} fill={INK} transform={up(cx, ly)}>{M.letters[it.name]}</text>);
+        labels.push(<text key="cld" x={cx} y={ly} textAnchor={hz ? 'start' : 'middle'} dominantBaseline={hz ? 'middle' : undefined} fontSize={spec.fontSize * 1.05} fontWeight={700} fill={INK} transform={up(cx, ly)}>{M.letters[it.name]}</text>);
       }
     }
     const gi = it.groupIndex, ri = it.rowIndex;
@@ -490,7 +495,8 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
         onSelect?.(inSet || ev.altKey ? { kind: 'bar', group: gi, row: ri } : { kind: 'group', index: gi });
       } : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
         {interactive && <rect x={cx - w / 2 - 4} y={0} width={w + 8} height={plotH} fill="transparent" />}
-        {parts}
+        {cut ? <g clipPath={clipTo}>{parts}</g> : parts}
+        {labels}
         {(isSel(gi) || (selection?.kind === 'point' && selection.group === gi)) && <rect x={cx - w / 2 - 5} y={-4} width={w + 10} height={plotH + 8} fill="none" stroke="#2f7cf6" strokeWidth={1.2} strokeDasharray="4 3" rx={3} />}
         {barSel && <rect x={cx - w / 2 - 5} y={-4} width={w + 10} height={plotH + 8} fill="rgba(47,124,246,0.06)" stroke="#2f7cf6" strokeWidth={2} rx={3} />}
       </g>
@@ -525,11 +531,11 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
 
   return (
     <Frame spec={spec} yAxis={yAxis} xAxis={M.xAxis} legend={M.legend} L={L} selection={selection} onSelect={onSelect} onEdit={onEdit} forExport={forExport} zoom={zoom} onNoteMove={onNoteMove}>
-      {patternDefs.size > 0 && <defs>{[...patternDefs.values()]}</defs>}
-      {pairLines}
-      {spec.type === 'lines' && meanLines}
+      {(patternDefs.size > 0 || cut) && <defs>{cut && <clipPath id={clipId}><rect x={-2000} y={-over} width={L.plotW + 4000} height={plotH + 2 * over} /></clipPath>}{[...patternDefs.values()]}</defs>}
+      {cut && pairLines.length > 0 ? <g clipPath={clipTo}>{pairLines}</g> : pairLines}
+      {spec.type === 'lines' && (cut ? <g clipPath={clipTo}>{meanLines}</g> : meanLines)}
       {els}
-      {spec.type !== 'lines' && meanLines}
+      {spec.type !== 'lines' && (cut && meanLines.length > 0 ? <g clipPath={clipTo}>{meanLines}</g> : meanLines)}
       {brk && (
         <g>
           <rect x={-L.off - 3} y={brk.p0} width={L.plotW + L.off + 6} height={brk.p1 - brk.p0} fill="#ffffff" />

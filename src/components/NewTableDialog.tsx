@@ -59,7 +59,7 @@ export default function NewTableDialog({ onCreate, onClose, initial = 'column' }
   });
   const cur = KINDS.find((k) => k.kind === kind)!;
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="nx" onClick={(e) => e.stopPropagation()}>
         <div className="nx-head">
           <div>

@@ -23,6 +23,8 @@ async function askSavePath(opts) {
 }
 
 let win;
+let quitting = false; // the user chose Quit (not just closing the window)
+let closing = null; // what to do once the project has been saved
 // The window opens at 1190 × 775 (Adithya's chosen size), centred; after that, at whatever size and place it was last closed.
 const DEFAULT_SIZE = { width: 1190, height: 775 };
 const boundsFile = () => path.join(app.getPath('userData'), 'window.json');
@@ -61,9 +63,13 @@ function createWindow() {
   win.on('close', (e) => {
     try { if (!smokeOut && !win.isFullScreen() && !win.isMinimized()) fs.writeFileSync(boundsFile(), JSON.stringify(win.isMaximized() ? win.getNormalBounds() : win.getBounds())); } catch { /* ignore */ }
     if (!docDirty || smokeOut) return;
-    const c = dialog.showMessageBoxSync(win, { type: 'warning', buttons: ['Quit without saving', 'Cancel'], defaultId: 1, cancelId: 1, message: 'You have unsaved changes.', detail: 'Your work is also kept in an autosave, offered for recovery the next time you open Tessera.' });
-    if (c === 1) e.preventDefault();
+    const c = dialog.showMessageBoxSync(win, { type: 'warning', buttons: ['Save', 'Cancel', 'Don’t save'], defaultId: 0, cancelId: 1, noLink: true, message: 'Do you want to save your changes?', detail: 'If you don’t save, Tessera keeps a copy that is offered on the Home screen the next time you open it.' });
+    if (c === 2) return;
+    e.preventDefault();
+    if (c === 0) { closing = quitting ? 'quit' : 'close'; win.webContents.send('menu', 'save-and-close'); }
+    quitting = false;
   });
+  win.on('closed', () => { win = null; docDirty = false; });
   if (smokeOut) win.webContents.once('did-finish-load', () => runSmoke().catch((e) => { console.error('SMOKE FAIL', e); app.exit(1); }));
   // links open in the system browser, web addresses only
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -87,6 +93,13 @@ function addRecent(p) {
   } catch { /* not critical */ }
 }
 ipcMain.handle('recent:list', async () => readRecent().filter((r) => fs.existsSync(r.path)).map((r) => ({ ...r, modified: fs.statSync(r.path).mtimeMs })));
+// ---- the recovery copy: 'current' is the open project while it has unsaved changes, 'previous' is what was left unsaved before
+const recoveryFile = (which) => path.join(app.getPath('userData'), which === 'previous' ? 'recovery-previous.json' : 'recovery-current.json');
+ipcMain.handle('recovery:write', (_e, which, text) => {
+  try { const f = recoveryFile(which); fs.writeFileSync(`${f}.tmp`, String(text)); fs.renameSync(`${f}.tmp`, f); return true; } catch { return false; }
+});
+ipcMain.handle('recovery:read', (_e, which) => { try { return fs.readFileSync(recoveryFile(which), 'utf8'); } catch { return null; } });
+ipcMain.handle('recovery:clear', (_e, which) => { try { fs.rmSync(recoveryFile(which), { force: true }); return true; } catch { return false; } });
 ipcMain.handle('theme:set', (_e, t) => { nativeTheme.themeSource = t === 'dark' ? 'dark' : t === 'light' ? 'light' : 'system'; return true; });
 
 // live links: re-read a CSV/Excel file whenever it changes on disk
@@ -117,23 +130,33 @@ ipcMain.handle('recent:remove', async (_e, p) => { try { fs.writeFileSync(recent
 // opens a file from the recent list only (the page cannot ask for arbitrary paths)
 ipcMain.handle('recent:open', async (_e, p) => {
   if (!readRecent().some((r) => r.path === p) || !fs.existsSync(p)) return null;
-  addRecent(p);
-  return { name: path.basename(p), base64: fs.readFileSync(p).toString('base64') };
+  addRecent(p); if (/\.tessera$/i.test(p)) projectPaths.add(p);
+  return { path: p, name: path.basename(p), base64: fs.readFileSync(p).toString('base64') };
 });
 
 ipcMain.handle('file:save', async (_e, { defaultName, content, encoding, filters }) => {
   const r = await askSavePath({ defaultPath: defaultName, filters });
   if (r.canceled || !r.filePath) return null;
   fs.writeFileSync(r.filePath, encoding === 'base64' ? Buffer.from(content, 'base64') : content);
-  if (r.filePath.endsWith('.tessera')) addRecent(r.filePath);
+  if (r.filePath.endsWith('.tessera')) { addRecent(r.filePath); projectPaths.add(r.filePath); }
   return r.filePath;
 });
+// Save (⌘S) writes to the project's own file; only files opened or saved by the user in this session can be written this way
+const projectPaths = new Set();
+ipcMain.handle('project:save', (_e, { path: p, content }) => {
+  if (!projectPaths.has(p)) return null;
+  const tmp = `${p}.saving`;
+  try { fs.writeFileSync(tmp, content); fs.renameSync(tmp, p); } catch { fs.rmSync(tmp, { force: true }); fs.writeFileSync(p, content); }
+  addRecent(p);
+  return p;
+});
+ipcMain.on('window:close', () => { const c = closing; closing = null; docDirty = false; if (c === 'quit') app.quit(); else if (win) win.close(); });
 
 ipcMain.handle('file:read-binary', async (_e, { filters }) => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters });
   if (r.canceled || !r.filePaths.length) return null;
-  if (/\.tessera$/i.test(r.filePaths[0])) addRecent(r.filePaths[0]);
-  return { name: path.basename(r.filePaths[0]), base64: fs.readFileSync(r.filePaths[0]).toString('base64') };
+  if (/\.tessera$/i.test(r.filePaths[0])) { addRecent(r.filePaths[0]); projectPaths.add(r.filePaths[0]); }
+  return { path: r.filePaths[0], name: path.basename(r.filePaths[0]), base64: fs.readFileSync(r.filePaths[0]).toString('base64') };
 });
 
 // R code exported with a graph or figure: plain file names, written beside (or in a folder beside) a file the user just saved
@@ -158,8 +181,8 @@ let pendingOpen = null;
 function openPath(p) {
   try {
     const f = p.endsWith('.tessera') ? { path: p, name: path.basename(p), content: fs.readFileSync(p, 'utf8') } : { path: p, name: path.basename(p), base64: fs.readFileSync(p).toString('base64') };
-    addRecent(p);
-    if (win && !win.webContents.isLoading()) win.webContents.send('open-content', f); else pendingOpen = f;
+    addRecent(p); if (/\.tessera$/i.test(p)) projectPaths.add(p);
+    if (win && !win.webContents.isLoading()) win.webContents.send('open-content', f); else { pendingOpen = f; if (!win && app.isReady()) createWindow(); }
   } catch (e) { dialog.showErrorBox('Could not open file', String(e)); }
 }
 app.on('open-file', (e, p) => { e.preventDefault(); openPath(p); });
@@ -176,7 +199,8 @@ if (process.platform !== 'darwin' && !process.env.TESSERA_SMOKE_OUT) {
 
 const GUIDE_URL = 'https://github.com/sarmaadithya/tessera/blob/main/docs/USER_GUIDE.md';
 function buildMenu() {
-  const send = (a) => () => win && win.webContents.send('menu', a);
+  // with the window closed (Mac), a menu command opens it again first
+  const send = (a) => () => { if (win) win.webContents.send('menu', a); else { createWindow(); win.webContents.once('did-finish-load', () => setTimeout(() => win && win.webContents.send('menu', a), 600)); } };
   const template = [
     ...(process.platform === 'darwin' ? [{ label: app.name, submenu: [
       { role: 'about', label: 'About Tessera' }, { label: 'Check for Updates…', click: () => checkForUpdates(true) }, { label: 'Acknowledgements…', click: send('acknowledgements') }, { type: 'separator' },
@@ -188,6 +212,7 @@ function buildMenu() {
       { role: 'recentDocuments', submenu: [{ role: 'clearRecentDocuments' }] },
       { type: 'separator' },
       { label: 'Save', accelerator: 'CmdOrCtrl+S', click: send('save') },
+      { label: 'Save As…', accelerator: 'CmdOrCtrl+Shift+S', click: send('save-as') },
       { label: 'Import CSV or Excel…', accelerator: 'CmdOrCtrl+I', click: send('import') },
       { label: 'Share as Read-Only Web Page…', click: send('share') },
       { type: 'separator' },
@@ -519,4 +544,5 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => { engine.stop(); consoleEngine.stop(); agentServer.stop(); });
+app.on('before-quit', () => { quitting = true; });
+app.on('will-quit', () => { engine.stop(); consoleEngine.stop(); agentServer.stop(); });

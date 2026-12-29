@@ -11,10 +11,15 @@ interface DesktopApi {
   copyImage?: (base64png: string) => Promise<boolean>;
   onMenu?: (cb: (action: string) => void) => void;
   onOpenContent?: (cb: (f: { path: string; name: string; content?: string; base64?: string }) => void) => void;
+  projectSave?: (o: { path: string; content: string }) => Promise<string | null>;
+  closeWindow?: () => void;
   setDirty?: (dirty: boolean) => void;
-  readFile?: (o: { filters: { name: string; extensions: string[] }[] }) => Promise<{ name: string; base64: string } | null>;
+  recoveryWrite?: (which: 'current' | 'previous', text: string) => Promise<boolean>;
+  recoveryRead?: (which: 'current' | 'previous') => Promise<string | null>;
+  recoveryClear?: (which: 'current' | 'previous') => Promise<boolean>;
+  readFile?: (o: { filters: { name: string; extensions: string[] }[] }) => Promise<{ path?: string; name: string; base64: string } | null>;
   recentList?: () => Promise<{ path: string; name: string; time: number; modified: number }[]>;
-  recentOpen?: (p: string) => Promise<{ name: string; base64: string } | null>;
+  recentOpen?: (p: string) => Promise<{ path?: string; name: string; base64: string } | null>;
   recentRemove?: (p: string) => Promise<boolean>;
   writeBeside?: (o: { basePath: string; folder?: string; files: { name: string; content: string }[] }) => Promise<{ dir?: string; written?: string[]; error?: string }>;
   readClipboard?: () => Promise<string>;
