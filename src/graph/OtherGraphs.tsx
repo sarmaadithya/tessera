@@ -17,7 +17,7 @@ function xyModel(sheet: Sheet) {
   const res = sheet.result && sheet.result.kind === 'xy' ? sheet.result : null;
   const series = d.series.map((name, s) => {
     const color = groupColor(g.palette, g.colorOverrides, name, s);
-    const shape = g.seriesStyle?.[name]?.shape ?? SHAPES[(SHAPES.indexOf(g.pointShape) + s) % SHAPES.length];
+    const shape = g.seriesStyle?.[name]?.shape ?? (SHAPES.includes(g.pointShape) ? SHAPES[(SHAPES.indexOf(g.pointShape) + s) % SHAPES.length] : g.pointShape ?? 'circle');
     const hidden = !!g.seriesStyle?.[name]?.hidden;
     const rows = d.x.map((x, r) => ({ x, vals: clean(d.values[r]?.[s] ?? []) }))
       .filter((p): p is { x: number; vals: number[] } => typeof p.x === 'number' && Number.isFinite(p.x) && p.vals.length > 0 && (!g.xLog || p.x > 0));

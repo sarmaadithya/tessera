@@ -44,6 +44,7 @@ import SimulateDialog from './components/SimulateDialog';
 import ProcessDialog, { type ProcessKind } from './components/ProcessDialog';
 import LayoutView from './components/LayoutView';
 import Icon from './components/Icon';
+import Guard from './components/Guard';
 import { analysisArgs, analysisKey } from './model/analysisArgs';
 import { partsResult } from './components/ResultsMore';
 import { openProject, saveProject } from './export';
@@ -1015,6 +1016,7 @@ export default function App() {
 
           {rInfo && !rInfo.ready && <div className="banner"><b>Statistics need R.</b> {rInfo.error ?? 'R could not be started.'} Graphs and data entry still work.</div>}
 
+          <Guard of={project} onUndo={undo} onSave={() => { void doSave(true); }}>
           <div className="body">
             {sidebar && (
               <nav className="sidebar" data-tour="experiments" style={{ width: sideW }} tabIndex={-1}
@@ -1127,6 +1129,7 @@ export default function App() {
                 agent={{ on: !!agent?.on, clients: agent?.clients ?? 0 }} onAgent={() => setAgentOpen(true)} />}
             </main>
           </div>
+          </Guard>
         </>
       )}
 

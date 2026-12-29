@@ -18,7 +18,9 @@ const Cut = ({ id, L }: { id: string; L: { plotW: number; plotH: number } }) => 
 
 function groups(sheet: Sheet) {
   const d = sheet.data as ColumnData; const g = sheet.graph;
-  const order = (g.seriesOrder?.length ? g.seriesOrder.map((n) => d.groups.indexOf(n)).filter((i) => i >= 0) : d.groups.map((_, i) => i));
+  // the user's order, with columns added since then at the end
+  const chosen = (g.seriesOrder ?? []).map((n) => d.groups.indexOf(n)).filter((i) => i >= 0);
+  const order = [...chosen, ...d.groups.map((_, i) => i).filter((i) => !chosen.includes(i))];
   return order.filter((i) => !g.seriesStyle?.[d.groups[i]]?.hidden).map((i) => ({
     i, name: d.groups[i], color: groupColor(g.palette, g.colorOverrides, d.groups[i], i),
     values: clean(d.values[i] ?? []), // excluded values are already removed (withEffectiveData)
@@ -171,7 +173,7 @@ function estModel(sheet: Sheet) {
   const ext = md ? [mA + md.lo, mA + md.hi, mA] : [];
   const vals = [...all, ...ext];
   const plotW = g.widthCm * PX_PER_CM, plotH = g.heightCm * PX_PER_CM;
-  const yAxis = numAxis(Math.min(...vals), Math.max(...vals), plotH, 0, yOpts(g, { log: false, zero: false }));
+  const yAxis = numAxis(vals.length ? Math.min(...vals) : 0, vals.length ? Math.max(...vals) : 1, plotH, 0, yOpts(g, { log: false, zero: false }));
   const band = (plotW - g.fontSize * 4.5) / 3;
   const xAxis = { kind: 'cat' as const, labels: [...G.map((x, k) => ({ text: x.name, x: (k + 0.5) * band })), ...(md ? [{ text: `${G[1].name} − ${G[0].name}`, x: 2.5 * band }] : [])] };
   return { G, pairs, md, mA, band, how, xAxis, yAxis, legend: [] as LegendItem[], L: frameLayout(g, yAxis, xAxis, []) };
