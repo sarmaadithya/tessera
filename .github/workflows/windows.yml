@@ -21,9 +21,18 @@ jobs:
           Invoke-WebRequest "$b/latest.yml" -OutFile latest.yml
           $v = (Select-String -Path latest.yml -Pattern '^version: (\S+)').Matches[0].Groups[1].Value
           Invoke-WebRequest "$b/Tessera-Setup-$v.exe" -OutFile old.exe
-          Start-Process .\old.exe -ArgumentList '/S', "/D=$env:RUNNER_TEMP\old" -Wait
+          7z x old.exe -oinst -y | Out-Null
+          7z x (Get-ChildItem inst -Recurse -Filter 'app-64.7z').FullName "-o$env:RUNNER_TEMP\old" -y | Out-Null
           Get-ChildItem "$env:RUNNER_TEMP\old"
           Copy-Item "$env:RUNNER_TEMP\old\resources\R" build\R-win -Recurse
+      - name: The installer itself
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $p = Start-Process .\old.exe -ArgumentList '/S' -Wait -PassThru; "exit $($p.ExitCode)"
+          Start-Sleep 5; Get-ChildItem "$env:LOCALAPPDATA\Programs", 'C:\Program Files\Tessera' -ErrorAction SilentlyContinue | Select-Object FullName
+          Get-ItemProperty 'HKCU:\Software\Classes\.tessera' -ErrorAction SilentlyContinue
+          Get-ChildItem "$([Environment]::GetFolderPath('Desktop'))\*.lnk", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\*.lnk" -ErrorAction SilentlyContinue | Select-Object FullName
       - run: npm run build
       - run: npx electron-builder --win dir --x64 --publish never
       - shell: pwsh
