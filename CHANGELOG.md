@@ -2,6 +2,21 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+**Clicking on the graph**
+
+- One click on a title, an axis title or the name of a group or row opens it for typing. A click on the line, the ticks or the numbers selects the axis. What you point at lights up.
+- Rows (such as days or treatments) can be renamed on the graph, and so can the names on heat maps and the title of a pie chart.
+- Clicking an axis, a title or a bracket opens its own settings in the Format panel, instead of always the first tab.
+- A point can be clicked where an error bar lies over it.
+
+**Menus**
+
+- A submenu stays open while you move towards it.
+- The arrow keys, Enter and the first letter of an item work in menus.
+- The arrow beside the significance symbol is easier to hit.
+
 ## [1.3.2]
 
 **New**

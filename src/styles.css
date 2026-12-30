@@ -714,7 +714,7 @@ kbd { font: 500 10.5px -apple-system, sans-serif; padding: 1px 5px; border-radiu
 .card-mark { position: relative; display: inline-flex; align-items: center; }
 .card-mark .sym { min-width: 24px; height: 20px; padding: 0 6px; border-radius: 6px 0 0 6px; font-weight: 800; font-size: 12px; box-shadow: none; background: rgba(0, 0, 0, 0.05); color: #8e8e93; border: 0.5px solid var(--line); }
 .card-mark .sym.on { background: linear-gradient(180deg, #3d97ff, #0a6fe8); color: #fff; border-color: transparent; }
-.card-mark .sym-more { height: 20px; padding: 0 4px; border-radius: 0 6px 6px 0; box-shadow: none; font-size: 9px; border: 0.5px solid var(--line); border-left: 0; }
+.card-mark .sym-more { height: 20px; min-width: 22px; padding: 0 4px; border-radius: 0 6px 6px 0; box-shadow: none; font-size: 9px; border: 0.5px solid var(--line); border-left: 0; }
 .sym-pick { position: absolute; top: 24px; left: 0; z-index: 5; display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: rgba(252, 252, 255, 0.96); box-shadow: var(--shadow-lg); animation: popIn 0.25s var(--spring) both; }
 .sym-pick button { width: 26px; padding: 2px 0; font-weight: 800; box-shadow: none; }
 .sym-pick button.on { background: var(--accent); color: #fff; }
@@ -1175,7 +1175,7 @@ html[data-theme=dark] .ack-table th { background: #2a2a2e; }
 .ctx-menu { position: fixed; z-index: 1000; min-width: 230px; max-width: 340px; box-sizing: border-box; max-height: calc(100vh - 12px); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border-radius: 10px; background: rgba(250, 250, 252, 0.97); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); border: 0.5px solid rgba(0, 0, 0, 0.14); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.08); font-size: 13px; animation: ctxIn 0.12s ease-out both; user-select: none; }
 @keyframes ctxIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
 .ctx-item { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 18px; border: 0 !important; background: transparent !important; box-shadow: none !important; text-align: left; padding: 4px 10px !important; border-radius: 5px !important; color: var(--ink); white-space: nowrap; }
-.ctx-item:hover:not(:disabled), .ctx-item.active { background: var(--accent) !important; color: #fff; }
+.ctx-item:hover:not(:disabled), .ctx-item:focus-visible, .ctx-item.active { outline: none; background: var(--accent) !important; color: #fff; }
 .ctx-item:hover:not(:disabled) .ctx-short, .ctx-item.active .ctx-arrow, .ctx-item:hover .ctx-arrow { color: rgba(255, 255, 255, 0.85); }
 .ctx-item.danger { color: #d1342b; }
 .ctx-item.danger:hover:not(:disabled) { background: #d1342b !important; color: #fff; }
@@ -1516,3 +1516,10 @@ html.calm[data-theme=dark] .modal-bg, html.calm[data-theme=dark] .cmd-bg { backg
 html[data-theme=dark] .card-x:hover, html[data-theme=dark] .card-x:focus-visible { background: rgba(255, 105, 97, 0.18); color: #ff8a80; }
 .toast-act { margin-left: 12px; padding: 0; border: 0; background: none; box-shadow: none; color: #8ec2ff; font: inherit; font-weight: 600; cursor: pointer; }
 .toast-act:hover { text-decoration: underline; }
+
+/* parts of the graph show what a click will do: text opens for typing, the axis is selected */
+.g-text, .g-text text { cursor: text; }
+.g-text:hover > .g-hit { fill: rgba(47, 124, 246, 0.13); }
+.g-axis:hover:not(:has(.g-text:hover)) > .g-hit { fill: rgba(47, 124, 246, 0.06); }
+/* a point is what you click, also where an error bar lies over it (the space around the bar still selects the bar) */
+.canvas svg [data-bar] line:not([data-point]), .canvas svg [data-bar] path[fill="none"]:not([data-point]) { pointer-events: none; }

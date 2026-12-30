@@ -138,7 +138,7 @@ function columnModel(sheet: Sheet) {
   const style = (name: string) => spec.seriesStyle?.[name] ?? {};
   const stack = d.kind === 'grouped' && spec.type === 'bar' && spec.stack && spec.stack !== 'none' ? spec.stack : null;
   const items: Item[] = [];
-  let labels: { text: string; x: number; edit?: number }[] = [];
+  let labels: { text: string; x: number; edit?: EditTarget['key'] }[] = [];
   let legend: LegendItem[] = [];
   if (d.kind === 'column' || d.kind === 'nested') {
     const names = d.groups;
@@ -169,7 +169,7 @@ function columnModel(sheet: Sheet) {
       const s0 = pre ? summaryFromMean(((d as ColumnData).values[gi]?.[0] ?? null) as number | null, (pre.err[gi] ?? null) as number | null, pre.error, (pre.n[gi] ?? null) as number | null) : summarize(values);
       items.push({ name, color: groupColor(spec.palette, spec.colorOverrides, name, gi), cx: slot(pos) * band, width: band * spec.barWidth, values, s: s0,
         groupIndex: gi, colIndex: gi, rowIndex: 0, shape: st.shape ?? spec.pointShape, size: st.size ?? spec.pointSize, pointCol: st.pointColor, units, unitMeans, rowIds });
-      labels.push({ text: name, x: slot(pos) * band, edit: gi });
+      labels.push({ text: name, x: slot(pos) * band, edit: `group:${gi}` });
     });
   } else {
     const gd = d as GroupedData;
@@ -196,7 +196,7 @@ function columnModel(sheet: Sheet) {
         if (stack) { it.stackBase = below; below += Number.isFinite(s.mean) ? s.mean : 0; }
         items.push(it);
       });
-      labels.push({ text: rname, x: (r + 0.5) * outer });
+      labels.push({ text: rname, x: (r + 0.5) * outer, edit: `row:${r}` });
     });
     legend = vis.map((c) => { const col = groupColor(spec.palette, spec.colorOverrides, gd.cols[c], c); return { index: c, name: gd.cols[c], color: col, kind: spec.type === 'bar' ? 'rect' : 'point', noLine: true, fill: style(gd.cols[c]).pointColor ?? groupedDotFill(spec, col), shape: style(gd.cols[c]).shape ?? spec.pointShape }; });
   }

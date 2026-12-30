@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMenuClose } from './menuClose';
 import { createPortal } from 'react-dom';
 import { openContextMenu, key, type MenuItem } from './ContextMenu';
-import { seriesNames } from '../model/extract';
+import { renameRow, seriesNames } from '../model/extract';
+import { applyTableChange } from '../model/tableChange';
+import { editAt } from '../graph/frame';
 import { groupColor, paletteColors } from '../palettes';
 import { journalStyle, undoJournalStyle } from './FormatPanel';
 import { Splitter, resizer, useStoredSize } from './Splitter';
@@ -140,8 +142,10 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   const select = (s: Selection) => { setSelection(s); selRef.current = s; if (s && !quiet.current && !inspector) { window.clearTimeout(opening.current); opening.current = window.setTimeout(() => setInspector(true), 280); } };
   const commitEdit = (value: string) => {
     if (!editing) return;
-    if (value === editing.value) { setEditing(null); return; }
-    if (editing.key.startsWith('group:')) onRenameGroup(Number(editing.key.split(':')[1]), value);
+    const named = editing.key.startsWith('group:') || editing.key.startsWith('row:');
+    if (value === editing.value || (named && !value.trim())) { setEditing(null); return; } // a group or a row keeps a name
+    if (editing.key.startsWith('row:')) onSheet?.(applyTableChange(sheet, renameRow(sheet.data, Number(editing.key.slice(4)), value)));
+    else if (editing.key.startsWith('group:')) onRenameGroup(Number(editing.key.split(':')[1]), value);
     else if (editing.key.startsWith('note:')) { const id = editing.key.slice(5); onGraph({ ...sheet.graph, notes: (sheet.graph.notes ?? []).flatMap((n) => (n.id !== id ? [n] : value.trim() ? [{ ...n, text: value }] : [])) }); }
     else onGraph({ ...sheet.graph, [editing.key]: value });
     setEditing(null);
@@ -274,20 +278,24 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
       items = setFirstBar ? [...setPartBar, 'sep', ...barPart, 'sep', ...short] : [...barPart, 'sep', ...setPartBar, 'sep', ...short];
     } else {
       // axes, titles, legend, significance marks: let the part select itself, then offer what fits it
-      t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY }));
+      // (a text would open for typing with a click, so it is looked up instead)
+      const text = t.closest('[data-edit]'), tk = text?.getAttribute('data-edit') as EditTarget['key'] | undefined;
+      if (tk) select(tk === 'title' ? { kind: 'title' } : { kind: tk === 'yTitle' || tk === 'y2Title' ? 'yaxis' : 'xaxis' });
+      else t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY }));
       const s = selRef.current;
       if (s?.kind === 'xaxis' || s?.kind === 'yaxis') {
         const y = s.kind === 'yaxis';
         items = [
           { heading: y ? 'Y axis' : 'X axis' },
           { label: 'Format axis…', onClick: () => open(s) },
-          { label: 'Edit axis title', onClick: () => { const el = canvasRef.current?.querySelector('.paper svg'); const r = (t as Element).getBoundingClientRect?.() ?? el!.getBoundingClientRect(); setEditing({ key: y ? 'yTitle' : 'xTitle', x: r.left, y: r.top, w: 220, value: y ? g.yTitle : g.xTitle }); } },
+          ...(text && tk && /^(row|group):/.test(tk) ? [{ label: `Rename “${text.textContent}”`, onClick: () => { const [w, k] = tk.split(':'); setEditing(editAt(text.querySelector('text')!, tk, (w === 'group' ? seriesNames(sheet.data) : 'rows' in sheet.data && Array.isArray(sheet.data.rows) ? sheet.data.rows as string[] : [])[Number(k)] ?? '')); } }] : []),
+          { label: 'Edit axis title', onClick: () => { const k = tk === 'y2Title' ? tk : y ? 'yTitle' : 'xTitle'; setEditing(editAt(canvasRef.current?.querySelector(`.paper svg [data-edit="${k}"] text`) ?? t, k, g[k] ?? '')); } },
           ...(y ? [{ label: 'Automatic range', disabled: g.yMin === null && g.yMax === null, onClick: () => onGraph({ ...g, yMin: null, yMax: null, yTick: null }) }] : []),
           ...(!y && 'xLabelAngle' in g ? [{ label: 'Angle of labels', submenu: ([0, 45, 90] as const).map((a) => ({ label: `${a}°`, checked: g.xLabelAngle === a, onClick: () => onGraph({ ...g, xLabelAngle: a }) })) }] : []),
           'sep', ...common
         ];
       } else if (s?.kind === 'title') {
-        items = [{ heading: 'Title' }, { label: 'Edit title', onClick: () => { const r = t.getBoundingClientRect(); setEditing({ key: 'title', x: r.left, y: r.top, w: Math.max(200, r.width + 40), value: g.title }); } }, { label: 'Remove title', danger: true, onClick: () => onGraph({ ...g, title: '' }) }, 'sep', ...common];
+        items = [{ heading: 'Title' }, { label: 'Edit title', onClick: () => setEditing(editAt(t, 'title', g.title)) }, { label: 'Remove title', danger: true, onClick: () => onGraph({ ...g, title: '' }) }, 'sep', ...common];
       } else if (s?.kind === 'legend' || (s?.kind === 'group' && t.closest('[data-legend]'))) {
         items = [{ heading: 'Legend' }, { label: 'Format legend…', onClick: () => open({ kind: 'legend' }) }, { label: 'Hide legend', onClick: () => onGraph({ ...g, showLegend: false }) }, ...(s.kind === 'group' ? ['sep' as const, { heading: `Data set: ${names[s.index]}` }, ...dataSetItems(s.index)] : []), 'sep', ...common];
       } else if (s?.kind === 'group') {
@@ -459,7 +467,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
           </section>
         )}
         {editing && createPortal(
-          <input ref={inputRef} className="inline-edit" style={{ left: editing.x - 10, top: editing.y - 4, width: editing.w }} defaultValue={editing.value} autoFocus
+          <input ref={inputRef} className="inline-edit" style={{ left: editing.x - 10, top: editing.y - 4, width: editing.w }} defaultValue={editing.value} autoFocus onFocus={(e) => e.currentTarget.select()}
             onBlur={(e) => commitEdit(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') commitEdit(e.currentTarget.value); if (e.key === 'Escape') setEditing(null); }} />, document.body)}
       </div>

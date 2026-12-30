@@ -1,5 +1,5 @@
 // Shared axes, titles and legend for XY, survival and contingency graphs.
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type SVGProps } from 'react';
 import { scaleLinear, scaleLog } from 'd3-scale';
 import type { GraphSpec, PointShape, Selection } from '../types';
 import { darken, isLight as isLightHex } from '../palettes';
@@ -13,10 +13,31 @@ export function titleAttrs(spec: GraphSpec, which: 'x' | 'y' | 'title', base: nu
   return { fontFamily: t.family ? `${t.family}, ${spec.fontFamily}` : undefined, fontWeight: t.bold === undefined ? weight : t.bold ? 700 : 400, fontStyle: t.italic ? 'italic' : undefined, fontSize: (which === 'title' ? base * 1.3 : base) * (t.scale ?? 1) };
 }
 
+/** Where the typing field goes for a text on the graph: over the text itself, also when it is turned on its side. */
+export function editAt(el: Element, key: EditTarget['key'], value: string): EditTarget {
+  const r = el.getBoundingClientRect(), w = Math.max(140, r.width + 40);
+  return { key, value, w, x: Math.max(18, Math.min(r.left, window.innerWidth - w - 8)), y: r.height > r.width * 1.5 ? r.top + r.height / 2 - 12 : Math.min(r.top, window.innerHeight - 44) };
+}
+let downAt = { x: 0, y: 0 };
+type TextProps = SVGProps<SVGTextElement>;
+/** A text of the graph that opens for typing with one click. The place to click is a little larger than the text, and lights up. */
+export function EditText({ k, fs: base, value, lines, onEdit, onPick, children, ...t }: { k: EditTarget['key']; /** size of the text around it, used when the text has none of its own */ fs: number; value: string; lines?: string[]; onEdit?: (t: EditTarget) => void; onPick?: () => void } & Omit<TextProps, 'onClick'>) {
+  const text = <text {...t}>{children ?? value}</text>;
+  if (!onEdit) return text;
+  const fs = Number(t.fontSize ?? base), all = lines ?? [value], w = Math.max(fs, ...all.map((l) => textW(l, fs))) * (Number(t.fontWeight) >= 600 ? 1.08 : 1) + 10, h = fs * 1.2 * all.length + 3;
+  const x = Number(t.x ?? 0) - (t.textAnchor === 'end' ? w - 5 : t.textAnchor === 'middle' ? w / 2 : 5), y = Number(t.y ?? 0) + (parseFloat(String(t.dy ?? 0)) || 0) * fs - fs * 0.92; // ends where the letters begin, so the tick above a name stays the axis's
+  return (
+    <g className="g-text" data-edit={k} onPointerDown={(e) => { downAt = { x: e.clientX, y: e.clientY }; }}
+      onClick={(e) => { e.stopPropagation(); if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 4) return; onPick?.(); onEdit(editAt(e.currentTarget.querySelector('text')!, k, value)); }}>
+      <rect className="g-hit" transform={t.transform} x={x} y={y} width={w} height={h} rx={3} fill="transparent" />{text}
+    </g>
+  );
+}
+
 export const INK = '#111111';
 const textW = (s: string, fs: number) => s.length * fs * 0.56;
 
-export interface EditTarget { key: 'title' | 'xTitle' | 'yTitle' | 'y2Title' | `group:${number}` | `note:${string}`; x: number; y: number; w: number; value: string }
+export interface EditTarget { key: 'title' | 'xTitle' | 'yTitle' | 'y2Title' | `group:${number}` | `row:${number}` | `note:${string}`; x: number; y: number; w: number; value: string }
 
 const SUP: Record<string, string> = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
 export const pow10Label = (e: number) => '10' + String(e).split('').map((c) => SUP[c] ?? c).join('');
@@ -32,7 +53,7 @@ export interface NumAxis {
   /** axis break: the pixel band (in range units) that is cut out */
   brk?: { p0: number; p1: number };
 }
-export interface CatAxis { kind: 'cat'; labels: { text: string; x: number; edit?: number }[] }
+export interface CatAxis { kind: 'cat'; labels: { text: string; x: number; edit?: EditTarget['key'] }[] }
 export type XAxis = NumAxis | CatAxis;
 
 /** Builds a numeric axis (linear or log10) over [lo, hi] mapped to [r0, r1]. */
@@ -293,19 +314,15 @@ function VFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
   const interactive = !forExport && !!onSelect;
   const sel = (s: Selection) => (e: React.MouseEvent) => { e.stopPropagation(); onSelect?.(s); };
   const isSel = (s: Selection) => !forExport && selection && s && selection.kind === s.kind && (s.kind !== 'group' || (selection.kind === 'group' && selection.index === s.index));
-  const edit = (key: EditTarget['key'], value: string) => (e: React.MouseEvent) => {
-    if (!onEdit) return;
-    e.stopPropagation();
-    const r = (e.currentTarget as SVGGraphicsElement).getBoundingClientRect();
-    onEdit({ key, x: r.left, y: r.top, w: Math.max(140, r.width + 40), value });
-  };
+  const onText = interactive ? onEdit : undefined;
+  const clear = () => onSelect?.(null);
   const titleWeight = spec.boldTitles ? 700 : 400;
   const yAxisX = -off;
   const xAxisY = plotH + off;
   const xLabelY = xAxisY + tickLen + 4;
   const [y0, y1] = yAxis.domain;
   const xLine = xAxis.kind === 'num' ? [xAxis.scale(xAxis.domain[0]), xAxis.scale(xAxis.domain[1])] : [0, plotW];
-  let xTicks: { x: number; text: string; edit?: number; lines?: string[] }[] = xAxis.kind === 'num' ? xAxis.ticks.map((t) => ({ x: xAxis.scale(t), text: xAxis.fmt(t) })) : xAxis.labels.map((l, i) => ({ ...l, lines: L.xLines[i] }));
+  let xTicks: { x: number; text: string; edit?: EditTarget['key']; lines?: string[] }[] = xAxis.kind === 'num' ? xAxis.ticks.map((t) => ({ x: xAxis.scale(t), text: xAxis.fmt(t) })) : xAxis.labels.map((l, i) => ({ ...l, lines: L.xLines[i] }));
   // numeric tick labels that would overlap: keep every 2nd (or 3rd…) label
   if (xAxis.kind === 'num' && L.xAngle === 0 && xTicks.length > 2) {
     const gap = Math.abs(xTicks[1].x - xTicks[0].x);
@@ -322,8 +339,7 @@ function VFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
       <rect x={0} y={0} width={L.size.width} height={L.size.height} fill="#ffffff" />
       <Shift pad={L.pad}>
       {spec.title && (
-        <text x={L.left + plotW / 2} y={fs * 1.3} textAnchor="middle" {...titleAttrs(spec, 'title', fs, titleWeight)}
-          onClick={interactive ? sel({ kind: 'title' }) : undefined} onDoubleClick={edit('title', spec.title)}>{spec.title}</text>
+        <EditText fs={fs} k="title" value={spec.title} onEdit={onText} onPick={() => onSelect?.({ kind: 'title' })} x={L.left + plotW / 2} y={fs * 1.3} textAnchor="middle" {...titleAttrs(spec, 'title', fs, titleWeight)} />
       )}
       <g transform={`translate(${L.left},${L.top})`}>
         {spec.grid !== 'none' && (
@@ -333,8 +349,8 @@ function VFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
           </g>
         )}
         {spec.frame && <rect x={0} y={0} width={plotW} height={plotH} fill="none" stroke={AX} strokeWidth={lw} />}
-        <g onClick={interactive ? sel({ kind: 'yaxis' }) : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
-          {interactive && <rect x={yAxisX - L.left + fs * 1.6} y={-6} width={L.left - fs * 1.6 + 4} height={plotH + 12} fill={isSel({ kind: 'yaxis' }) ? 'rgba(47,124,246,0.08)' : 'transparent'} />}
+        <g className={interactive ? 'g-axis' : undefined} data-axis={interactive ? 'yaxis' : undefined} onClick={interactive ? sel({ kind: 'yaxis' }) : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
+          {interactive && <rect className="g-hit" x={yAxisX - L.left + fs * 1.6} y={-6} width={L.left - fs * 1.6 + 4} height={plotH + 12} fill={isSel({ kind: 'yaxis' }) ? 'rgba(47,124,246,0.08)' : 'transparent'} />}
           {yAxis.brk
             ? <>
                 <line x1={yAxisX} x2={yAxisX} y1={yAxis.scale(y0)} y2={yAxis.brk.p1} stroke={AX} strokeWidth={lw} strokeLinecap="square" />
@@ -351,21 +367,20 @@ function VFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
           ))}
         </g>
         {spec.yTitle && (
-          <text transform={`translate(${-(L.left - fs * 0.9)},${plotH / 2}) rotate(-90)`} textAnchor="middle" {...titleAttrs(spec, 'y', fs, titleWeight)} fill={INK}
-            onClick={interactive ? sel({ kind: 'yaxis' }) : undefined} onDoubleClick={edit('yTitle', spec.yTitle)}>{spec.yTitle}</text>
+          <EditText fs={fs} k="yTitle" value={spec.yTitle} onEdit={onText} onPick={clear} transform={`translate(${-(L.left - fs * 0.9)},${plotH / 2}) rotate(-90)`} textAnchor="middle" {...titleAttrs(spec, 'y', fs, titleWeight)} fill={INK} />
         )}
-        <g onClick={interactive ? sel({ kind: 'xaxis' }) : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
-          {interactive && <rect x={-4} y={xAxisY - 4} width={plotW + 8} height={L.bottom - (spec.xTitle ? fs * 1.6 : 0)} fill={isSel({ kind: 'xaxis' }) ? 'rgba(47,124,246,0.08)' : 'transparent'} />}
+        <g className={interactive ? 'g-axis' : undefined} data-axis={interactive ? 'xaxis' : undefined} onClick={interactive ? sel({ kind: 'xaxis' }) : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
+          {interactive && <rect className="g-hit" x={-4} y={xAxisY - 4} width={plotW + 8} height={L.bottom - (spec.xTitle ? fs * 1.6 : 0)} fill={isSel({ kind: 'xaxis' }) ? 'rgba(47,124,246,0.08)' : 'transparent'} />}
           <line x1={spec.axisStyle === 'offset' ? xLine[0] : yAxisX} x2={xLine[1]} y1={xAxisY} y2={xAxisY} stroke={AX} strokeWidth={lw} strokeLinecap="square" />
           {xAxis.kind === 'num' && xAxis.minor.map((t) => <line key={`m${t}`} x1={xAxis.scale(t)} x2={xAxis.scale(t)} y1={xAxisY} y2={xAxisY + tickLen * 0.55} stroke={AX} strokeWidth={lw * 0.8} />)}
           {xTicks.map((l, i) => (
             <g key={i}>
               <line x1={l.x} x2={l.x} y1={xAxisY} y2={xAxisY + tickLen} stroke={AX} strokeWidth={lw} />
               {L.xAngle === 0
-                ? <text x={l.x} y={xLabelY} dy="0.9em" textAnchor="middle" fill={INK} onDoubleClick={l.edit !== undefined ? edit(`group:${l.edit}`, l.text) : undefined}>
+                ? <EditText fs={fs} k={l.edit!} value={l.text} lines={l.lines} onEdit={l.edit ? onText : undefined} onPick={clear} x={l.x} y={xLabelY} dy="0.9em" textAnchor="middle" fill={INK}>
                     {l.lines && l.lines.length > 1 ? l.lines.map((ln, k) => <tspan key={k} x={l.x} dy={k === 0 ? '0.9em' : '1.2em'}>{ln}</tspan>) : l.text}
-                  </text>
-                : <text transform={`translate(${l.x},${xLabelY + 2}) rotate(-${L.xAngle})`} textAnchor="end" dy="0.6em" fill={INK} onDoubleClick={l.edit !== undefined ? edit(`group:${l.edit}`, l.text) : undefined}>{l.text}</text>}
+                  </EditText>
+                : <EditText fs={fs} k={l.edit!} value={l.text} onEdit={l.edit ? onText : undefined} onPick={clear} transform={`translate(${l.x},${xLabelY + 2}) rotate(-${L.xAngle})`} textAnchor="end" dy="0.6em" fill={INK} />}
             </g>
           ))}
           {xAxis.kind === 'cat' && (spec.xRows ?? []).map((row, k) => {
@@ -379,8 +394,7 @@ function VFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
           })}
         </g>
         {spec.xTitle && (
-          <text x={plotW / 2} y={plotH + L.bottom - fs * 0.6} textAnchor="middle" {...titleAttrs(spec, 'x', fs, titleWeight)} fill={INK}
-            onClick={interactive ? sel({ kind: 'xaxis' }) : undefined} onDoubleClick={edit('xTitle', spec.xTitle)}>{spec.xTitle}</text>
+          <EditText fs={fs} k="xTitle" value={spec.xTitle} onEdit={onText} onPick={clear} x={plotW / 2} y={plotH + L.bottom - fs * 0.6} textAnchor="middle" {...titleAttrs(spec, 'x', fs, titleWeight)} fill={INK} />
         )}
         {yAxis2 && (() => {
           const x2 = plotW + off;
@@ -391,8 +405,7 @@ function VFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
               <line x1={x2} x2={x2} y1={yAxis2.scale(a0)} y2={yAxis2.scale(a1)} stroke={AX} strokeWidth={lw} strokeLinecap="square" />
               {yAxis2.ticks.map((t) => <g key={t}><line x1={x2} x2={x2 + tickLen} y1={yAxis2.scale(t)} y2={yAxis2.scale(t)} stroke={AX} strokeWidth={lw} />
                 <text x={x2 + tickLen + 4} y={yAxis2.scale(t)} dy="0.34em" textAnchor="start" fill={INK}>{yAxis2.fmt(t)}</text></g>)}
-              {spec.y2Title && <text transform={`translate(${x2 + tickLen + 9 + labW + fs * 0.7},${plotH / 2}) rotate(90)`} textAnchor="middle" fontWeight={titleWeight} fill={INK}
-                onDoubleClick={edit('y2Title', spec.y2Title)}>{spec.y2Title}</text>}
+              {spec.y2Title && <EditText fs={fs} k="y2Title" value={spec.y2Title} onEdit={onText} onPick={clear} transform={`translate(${x2 + tickLen + 9 + labW + fs * 0.7},${plotH / 2}) rotate(90)`} textAnchor="middle" fontWeight={titleWeight} fill={INK} />}
             </g>
           );
         })()}
@@ -411,12 +424,8 @@ function HFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
   const lw = spec.lineWidth;
   const interactive = !forExport && !!onSelect;
   const sel = (s: Selection) => (e: React.MouseEvent) => { e.stopPropagation(); onSelect?.(s); };
-  const edit = (key: EditTarget['key'], value: string) => (e: React.MouseEvent) => {
-    if (!onEdit) return;
-    e.stopPropagation();
-    const r = (e.currentTarget as SVGGraphicsElement).getBoundingClientRect();
-    onEdit({ key, x: r.left, y: r.top, w: Math.max(140, r.width + 40), value });
-  };
+  const onText = interactive ? onEdit : undefined;
+  const clear = () => onSelect?.(null);
   const titleWeight = spec.boldTitles ? 700 : 400;
   const AX = spec.axisColor || INK;
   const vx = (v: number) => valLen - yAxis.scale(v); // value → x
@@ -428,12 +437,12 @@ function HFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
       fontFamily={spec.fontFamily} fontSize={fs} onClick={interactive ? () => onSelect?.(null) : undefined} style={{ background: '#fff', display: 'block', ...(interactive ? { overflow: 'visible' } : {}) }}>
       <rect x={0} y={0} width={L.size.width} height={L.size.height} fill="#ffffff" />
       <Shift pad={L.pad}>
-      {spec.title && <text x={L.left + valLen / 2} y={fs * 1.3} textAnchor="middle" {...titleAttrs(spec, 'title', fs, titleWeight)} onClick={interactive ? sel({ kind: 'title' }) : undefined} onDoubleClick={edit('title', spec.title)}>{spec.title}</text>}
+      {spec.title && <EditText fs={fs} k="title" value={spec.title} onEdit={onText} onPick={() => onSelect?.({ kind: 'title' })} x={L.left + valLen / 2} y={fs * 1.3} textAnchor="middle" {...titleAttrs(spec, 'title', fs, titleWeight)} />}
       <g transform={`translate(${L.left},${L.top})`}>
         {spec.grid !== 'none' && <g stroke="#dedede" strokeWidth={0.8}>{yAxis.ticks.map((t) => <line key={`g${t}`} x1={vx(t)} x2={vx(t)} y1={0} y2={catLen} />)}</g>}
         {spec.frame && <rect x={0} y={0} width={valLen} height={catLen} fill="none" stroke={AX} strokeWidth={lw} />}
-        <g onClick={interactive ? sel({ kind: 'yaxis' }) : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
-          {interactive && <rect x={-6} y={axisY - 4} width={valLen + 12} height={L.bottom - (spec.yTitle ? fs * 1.6 : 0)} fill="transparent" />}
+        <g className={interactive ? 'g-axis' : undefined} data-axis={interactive ? 'yaxis' : undefined} onClick={interactive ? sel({ kind: 'yaxis' }) : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
+          {interactive && <rect className="g-hit" x={-6} y={axisY - 4} width={valLen + 12} height={L.bottom - (spec.yTitle ? fs * 1.6 : 0)} fill="transparent" />}
           {yAxis.brk
             ? <>
                 <line x1={vx(y0)} x2={valLen - yAxis.brk.p1} y1={axisY} y2={axisY} stroke={AX} strokeWidth={lw} />
@@ -444,13 +453,14 @@ function HFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
           {yAxis.ticks.map((t) => <g key={t}><line x1={vx(t)} x2={vx(t)} y1={axisY} y2={axisY + tickLen} stroke={AX} strokeWidth={lw} />
             <text x={vx(t)} y={axisY + tickLen + 4} dy="0.9em" textAnchor="middle" fill={INK}>{yAxis.fmt(t)}</text></g>)}
         </g>
-        {spec.yTitle && <text x={valLen / 2} y={catLen + L.bottom - fs * 0.6} textAnchor="middle" {...titleAttrs(spec, 'y', fs, titleWeight)} fill={INK} onClick={interactive ? sel({ kind: 'yaxis' }) : undefined} onDoubleClick={edit('yTitle', spec.yTitle)}>{spec.yTitle}</text>}
-        <g onClick={interactive ? sel({ kind: 'xaxis' }) : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
+        {spec.yTitle && <EditText fs={fs} k="yTitle" value={spec.yTitle} onEdit={onText} onPick={clear} x={valLen / 2} y={catLen + L.bottom - fs * 0.6} textAnchor="middle" {...titleAttrs(spec, 'y', fs, titleWeight)} fill={INK} />}
+        <g className={interactive ? 'g-axis' : undefined} data-axis={interactive ? 'xaxis' : undefined} onClick={interactive ? sel({ kind: 'xaxis' }) : undefined} style={interactive ? { cursor: 'pointer' } : undefined}>
+          {interactive && <rect className="g-hit" x={fs * 1.6 - L.left} y={-6} width={L.left - fs * 1.6 - off + 6} height={catLen + 12} fill="transparent" />}
           <line x1={-off} x2={-off} y1={spec.axisStyle === 'offset' ? 0 : 0} y2={catLen + (spec.axisStyle === 'offset' ? 0 : off)} stroke={AX} strokeWidth={lw} strokeLinecap="square" />
           {cats.map((l, i) => <g key={i}><line x1={-off - tickLen} x2={-off} y1={l.x} y2={l.x} stroke={AX} strokeWidth={lw} />
-            <text x={-off - tickLen - 4} y={l.x} dy="0.34em" textAnchor="end" fill={INK} onDoubleClick={l.edit !== undefined ? edit(`group:${l.edit}`, l.text) : undefined}>{l.text}</text></g>)}
+            <EditText fs={fs} k={l.edit!} value={l.text} onEdit={l.edit ? onText : undefined} onPick={clear} x={-off - tickLen - 4} y={l.x} dy="0.34em" textAnchor="end" fill={INK} /></g>)}
         </g>
-        {spec.xTitle && <text transform={`translate(${-(L.left - fs * 0.9)},${catLen / 2}) rotate(-90)`} textAnchor="middle" {...titleAttrs(spec, 'x', fs, titleWeight)} fill={INK} onClick={interactive ? sel({ kind: 'xaxis' }) : undefined} onDoubleClick={edit('xTitle', spec.xTitle)}>{spec.xTitle}</text>}
+        {spec.xTitle && <EditText fs={fs} k="xTitle" value={spec.xTitle} onEdit={onText} onPick={clear} transform={`translate(${-(L.left - fs * 0.9)},${catLen / 2}) rotate(-90)`} textAnchor="middle" {...titleAttrs(spec, 'x', fs, titleWeight)} fill={INK} />}
         <g transform={`matrix(0,1,-1,0,${valLen},0)`}>{children}</g>
         {spec.showLegend && legend.length > 0 && <Legend spec={spec} legend={legend} L={L} plotW={valLen} plotH={catLen} interactive={interactive} sel={sel} isSel={(q) => !!selection && JSON.stringify(selection) === JSON.stringify(q)} onNoteMove={onNoteMove} />}
       </g>

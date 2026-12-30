@@ -1,7 +1,7 @@
 // Heat map of a grouped table: one cell per row × column, coloured by the mean.
 import type { GroupedData, Selection, Sheet } from '../types';
 import { summarize, clean } from '../model/stats';
-import { INK, Notes, roomFor, Shift, PX_PER_CM, type EditTarget } from './frame';
+import { EditText, INK, Notes, roomFor, Shift, PX_PER_CM, type EditTarget } from './frame';
 
 const RAMPS: Record<string, string[]> = {
   viridis: ['#440154', '#414487', '#2a788e', '#22a884', '#7ad151', '#fde725'],
@@ -49,18 +49,14 @@ export function HeatmapGraph({ sheet, selection, onSelect, onEdit, forExport, zo
   const pal = g.heatPalette ?? 'viridis';
   const cw = plotW / Math.max(1, d.cols.length), ch = plotH / Math.max(1, d.rows.length);
   const interactive = !forExport && !!onSelect;
-  const edit = (key: EditTarget['key'], value: string) => (e: React.MouseEvent) => {
-    if (!onEdit) return; e.stopPropagation();
-    const r = (e.currentTarget as SVGGraphicsElement).getBoundingClientRect();
-    onEdit({ key, x: r.left, y: r.top, w: Math.max(140, r.width + 40), value });
-  };
+  const onText = interactive ? onEdit : undefined;
   const steps = 5;
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={L.size.width * zoom} height={L.size.height * zoom} viewBox={`0 0 ${L.size.width} ${L.size.height}`} fontFamily={g.fontFamily} fontSize={fs}
       onClick={interactive ? () => onSelect?.(null) : undefined} style={{ background: '#fff', display: 'block' }}>
       <rect width={L.size.width} height={L.size.height} fill="#fff" />
       <Shift pad={L.pad}>
-      {g.title && <text x={L.left + plotW / 2} y={fs * 1.3} textAnchor="middle" fontSize={fs * 1.3} fontWeight={g.boldTitles ? 700 : 400} onDoubleClick={edit('title', g.title)}>{g.title}</text>}
+      {g.title && <EditText fs={fs} k="title" value={g.title} onEdit={onText} onPick={() => onSelect?.({ kind: 'title' })} x={L.left + plotW / 2} y={fs * 1.3} textAnchor="middle" fontSize={fs * 1.3} fontWeight={g.boldTitles ? 700 : 400} />}
       <g transform={`translate(${L.left},${L.top})`}>
         {vals.map((row, r) => row.map((v, c) => {
           const col = v === null ? '#eeeeee' : ramp(pal, (v - lo) / (hi - lo));
@@ -71,16 +67,16 @@ export function HeatmapGraph({ sheet, selection, onSelect, onEdit, forExport, zo
             </g>
           );
         }))}
-        {d.rows.map((r, i) => <text key={r + i} x={-6} y={i * ch + ch / 2} dy="0.34em" textAnchor="end" fill={INK}>{r}</text>)}
+        {d.rows.map((r, i) => <EditText key={r + i} fs={fs} k={`row:${i}`} value={r} onEdit={onText} onPick={() => onSelect?.(null)} x={-6} y={i * ch + ch / 2} dy="0.34em" textAnchor="end" fill={INK} />)}
         {d.cols.map((c, i) => L.angled
-          ? <text key={c + i} transform={`translate(${i * cw + cw / 2},${plotH + 6}) rotate(-45)`} textAnchor="end" dy="0.6em" fill={INK}>{c}</text>
-          : <text key={c + i} x={i * cw + cw / 2} y={plotH + 6} dy="0.9em" textAnchor="middle" fill={INK}>{c}</text>)}
-        {g.xTitle && <text transform={`translate(${-(L.left - fs * 0.9)},${plotH / 2}) rotate(-90)`} textAnchor="middle" fill={INK} onDoubleClick={edit('xTitle', g.xTitle)}>{g.xTitle}</text>}
+          ? <EditText key={c + i} fs={fs} k={`group:${i}`} value={c} onEdit={onText} onPick={() => onSelect?.(null)} transform={`translate(${i * cw + cw / 2},${plotH + 6}) rotate(-45)`} textAnchor="end" dy="0.6em" fill={INK} />
+          : <EditText key={c + i} fs={fs} k={`group:${i}`} value={c} onEdit={onText} onPick={() => onSelect?.(null)} x={i * cw + cw / 2} y={plotH + 6} dy="0.9em" textAnchor="middle" fill={INK} />)}
+        {g.xTitle && <EditText fs={fs} k="xTitle" value={g.xTitle} onEdit={onText} onPick={() => onSelect?.(null)} transform={`translate(${-(L.left - fs * 0.9)},${plotH / 2}) rotate(-90)`} textAnchor="middle" fill={INK} />}
         <defs><linearGradient id={`hm-${sheet.id}`} x1="0" y1="1" x2="0" y2="0">{Array.from({ length: 11 }, (_, k) => <stop key={k} offset={k / 10} stopColor={ramp(pal, k / 10)} />)}</linearGradient></defs>
         <g transform={`translate(${plotW + 18},0)`}>
           <rect width={14} height={plotH} fill={`url(#hm-${sheet.id})`} stroke={INK} strokeWidth={0.5} />
           {Array.from({ length: steps }, (_, k) => { const t = k / (steps - 1); const v = lo + t * (hi - lo); return <g key={k}><line x1={14} x2={18} y1={plotH * (1 - t)} y2={plotH * (1 - t)} stroke={INK} /><text x={21} y={plotH * (1 - t)} dy="0.34em" fontSize={fs * 0.8} fill={INK}>{Number(v.toPrecision(3))}</text></g>; })}
-          {g.yTitle && <text transform={`translate(${21 + fs * 3.4},${plotH / 2}) rotate(90)`} textAnchor="middle" fill={INK} onDoubleClick={edit('yTitle', g.yTitle)}>{g.yTitle}</text>}
+          {g.yTitle && <EditText fs={fs} k="yTitle" value={g.yTitle} onEdit={onText} onPick={() => onSelect?.(null)} transform={`translate(${21 + fs * 3.4},${plotH / 2}) rotate(90)`} textAnchor="middle" fill={INK} />}
         </g>
       </g>
       <Notes spec={g} W={L.base.width} H={L.base.height} interactive={interactive} selection={selection} onSelect={onSelect} onEdit={onEdit} onNoteMove={onNoteMove} />

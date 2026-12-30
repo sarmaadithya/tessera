@@ -1,5 +1,5 @@
 // Format panel: graph, data sets, axes and text, as tabs beside the graph.
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, useEffect, useRef } from 'react';
 import type { BarOverride, FillPattern, GraphMark, GraphNote, GraphSpec, PointShape, Selection, Sheet } from '../types';
 import { columnGeometry, columnWidthFrom, columnWidthPx, FillPatternDef, hasMeanLine } from '../graph/GraphSVG';
 import { ALL_SHAPES, Marker } from '../graph/frame';
@@ -88,6 +88,20 @@ function LegendPlace({ g, set }: { g: GraphSpec; set: <K extends keyof GraphSpec
 
 export default function FormatPanel({ sheet, selection, onChange, onRenameGroup, onSelect, onOpenGallery, onSheet }: Props) {
   const [tab, setTab] = useState<'graph' | 'sets' | 'axes' | 'text'>('graph');
+  // the panel goes to the settings of the part that was clicked
+  const panel = useRef<HTMLDivElement>(null), picked = selection?.kind;
+  useEffect(() => {
+    const to = picked === 'xaxis' || picked === 'yaxis' ? 'axes' : picked === 'title' ? 'text' : picked === 'sig' || picked === 'group' ? 'graph' : null;
+    if (!to) return;
+    setTab(to);
+    const t = window.setTimeout(() => {
+      const el = panel.current?.querySelector('.fp-section.hl') as HTMLElement | null | undefined; if (!el) return;
+      let box = el.parentElement; while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+      const head = (panel.current?.querySelector('.fp-tabs') as HTMLElement | null)?.offsetHeight ?? 0;
+      if (box && !box.contains(document.querySelector('.canvas'))) { const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(); if (r.top < b.top + head || r.top > b.top + b.height * 0.6) box.scrollTo({ top: box.scrollTop + r.top - b.top - head - 12, behavior: 'smooth' }); }
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [picked]);
   const [editPal, setEditPal] = useState<Palette | 'new' | null>(null);
   const [palGroup, setPalGroup] = useState<'categorical' | 'sequential' | 'user'>('categorical');
   const [, bump] = useState(0);
@@ -119,7 +133,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
   const hasPoints = kind !== 'survival' && kind !== 'contingency' && kind !== 'parts';
 
   return (
-    <div className="format-panel">
+    <div className="format-panel" ref={panel}>
       <div className="fp-tabs">
         {([['graph', 'Appearance'], ['sets', 'Data sets'], ['axes', 'Axes'], ['text', 'Titles & fonts']] as const).map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
@@ -545,7 +559,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
 
       {tab === 'text' && (
         <>
-          <Section title="Titles">
+          <Section title="Titles" highlight={selection?.kind === 'title'}>
             <Row label="Graph title"><input value={g.title} placeholder="(none)" onChange={(e) => set('title', e.target.value)} /></Row>
             {kind !== 'parts' && !matrix && <Row label="Y axis title"><input value={g.yTitle} onChange={(e) => set('yTitle', e.target.value)} /></Row>}
             {kind !== 'parts' && !matrix && <Row label="X axis title"><input value={g.xTitle} placeholder="(none)" onChange={(e) => set('xTitle', e.target.value)} /></Row>}

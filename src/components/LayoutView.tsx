@@ -9,7 +9,7 @@ import { MM, autoLetterOf, letterOf, newItem, presets, type FigureLayout, type L
 import { exportMarkup, saveBinary, exportRCode, setExportRCode, saveScriptsBeside } from '../export';
 import { figureScripts, fileSafe } from '../model/rscript';
 import { colourBlindClashes, fingerprint, graphColours, journalPresets, sourceDataWorkbook } from '../model/figure';
-import { renameSeries, seriesNames } from '../model/extract';
+import { renameRow, renameSeries, seriesNames } from '../model/extract';
 import { ICONS, iconByName } from '../model/icons';
 import { moveOnGraph } from '../model/views';
 import { applyTableChange } from '../model/tableChange';
@@ -434,7 +434,9 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
     if (textEdit && value === textEdit.value) { setTextEdit(null); return; }
     if (textEdit?.key.startsWith('letter:')) { patchItem(textEdit.key.slice(7), { label: value.trim() }); setTextEdit(null); return; }
     if (!textEdit || !editSheet) return;
-    if (textEdit.key.startsWith('group:')) onSheet(editSheet.id, applyTableChange(editSheet, renameSeries(editSheet.data, Number(textEdit.key.split(':')[1]), value)));
+    if (/^(row|group):/.test(textEdit.key) && !value.trim()) { setTextEdit(null); return; } // a group or a row keeps a name
+    if (textEdit.key.startsWith('row:')) onSheet(editSheet.id, applyTableChange(editSheet, renameRow(editSheet.data, Number(textEdit.key.slice(4)), value)));
+    else if (textEdit.key.startsWith('group:')) onSheet(editSheet.id, applyTableChange(editSheet, renameSeries(editSheet.data, Number(textEdit.key.split(':')[1]), value)));
     else if (textEdit.key.startsWith('note:')) { const id = textEdit.key.slice(5); onSheet(editSheet.id, { graph: { ...editSheet.graph, notes: (editSheet.graph.notes ?? []).flatMap((n) => (n.id !== id ? [n] : value.trim() ? [{ ...n, text: value }] : [])) } }); }
     else onSheet(editSheet.id, { graph: { ...editSheet.graph, [textEdit.key]: value } });
     setTextEdit(null);
@@ -542,7 +544,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
           {!editId && graphs.length > 0 && <div className="canvas-note">Click a panel to format it — drag to move, drag a letter to shift it, double-click a letter to change it</div>}
         </div>
         {textEdit && createPortal(
-          <input className="inline-edit" style={{ left: textEdit.x - 10, top: textEdit.y - 4, width: textEdit.w }} defaultValue={textEdit.value} autoFocus
+          <input className="inline-edit" style={{ left: textEdit.x - 10, top: textEdit.y - 4, width: textEdit.w }} defaultValue={textEdit.value} autoFocus onFocus={(e) => e.currentTarget.select()}
             onBlur={(e) => commitText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') commitText(e.currentTarget.value); if (e.key === 'Escape') setTextEdit(null); }} />, document.body)}
       </div>
       <Splitter onDrag={resizer(() => sideW, setSideW, -1)} onReset={resetSideW} title="Drag to make this panel wider or narrower" />
@@ -552,7 +554,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
             <b>Editing “{editSheet.name}”</b>
             <button className="primary small" onClick={() => { setEditId(null); setElSel(null); }}>Done</button>
           </div>
-          <div style={{ padding: '0 16px' }}><Tip line="Click to format, double-click to retype">Click any part of the panel to format it, double-click text to retype it, drag the legend or text to move them. Changes also apply to the experiment’s own graph.</Tip></div>
+          <div style={{ padding: '0 16px' }}><Tip line="Click to format, click text to retype">Click any part of the panel to format it, click a title or a name to retype it, drag the legend or text to move them. Changes also apply to the experiment’s own graph.</Tip></div>
           {(() => {
             const it = layout.items.find((i) => i.id === editId);
             if (!it) return null;

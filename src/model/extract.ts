@@ -43,6 +43,10 @@ export function seriesNames(d: TableData): string[] {
   }
 }
 
+/** The new name of a row on the category axis (tables with two factors and tables of counts). */
+export function renameRow(d: TableData, i: number, name: string): TableData {
+  return d.kind === 'grouped' || d.kind === 'contingency' ? { ...d, rows: d.rows.map((x, j) => (j === i ? name : x)) } : d;
+}
 export function renameSeries(d: TableData, i: number, name: string): TableData {
   const r = (a: string[]) => a.map((x, j) => (j === i ? name : x));
   switch (d.kind) {

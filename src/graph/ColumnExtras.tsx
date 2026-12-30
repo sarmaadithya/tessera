@@ -175,7 +175,7 @@ function estModel(sheet: Sheet) {
   const plotW = g.widthCm * PX_PER_CM, plotH = g.heightCm * PX_PER_CM;
   const yAxis = numAxis(vals.length ? Math.min(...vals) : 0, vals.length ? Math.max(...vals) : 1, plotH, 0, yOpts(g, { log: false, zero: false }));
   const band = (plotW - g.fontSize * 4.5) / 3;
-  const xAxis = { kind: 'cat' as const, labels: [...G.map((x, k) => ({ text: x.name, x: (k + 0.5) * band })), ...(md ? [{ text: `${G[1].name} − ${G[0].name}`, x: 2.5 * band }] : [])] };
+  const xAxis = { kind: 'cat' as const, labels: [...G.map((x, k) => ({ text: x.name, x: (k + 0.5) * band, edit: `group:${x.i}` as const })), ...(md ? [{ text: `${G[1].name} − ${G[0].name}`, x: 2.5 * band }] : [])] };
   return { G, pairs, md, mA, band, how, xAxis, yAxis, legend: [] as LegendItem[], L: frameLayout(g, yAxis, xAxis, []) };
 }
 

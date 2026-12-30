@@ -3,7 +3,7 @@ import { formatX } from '../model/xdates';
 import type { ContingencyData, MultiVarData, PartsData, PointShape, Selection, Sheet, SurvivalData, XYData } from '../types';
 import { darken, groupColor, isLight } from '../palettes';
 import { clean, errorExtent, formatP, stars, summarize } from '../model/stats';
-import { Frame, Notes, roomFor, Shift, frameLayout, INK, Marker, numAxis, PX_PER_CM, yOpts, type EditTarget, type LegendItem } from './frame';
+import { EditText, Frame, Notes, roomFor, Shift, frameLayout, INK, Marker, numAxis, PX_PER_CM, yOpts, type EditTarget, type LegendItem } from './frame';
 
 interface GProps { sheet: Sheet; selection?: Selection; onSelect?: (s: Selection) => void; onEdit?: (t: EditTarget) => void; forExport?: boolean; zoom?: number; onNoteMove?: (id: string, x: number, y: number) => void }
 
@@ -234,7 +234,7 @@ function contModel(sheet: Sheet) {
   });
   const top = g.stacked ? Math.max(1, ...vals.map((r) => r.reduce((a, b) => a + b, 0))) : Math.max(1, ...vals.flat());
   const band = plotW / Math.max(1, d.rows.length);
-  const xAxis = { kind: 'cat' as const, labels: d.rows.map((t, i) => ({ text: t, x: (i + 0.5) * band })) };
+  const xAxis = { kind: 'cat' as const, labels: d.rows.map((t, i) => ({ text: t, x: (i + 0.5) * band, edit: `row:${i}` as const })) };
   const yAxis = numAxis(0, top, plotH, 0, yOpts(g, { log: false, min: g.yMin ?? 0 }));
   const legend: LegendItem[] = d.cols.map((n, i) => ({ index: i, name: n, color: groupColor(g.palette, g.colorOverrides, n, i), kind: 'rect' }));
   return { d, vals, band, xAxis, yAxis, legend, L: frameLayout(g, yAxis, xAxis, legend) };
@@ -327,7 +327,7 @@ export function PieGraph({ sheet, selection, onSelect, onEdit, forExport, zoom =
     <svg xmlns="http://www.w3.org/2000/svg" width={room.size.width * zoom} height={room.size.height * zoom} viewBox={`0 0 ${room.size.width} ${room.size.height}`} fontFamily={g.fontFamily} fontSize={g.fontSize} style={{ background: '#fff', display: 'block' }} onClick={interactive ? () => onSelect?.(null) : undefined}>
       <rect width={room.size.width} height={room.size.height} fill="#fff" />
       <Shift pad={room.pad}>
-      {g.title && <text x={pad + D / 2} y={g.fontSize * 1.4} textAnchor="middle" fontWeight={g.boldTitles ? 700 : 400} fontSize={g.fontSize * 1.3}>{g.title}</text>}
+      {g.title && <EditText fs={g.fontSize} k="title" value={g.title} onEdit={interactive ? onEdit : undefined} onPick={() => onSelect?.({ kind: 'title' })} x={pad + D / 2} y={g.fontSize * 1.4} textAnchor="middle" fontWeight={g.boldTitles ? 700 : 400} fontSize={g.fontSize * 1.3} />}
       {slices}
       {g.showLegend && d.categories.map((c, i) => (
         <g key={i} transform={`translate(${D + 2 * pad + 4},${cy - (d.categories.length * g.fontSize * 1.6) / 2 + i * g.fontSize * 1.6})`}>
@@ -418,7 +418,7 @@ export function MultivarGraph({ sheet, selection, onSelect, onEdit, forExport, z
       <svg xmlns="http://www.w3.org/2000/svg" width={room.size.width * zoom} height={room.size.height * zoom} viewBox={`0 0 ${room.size.width} ${room.size.height}`} fontFamily={g.fontFamily} fontSize={g.fontSize * 0.85} style={{ background: '#fff', display: 'block' }}>
         <rect width={room.size.width} height={room.size.height} fill="#fff" />
         <Shift pad={room.pad}>
-        {g.title && <text x={lab + (k * cell) / 2} y={g.fontSize * 1.4} textAnchor="middle" fontSize={g.fontSize * 1.2} fontWeight={g.boldTitles ? 700 : 400}>{g.title}</text>}
+        {g.title && <EditText fs={g.fontSize} k="title" value={g.title} onEdit={!forExport && onSelect ? onEdit : undefined} onPick={() => onSelect?.({ kind: 'title' })} x={lab + (k * cell) / 2} y={g.fontSize * 1.4} textAnchor="middle" fontSize={g.fontSize * 1.2} fontWeight={g.boldTitles ? 700 : 400} />}
         <g transform={`translate(0,${up})`}>
         {vars.map((v, i) => <text key={`r${i}`} x={lab - 6} y={lab + (i + 0.5) * cell} dy="0.34em" textAnchor="end">{v}</text>)}
         {vars.map((v, j) => <text key={`c${j}`} transform={`translate(${lab + (j + 0.5) * cell},${lab - 6}) rotate(-45)`}>{v}</text>)}
