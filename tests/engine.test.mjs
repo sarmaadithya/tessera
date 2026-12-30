@@ -2,6 +2,8 @@
 // Run with: npm run test:engine
 import { createRequire } from 'module';
 import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -18,7 +20,8 @@ function check(name, got, want, tol) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}: got ${got}, expected ${want}`);
 }
 function rRef(code) {
-  return JSON.parse(execFileSync(findRscript(), ['--vanilla', '-e', code]).toString());
+  const f = path.join(os.tmpdir(), 'tessera-ref.R'); fs.writeFileSync(f, code); // a file: Windows loses quotes in -e
+  return JSON.parse(execFileSync(findRscript(), ['--vanilla', f]).toString());
 }
 
 const ctl = [4.2, 5.1, 3.9, 4.8, 5.0, 4.4];
