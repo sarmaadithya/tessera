@@ -235,7 +235,7 @@ multiple_t <- function(args) {
       if (length(a) < 2 || length(b) < 2) return(list(row = rn[i], pair = pl, error = "too few values"))
       if (np) {
         d <- if (paired) a - b else NULL
-        ex <- if (paired) anyDuplicated(d) == 0 && !any(d == 0) && length(d) < 50 else anyDuplicated(c(a, b)) == 0 && length(a) + length(b) < 50
+        ex <- if (paired) anyDuplicated(abs(d)) == 0 && !any(d == 0) && length(d) < 50 else anyDuplicated(c(a, b)) == 0 && length(a) + length(b) < 50
         wt <- suppressWarnings(wilcox.test(a, b, paired = paired, exact = ex))
         if (!is.finite(wt$p.value)) return(list(row = rn[i], pair = pl, error = if (paired) "no differences" else "no variation"))
         return(list(row = rn[i], pair = pl, a = cn[A], b = cn[B], mean_a = median(a), mean_b = median(b), diff = if (paired) median(d) else median(a) - median(b), ci_low = NA_real_, ci_high = NA_real_,

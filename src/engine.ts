@@ -12,7 +12,7 @@ interface DesktopApi {
   copyImage?: (base64png: string) => Promise<boolean>;
   onMenu?: (cb: (action: string) => void) => void;
   onOpenContent?: (cb: (f: { path: string; name: string; content?: string; base64?: string }) => void) => void;
-  projectSave?: (o: { path: string; content: string }) => Promise<string | null>;
+  projectSave?: (o: { path: string; content: string; force?: boolean }) => Promise<string | null | { changed: true }>;
   closeWindow?: () => void;
   setDirty?: (dirty: boolean) => void;
   recoveryWrite?: (which: 'current' | 'previous', text: string) => Promise<boolean>;

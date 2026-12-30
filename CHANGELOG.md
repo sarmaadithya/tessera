@@ -17,6 +17,16 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 - The arrow keys, Enter and the first letter of an item work in menus.
 - The arrow beside the significance symbol is easier to hit.
 
+**Your files are safer**
+
+- When the disk is full, or saving is broken off, the project file you had stays whole. Before, it could be left damaged.
+- When a project was changed by another computer or program since you opened it, Tessera asks before saving over it, and can save your version as a copy.
+- Problems with saving and opening are explained in words: a full disk, a folder that is gone or not writable, a damaged file.
+
+**Statistics**
+
+- The Wilcoxon matched-pairs test looks for ties among the differences. A P value is called exact only when it is, and repeated raw values no longer make it approximate.
+
 ## [1.3.2]
 
 **New**

@@ -140,16 +140,28 @@ ipcMain.handle('recent:open', async (_e, p) => {
 ipcMain.handle('file:save', async (_e, { defaultName, content, encoding, filters }) => {
   const r = await askSavePath({ defaultPath: defaultName, filters });
   if (r.canceled || !r.filePath) return null;
-  fs.writeFileSync(r.filePath, encoding === 'base64' ? Buffer.from(content, 'base64') : content);
+  safeWrite(r.filePath, encoding === 'base64' ? Buffer.from(content, 'base64') : content);
   if (r.filePath.endsWith('.tessera')) { addRecent(r.filePath); projectPaths.add(r.filePath); }
   return r.filePath;
 });
 // Save (⌘S) writes to the project's own file; only files opened or saved by the user in this session can be written this way
-const projectPaths = new Set();
-ipcMain.handle('project:save', (_e, { path: p, content }) => {
-  if (!projectPaths.has(p)) return null;
-  const tmp = `${p}.saving`;
-  try { fs.writeFileSync(tmp, content); fs.renameSync(tmp, p); } catch { fs.rmSync(tmp, { force: true }); fs.writeFileSync(p, content); }
+// Each is kept with a fingerprint of what was last read or written, so a change made elsewhere (another computer, a synced folder) is noticed.
+const fingerprint = (data) => require('crypto').createHash('sha1').update(data).digest('hex');
+const projectPaths = { known: new Map(), has(p) { return this.known.has(p); }, add(p) { try { this.known.set(p, fingerprint(fs.readFileSync(p))); } catch { this.known.set(p, null); } } };
+/** Write a file so that the old one stays whole until the new one is complete, also when the disk is full or the computer stops. */
+function safeWrite(p, data) {
+  const tmp = `${p}.saving`, full = (e) => ['ENOSPC', 'EDQUOT', 'EIO', 'EFBIG'].includes(e.code);
+  try { fs.writeFileSync(tmp, data); fs.renameSync(tmp, p); return; } catch (e) { fs.rmSync(tmp, { force: true }); if (full(e) || e.code === 'ENOENT') throw e; }
+  // a folder that takes no new files, or a file that another program holds: write into the file itself, and put the old text back if that fails
+  let old = null; try { old = fs.readFileSync(p); } catch { /* a new file */ }
+  try { fs.writeFileSync(p, data); } catch (e) { if (old) { try { fs.writeFileSync(p, old); } catch { /* it was not writable at all */ } } throw e; }
+}
+ipcMain.handle('project:save', (_e, { path: p, content, force }) => {
+  if (!projectPaths.has(p) || !fs.existsSync(path.dirname(p))) return null; // the folder is gone: ask where to save
+  const was = projectPaths.known.get(p);
+  if (!force && was && fs.existsSync(p) && fingerprint(fs.readFileSync(p)) !== was) return { changed: true };
+  safeWrite(p, content);
+  projectPaths.known.set(p, fingerprint(content));
   addRecent(p);
   return p;
 });

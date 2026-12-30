@@ -268,8 +268,9 @@ column_test <- function(args) {
         if (ft$p.value < 0.05) warn <- c(warn, "The variances differ significantly (F test). Consider Welch's t test.")
       }
     } else {
-      ties <- anyDuplicated(c(a, b)) > 0 || (paired && any(a == b))
-      exact <- !ties && length(a) + length(b) < 50
+      # the signed-rank test ranks the differences, so for pairs only ties (or zeros) among those matter
+      ties <- if (paired) anyDuplicated(abs(a - b)) > 0 || any(a == b) else anyDuplicated(c(a, b)) > 0
+      exact <- !ties && (if (paired) length(a) else length(a) + length(b)) < 50
       wt <- suppressWarnings(wilcox.test(a, b, paired = paired, exact = exact, correct = TRUE))
       if (!is.finite(wt$p.value)) stop(if (paired) "All pairs have the same value in both columns, so there is no difference to test." else "All values are the same, so there is no difference to test.")
       out$summary <- list(stat_name = if (paired) "W" else "U", stat = unname(wt$statistic), df1 = NULL, df2 = NULL,

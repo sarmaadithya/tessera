@@ -60,6 +60,7 @@ jobs:
           - { name: native-old, old: "1", run: "win-native" }
           - { name: native, run: "win-native" }
           - { name: targets, run: "targets" }
+          - { name: safety, run: "safety" }
           - { name: real, run: "win-real" }
           - { name: speed, run: "speed" }
           - { name: looks, run: "looks" }

@@ -16,6 +16,7 @@ jobs:
       matrix:
         job:
           - { name: targets, run: "targets" }
+          - { name: safety, run: "safety" }
           - { name: menus, run: "right-click-menus|Two factors;right-click-menus|Survival" }
           - { name: rest, run: "files;tables;dialogs-commands;figures" }
           - { name: exports, run: "exports-gallery|Two factors;analyses|Two factors;format-panel|Two factors" }

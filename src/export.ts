@@ -115,13 +115,26 @@ export async function saveScriptsBeside(savedPath: unknown, files: { name: strin
 
 // ---- project files
 
+/** What went wrong with a file, in words. */
+export function fileProblem(e: unknown): string {
+  const m = String((e as Error)?.message ?? e);
+  if (/ENOSPC|EDQUOT/.test(m)) return 'the disk is full. Make room, or save to another place with Save As';
+  if (/EACCES|EPERM|EROFS/.test(m)) return 'Tessera is not allowed to write there. Choose another folder with Save As';
+  if (/EBUSY|ETXTBSY/.test(m)) return 'another program is using the file. Close it there and try again';
+  if (/ENOENT/.test(m)) return 'the folder no longer exists. Choose another one with Save As';
+  if (/EIO|ENXIO|ETIMEDOUT|EHOSTDOWN|ENOTCONN/.test(m)) return 'the disk or server does not answer. Your work is still open: save it to another place with Save As';
+  return m.replace(/^Error invoking remote method '[^']*': (Error: )?/, '');
+}
+
 export function serializeProject(p: Project): string {
   return JSON.stringify(p, null, 1);
 }
 
 export function parseProject(text: string): Project {
-  const p = JSON.parse(text);
+  let p;
+  try { p = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error('This file is damaged or incomplete, so Tessera cannot read it. If it is in a synced folder, look there for an earlier version.'); }
   if (p?.format !== 'tessera' || !Array.isArray(p.sheets) || !p.sheets.length) throw new Error('This is not a Tessera project file');
+  if (p.sheets.some((x: Partial<Sheet> | null) => !x?.data?.kind || !x.graph)) throw new Error('This file is damaged: an experiment in it has no data. If it is in a synced folder, look there for an earlier version.');
   // fill in settings added in newer versions
   for (const s of p.sheets) {
     s.graph = { ...defaultGraph(s.data.kind), ...s.graph }; s.excluded = s.excluded ?? [];
@@ -131,10 +144,20 @@ export function parseProject(text: string): Project {
   return p as Project;
 }
 
-export async function saveProject(p: Project, name: string, path?: string | null) {
+/** `onChanged` is asked when the file was changed by another program or computer since it was opened. */
+export async function saveProject(p: Project, name: string, path?: string | null, onChanged?: () => Promise<'over' | 'copy' | null>) {
   const content = serializeProject(p);
   const d = desktop();
-  if (path && d?.projectSave) { const r = await d.projectSave({ path, content }); if (r) return r; }
+  if (path && d?.projectSave) {
+    let r = await d.projectSave({ path, content });
+    if (r && typeof r === 'object') {
+      const what = onChanged ? await onChanged() : 'over';
+      if (!what) return null;
+      if (what === 'copy') { const [, base, end] = /^(.*?)(\.tessera)?$/i.exec(name)!; return d.saveFile({ defaultName: `${base} (my copy)${end ?? '.tessera'}`, content, filters: [{ name: 'Tessera project', extensions: ['tessera'] }] }); }
+      r = await d.projectSave({ path, content, force: true });
+    }
+    if (typeof r === 'string') return r;
+  }
   if (d) return d.saveFile({ defaultName: name, content, filters: [{ name: 'Tessera project', extensions: ['tessera'] }] });
   download(name, new Blob([content], { type: 'application/json' }));
   return name;

@@ -52,7 +52,7 @@ import Icon from './components/Icon';
 import Guard from './components/Guard';
 import { analysisArgs, analysisKey } from './model/analysisArgs';
 import { partsResult } from './components/ResultsMore';
-import { openProject, saveProject } from './export';
+import { fileProblem, openProject, saveProject } from './export';
 import { clearCopy, takeOver, writeCopy } from './recovery';
 import type { FigureLayout } from './model/layout';
 import { newItem, newLayout } from './model/layout';
@@ -514,12 +514,15 @@ export default function App() {
   const renameGroup = (index: number, name: string) => updateSheet(sheet.id, (s) => applyTableChange(s, renameSeries(s.data, index, name)));
   const doSave = async (as = false): Promise<boolean> => {
     try {
-    const r = await saveProject({ ...project, palettes: usedPalettes(project) }, fileName, as ? null : filePath);
+    const r = await saveProject({ ...project, palettes: usedPalettes(project) }, fileName, as ? null : filePath, async () => {
+      const a = await ask({ title: 'This file was changed somewhere else', text: `“${fileName.replace(/\.tessera$/, '')}” is no longer the version you opened: another computer or program saved it in the meantime. Saving over it would remove those changes.`, buttons: [{ id: 'over', label: 'Save over it', danger: true }, { id: 'copy', label: 'Save as a copy…' }] });
+      return a === 'over' || a === 'copy' ? a : null;
+    });
     if (!r) return false;
     setFileName(r.split(/[\\/]/).pop()!); if (/[\\/]/.test(r)) setFilePath(r);
     if (latest.current === project) setDirty(false); // changes made while the save dialog was open are still unsaved
     notify('Project saved'); return true;
-    } catch (e) { notify(`Could not save: ${(e as Error).message}`); return false; }
+    } catch (e) { notify(`Could not save: ${fileProblem(e)}.`); return false; }
   };
   const doOpen = async () => {
     try {
@@ -670,7 +673,7 @@ export default function App() {
   const applyGraph = (patch: Partial<GraphSpec>, label: string) => { updateSheet(sheet.id, (s) => ({ graph: { ...s.graph, ...patch } })); setLayoutId(null); setScreen('project'); if (pane === 'data') setPane('split'); notify(label); };
   const exportGraph = (fmt: 'pdf' | 'svg' | 'png' | 'tiff') => {
     const f = fmt === 'pdf' ? exportPDF(sheet) : fmt === 'svg' ? exportSVG(sheet) : fmt === 'png' ? exportPNG(sheet, 300) : exportSheetTIFF(sheet, 300);
-    f.then((r) => r && notify(`${fmt.toUpperCase()} saved`)).catch((e) => notify(`Export failed: ${(e as Error).message}`));
+    f.then((r) => r && notify(`${fmt.toUpperCase()} saved`)).catch((e) => notify(`Export failed: ${fileProblem(e)}.`));
   };
   const commands: Command[] = [
     { id: 'home', group: 'Go to', title: 'Home', keywords: 'start recent templates', run: () => setScreen('home') },

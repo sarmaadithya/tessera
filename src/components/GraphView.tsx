@@ -15,7 +15,7 @@ import FormatPanel, { newNote } from './FormatPanel';
 import GraphGallery from './GraphGallery';
 import Icon from './Icon';
 import type { GraphSpec, Selection, Sheet } from '../types';
-import { copyGraph, exportPDF, exportPNG, exportSheetTIFF, exportSVG, exportRCode, setExportRCode, saveScriptsBeside } from '../export';
+import { copyGraph, fileProblem, exportPDF, exportPNG, exportSheetTIFF, exportSVG, exportRCode, setExportRCode, saveScriptsBeside } from '../export';
 import { graphFiles, fileSafe } from '../model/rscript';
 import { moveOnGraph, addView, copiedFormat, copyFormat, pasteFormat, removeView, renameView, switchView, viewList } from '../model/views';
 import CodeBox, { runR, useCodeMode } from './CodeBox';
@@ -160,7 +160,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
       const base = typeof r === 'string' ? r.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '') : fileSafe(sheet.name);
       const saved = withR ? await saveScriptsBeside(r, graphFiles(sheet, base)) : null;
       notify(saved ? `${what} saved, with its data and ${base}.R to reproduce it in R` : `${what} saved`);
-    } catch (e) { notify(`Export failed: ${(e as Error).message}`); }
+    } catch (e) { notify(`Export failed: ${fileProblem(e)}.`); }
   };
   // ---------------------------------------------------------------- right-click (two-finger click) menus
   const menuAt = useRef({ x: 0, y: 0 });
