@@ -9,7 +9,9 @@ Tessera's own code is licensed under the GPL-3.0-or-later. The installers also c
 - **R** (The R Foundation for Statistical Computing): GPL-2 | GPL-3. https://www.r-project.org. The licence text is included as `R/COPYING`. R's source code is available from CRAN: https://cran.r-project.org.
 - **R packages** used by Tessera and everything they depend on, including jsonlite (MIT), survival (LGPL ≥ 2), lme4, lmerTest, emmeans, Matrix, nlme and MASS (GPL), ggplot2 (MIT), and Rcpp and RcppEigen (GPL ≥ 2).
 
-The exact list of bundled packages, with versions and licences, is written to `R/R-PACKAGE-LICENSES.txt` inside the app when it is built (`scripts/bundle-r.sh` on macOS, `scripts/bundle-r-win.sh` for Windows). Each package's own licence file is included in its folder. Source code for every package is available from CRAN at `https://cran.r-project.org/package=<name>`.
+The exact list of bundled packages, with versions and licences, is written to `R/R-PACKAGE-LICENSES.txt` inside the app when it is built (`scripts/bundle-r.sh` on macOS, `scripts/bundle-r-win.sh` for Windows, `scripts/bundle-r-linux.sh` for Linux). Each package's own licence file is included in its folder. Source code for every package is available from CRAN at `https://cran.r-project.org/package=<name>`.
+
+**Linux only.** The bundled R is Posit's portable build (https://github.com/rstudio/r-builds). It carries the system libraries R uses, taken from AlmaLinux 8, such as cairo, pango, fontconfig, freetype, ICU, libcurl, OpenSSL, readline, PCRE and the GCC run-time libraries, and OpenBLAS (BSD-3-Clause). Each is under its own free licence. `R/sbom.cdx.json` in the app lists the libraries with their exact versions, and their source code is available from https://vault.almalinux.org and https://repo.almalinux.org.
 
 ## JavaScript libraries (bundled in the app)
 

@@ -4,7 +4,7 @@ This guide explains how to make every kind of graph, run every kind of analysis,
 
 ![An experiment: data table, graph and results](images/experiment.png)
 
-On Windows and Linux, use **Ctrl** where this guide says **⌘**, **Shift** for **⇧** and **Alt** for **⌥**. The **⋯** button is at the top right of the window.
+On Windows and Linux, use **Ctrl** where this guide says **⌘**, **Shift** for **⇧** and **Alt** for **⌥**. The **⋯** button is at the top right of the window. The Linux version is new and hasn't been tested on a real Linux desktop yet; please [report](https://github.com/sarmaadithya/tessera/issues) anything that looks wrong.
 
 ## Contents
 

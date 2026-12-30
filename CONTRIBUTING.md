@@ -34,7 +34,7 @@ By contributing you agree that your contribution is licensed under the GPL-3.0-o
 - **Show the R.** Every analysis returns the R code that reproduces it (`rcode`).
 - **Everything editable.** What appears on a graph or figure should be clickable, movable and exportable.
 - **No surprises in results.** If an assumption is badly violated, say so in the result (as the sphericity and residual-normality checks do) rather than silently choosing another test.
-- **Code style.** TypeScript strict mode, React function components, and short comments that say *why*. The R engine uses base R where it can; add a package dependency only when it is clearly worth it, and add it to both bundling scripts in `scripts/`.
+- **Code style.** TypeScript strict mode, React function components, and short comments that say *why*. The R engine uses base R where it can; add a package dependency only when it is clearly worth it, and add it to the three bundling scripts in `scripts/`.
 
 ## Code of conduct
 

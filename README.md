@@ -4,10 +4,10 @@
 
 ![An experiment in Tessera: the data table, the graph below it with significance brackets, and the results](docs/images/experiment.png)
 
-Tessera is a free desktop app for scientists who want to analyse data and make figures without writing code, and without giving up the rigour of R. You paste your data into a table, Tessera suggests a test and runs it, and you get a graph you can style by clicking on it. Every result comes with the R code that reproduces it, and every export can include your data file and an R script that reads it, so nothing is a black box.
+Tessera is a free desktop app for Mac, Windows and Linux, made for scientists who want to analyse data and make figures without writing code, and without giving up the rigour of R. You paste your data into a table, Tessera suggests a test and runs it, and you get a graph you can style by clicking on it. Every result comes with the R code that reproduces it, and every export can include your data file and an R script that reads it, so nothing is a black box.
 
 - **Statistics in R.** Every test runs in a copy of R bundled inside the app, from t tests and ANOVA to mixed models and curve fitting.
-- **Graphs you edit directly.** Click any part of a graph to change it, and drag labels, brackets and legends.
+- **Graphs you edit directly.** Click any part of a graph to change it, drag labels, brackets and legends, and type exact sizes in mm, cm, pt or px.
 - **Figures in the same app.** Combine graphs, microscopy images, text and shapes into multi-panel figures, then export them as vector PDF, SVG, PNG, TIFF or editable PowerPoint.
 - **An R console built in.** Type R code with your experiments ready as data frames, and control Tessera itself from R.
 - **Works with your AI agent, if you want.** Tessera has no AI of its own, but you can let an assistant you already use, such as Claude Desktop or the ChatGPT desktop app, work in Tessera. It is off until you switch it on.
@@ -48,6 +48,8 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 | Windows 10/11 (64-bit) | `Tessera-Setup-<version>.exe` | Windows SmartScreen may warn about an unknown publisher: choose **More info → Run anyway**. |
 | Ubuntu, Debian, Linux Mint (64-bit) | `Tessera-<version>-linux-x64.deb` | Open it with the software installer, or run `sudo apt install ./Tessera-<version>-linux-x64.deb` in the folder with the file. |
 | Other Linux (64-bit) | `Tessera-<version>-linux-x64.AppImage` | Allow it to run (file properties, or `chmod +x`), then double-click it. For systems from about 2020 on (glibc 2.28 or later). |
+
+> **Linux is new, and hasn't been tested by people yet.** It passes automatic tests on Ubuntu 22.04 and 24.04, Debian 12 and Fedora 41, but nobody has used it on a real Linux desktop so far. If you try it, please [tell us how it goes](https://github.com/sarmaadithya/tessera/issues), also when everything works.
 
 **Updates.** Tessera checks this page for a new version when it starts and once a day. When there is one, it shows what is new and you choose to update, wait or skip that version; the update downloads and installs from inside Tessera, on Mac, Windows and Linux. The check sends nothing about you or your data, and you can switch it off (⋯ menu → Updates).
 
@@ -97,7 +99,7 @@ Details are in [PRIVACY.md](PRIVACY.md).
 
 ## Building from source
 
-You need **Node.js 20+** and **R 4.3+** (with the packages `jsonlite`, `survival`, `lme4`, `lmerTest` and `emmeans`).
+You need **Node.js 20+** and **R 4.3+** (with the packages `jsonlite`, `survival`, `lme4`, `lmerTest`, `emmeans` and `ggplot2`).
 
 ```bash
 npm install

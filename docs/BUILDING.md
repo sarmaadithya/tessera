@@ -63,15 +63,15 @@ npm run bundle-r-linux   # downloads a portable R and its packages (Posit's buil
 npm run dist:linux       # release/Tessera-<version>-linux-x64.AppImage and .deb, and latest-linux.yml
 ```
 
-Runs on Linux, and needs `curl`, `squashfs-tools` and Node 18 or later. The app starts through `scripts/linux-start.sh`, which switches Chromium's sandbox off only where the system doesn't allow an AppImage to use it (Ubuntu 24.04, for example). The .deb sets the sandbox up when it is installed.
+Runs on Linux, and needs `curl` and `squashfs-tools`. The app starts through `scripts/linux-start.sh`, which switches Chromium's sandbox off only where the system doesn't allow an AppImage to use it (Ubuntu 24.04, for example). The .deb sets the sandbox up when it is installed. The packages pass automatic tests on several distributions, but haven't been tested on a real Linux desktop yet.
 
 ## Releasing
 
 1. Update `version` in `package.json` and add the changes to `CHANGELOG.md`.
 2. Regenerate the acknowledgements after bundling R: `npm run acknowledgements` (updates `ACKNOWLEDGEMENTS.md` and the list shown in the app).
 3. Run `npm test`.
-4. Run `npm run dist:mac` and `npm run bundle-r-win && npm run dist:win`.
-5. Create a GitHub release tagged `v<version>` and attach the `.dmg` and the `.exe` from `release/`.
+4. Build: `npm run dist:mac:signed` (on a Mac), `npm run dist:win` (on a Mac or Linux) and `npm run dist:linux` (on Linux). Each needs its bundled R in `build/` first (`bundle-r`, `bundle-r-win`, `bundle-r-linux`).
+5. Create a GitHub release tagged `v<version>` and attach, from `release/`: the `.dmg`, the Mac `.zip`, the `.exe`, the `.AppImage`, the `.deb`, the `.blockmap` files, and `latest-mac.yml`, `latest.yml` and `latest-linux.yml`. Installed copies read the `.yml` files to find updates, so publish the release only when all files are there.
 
 ## Project layout
 
@@ -84,6 +84,6 @@ src/        the interface (React + TypeScript)
   components/  panels, dialogs and views
 tests/      vitest tests and the R engine checks
 scripts/    bundling R, signing, checks
-build/      icons, licence text and entitlements used by electron-builder (build/R and build/R-win are generated)
+build/      icons, licence text and entitlements used by electron-builder (build/R, build/R-win and build/R-linux are generated)
 docs/       this documentation
 ```

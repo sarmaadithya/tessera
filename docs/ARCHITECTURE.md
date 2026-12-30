@@ -38,7 +38,7 @@
 
 - **Off by default.** When switched on, `electron/agent.cjs` listens on `127.0.0.1` (port 47815, or the next free one) and speaks MCP over HTTP (JSON-RPC in POST requests). It refuses requests without the key (`Authorization: Bearer …`, kept in the app's settings), requests whose `Host` is not local, and requests from web pages (any non-local `Origin`).
 - **Tools** are defined in `engine/agent-tools.cjs`: `list_experiments`, `get_data`, `get_results`, `view_graph`, `get_graph_settings`, `do`, `change_graph`, `set_analysis`, `run_r`, `create_experiment`, `set_data`, `select_experiment`, `export_graph`, `undo`. Each call goes to the window (`agent:call`), which carries it out with the same actions as the console and shows it in the console.
-- **Agents that start tools as a program** (such as Claude Desktop) run `engine/mcp-stdio.cjs` with Tessera's own executable in Node mode (`ELECTRON_RUN_AS_NODE=1`). It passes messages between standard input/output and the local server, and still answers (with "open Tessera") when the app isn't running.
+- **Agents that start tools as a program** (such as Claude Desktop) run `engine/mcp-stdio.cjs` with Tessera's own executable in Node mode (`ELECTRON_RUN_AS_NODE=1`). It passes messages between standard input/output and the local server, and still answers (with "open Tessera") when the app isn't running. The Linux AppImage is unpacked to a different place each time, so there agents start the AppImage itself with `--tessera-mcp`.
 
 ## The interface
 
@@ -70,10 +70,14 @@ A `.tessera` file is JSON with:
 
 Results are stored so a file opens instantly, and they are recomputed when anything changes.
 
+## Updates
+
+`electron/main.cjs` looks for a new release with electron-updater shortly after the start and once a day, and `src/components/UpdateBanner.tsx` offers it. Nothing is downloaded before the user chooses **Update now**, and a skipped version is remembered in the settings. After an update, `src/components/WhatsNew.tsx` shows the new sections of `CHANGELOG.md`, which is built into the app. On Linux the AppImage replaces its own file and the .deb is installed with the system's package manager.
+
 ## Tests
 
 | Where | What it checks |
 |---|---|
 | `tests/engine.test.mjs` | runs the R engine directly against reference values, and checks the console's R |
 | `tests/rscript-run.test.ts` | exports data and scripts for about 60 analyses, runs them in plain R and compares the P values |
-| `tests/*.test.ts(x)` | vitest: model logic, formulas, dates, rendering every graph type for every table type, figure letters |
+| `tests/*.test.ts(x)` | vitest: model logic, formulas, dates, rendering every graph type for every table type, typed sizes, release notes, figure letters |

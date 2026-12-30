@@ -5,8 +5,8 @@ Tessera: installing on a Mac
 2. Open it from Applications. Tessera is signed and notarised by Apple,
    so it opens like any other app.
 
-Updates install by themselves: when a new version is out, Tessera
-downloads it in the background and installs it the next time you restart.
+When a new version is out, Tessera shows what is new and asks whether
+you want to update. It downloads and installs the update for you.
 
 Needs a Mac with Apple silicon (M1 or later) and macOS 11 or newer.
 R and every package Tessera uses are built in. Nothing else to install.
