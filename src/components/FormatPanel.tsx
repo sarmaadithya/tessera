@@ -548,7 +548,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
             {kind !== 'column' && kind !== 'nested' && !matrix && <Row label="Legend"><input type="checkbox" checked={g.showLegend} onChange={(e) => set('showLegend', e.target.checked)} /></Row>}
             {kind !== 'column' && kind !== 'nested' && !matrix && kind !== 'parts' && g.showLegend && <LegendPlace g={g} set={set} />}
           </Section>
-          {!matrix && <Section title="Text on the graph">
+          {<Section title="Text on the graph">
             {(g.notes ?? []).map((n) => (
               <div key={n.id} className={`note-row${selection?.kind === 'note' && selection.id === n.id ? ' on' : ''}`} onClick={() => onSelect({ kind: 'note', id: n.id })}>
                 <span>{n.text || '(empty)'}</span>

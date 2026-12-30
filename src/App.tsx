@@ -173,7 +173,7 @@ export default function App() {
       return value;
     });
   }, []);
-  // automated tests of the whole app read the project here (tests/e2e); nothing else uses it
+  // automated tests of the whole app read the project here; nothing else uses it
   useEffect(() => { const t = (window as unknown as { __tesseraTest?: { project?: Project; id?: string } }).__tesseraTest; if (t) { t.project = project; t.id = currentId; } });
   const undo = () => { const p = past.current.pop(); if (!p) return; future.current.push(project); lastPush.current = 0; setProject(p); setDirty(true); };
   const redo = () => { const p = future.current.pop(); if (!p) return; past.current.push(project); lastPush.current = 0; setProject(p); setDirty(true); };

@@ -120,7 +120,7 @@ function wrap2(t: string, fs: number, max: number): string[] {
   return bestW <= max || bestW < textW(t, fs) ? best : [t];
 }
 
-export interface LegendItem { name: string; color: string; kind: 'rect' | 'line' | 'point'; shape?: PointShape; noLine?: boolean; fill?: string; stroke?: string }
+export interface LegendItem { /** which data set of the table (not the place in the legend: sets can be reordered or hidden) */ index?: number; name: string; color: string; kind: 'rect' | 'line' | 'point'; shape?: PointShape; noLine?: boolean; fill?: string; stroke?: string }
 
 /** Cuts the values between spec.yBreak.from and .to out of a vertical value axis. */
 export function withBreak(a: NumAxis, spec: GraphSpec, plotH: number): NumAxis {
@@ -462,16 +462,16 @@ function Legend({ spec, legend, L, plotW, plotH, interactive, sel, isSel, onNote
   const active = interactive && !!onNoteMove;
   const selected = isSel({ kind: 'legend' });
   return (
-    <g transform={`translate(${bx + (all?.dx ?? 0)},${by + (all?.dy ?? 0)})`}>
+    <g data-legend={interactive ? '' : undefined} transform={`translate(${bx + (all?.dx ?? 0)},${by + (all?.dy ?? 0)})`}>
       {spec.legendBox && !moved && <rect x={-6} y={-fs * 0.9} width={w + 6} height={h + fs * 0.3} fill="#ffffff" stroke={INK} strokeWidth={lw * 0.6} />}
       {active && (selected || all) && <rect x={-6} y={-fs * 0.9} width={w + 6} height={h + fs * 0.3} fill="rgba(47,124,246,0.05)" stroke="#2f7cf6" strokeDasharray="4 3" rx={4} pointerEvents="none" />}
       {legend.map((l, i) => {
         const o = off(l.name); const d = drag && drag.key === l.name ? drag : null;
         return (
           <g key={i} transform={`translate(${o.x + (d?.dx ?? 0)},${i * fs * 1.6 + o.y + (d?.dy ?? 0)})`} onPointerDown={start(l.name)}
-            onClick={interactive ? (e) => { if (Date.now() - legendDragEnd < 300) { e.stopPropagation(); return; } sel({ kind: 'group', index: i })(e); } : undefined} style={active ? { cursor: d ? 'grabbing' : 'grab' } : undefined}>
+            onClick={interactive ? (e) => { if (Date.now() - legendDragEnd < 300) { e.stopPropagation(); return; } sel({ kind: 'group', index: l.index ?? i })(e); } : undefined} style={active ? { cursor: d ? 'grabbing' : 'grab' } : undefined}>
             {active && <rect x={-4} y={-fs * 0.75} width={34 + textW(l.name, fs)} height={fs * 1.5} fill="transparent" />}
-            {isSel({ kind: 'group', index: i }) && <rect x={-4} y={-fs * 0.75} width={34 + textW(l.name, fs)} height={fs * 1.5} fill="none" stroke="#2f7cf6" strokeDasharray="4 3" rx={3} />}
+            {isSel({ kind: 'group', index: l.index ?? i }) && <rect x={-4} y={-fs * 0.75} width={34 + textW(l.name, fs)} height={fs * 1.5} fill="none" stroke="#2f7cf6" strokeDasharray="4 3" rx={3} />}
             {l.kind === 'rect' && <rect x={0} y={-fs * 0.45} width={fs * 1.1} height={fs * 0.9} fill={l.color} fillOpacity={spec.seriesStyle?.[l.name]?.fillOpacity ?? spec.fillOpacity} stroke={spec.seriesStyle?.[l.name]?.borderColor ?? (spec.borderColor === 'match' ? darken(l.color, 0.35) : INK)} strokeWidth={lw * 0.8} />}
             {l.kind !== 'rect' && !l.noLine && <line x1={0} x2={fs * 1.6} y1={0} y2={0} stroke={l.color} strokeWidth={lw * 1.3} />}
             {l.kind === 'point' && <Marker x={fs * 0.8} y={0} size={spec.pointSize} shape={l.shape ?? 'circle'} fill={l.fill ?? l.color} stroke={l.stroke ?? (isLightHex(l.fill ?? l.color) ? '#333333' : darken(l.fill ?? l.color, 0.35))} />}

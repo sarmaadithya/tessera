@@ -64,7 +64,7 @@ function histModel(sheet: Sheet) {
   const top = Math.max(1, ...series.flatMap((s) => s.bins.map((b) => b.v)));
   const xAxis = numAxis(start, start + (kMax + 1) * width, 0, plotW, { log: false, min: g.xMin ?? start, max: g.xMax ?? start + (kMax + 1) * width, tick: g.xTick ?? (kMax > 12 ? width * 2 : width), zero: false });
   const yAxis = numAxis(0, top, plotH, 0, yOpts(g, { log: false, min: g.yMin ?? 0 }));
-  const legend: LegendItem[] = series.length > 1 ? series.map((s) => ({ name: s.name, color: s.color, kind: 'rect' })) : [];
+  const legend: LegendItem[] = series.length > 1 ? series.map((s) => ({ index: s.i, name: s.name, color: s.color, kind: 'rect' })) : [];
   return { series, width, mode, xAxis, yAxis, legend, L: frameLayout(g, yAxis, xAxis, legend) };
 }
 
@@ -122,7 +122,7 @@ function qqModel(sheet: Sheet) {
   const plotW = g.widthCm * PX_PER_CM, plotH = g.heightCm * PX_PER_CM;
   const xAxis = numAxis(lo, hi, 0, plotW, { log: false, min: g.xMin ?? null, max: g.xMax ?? null, tick: g.xTick, zero: false });
   const yAxis = numAxis(lo, hi, plotH, 0, yOpts(g, { log: false, zero: false }));
-  const legend: LegendItem[] = series.length > 1 ? series.map((s) => ({ name: s.name, color: s.color, kind: 'point' })) : [];
+  const legend: LegendItem[] = series.length > 1 ? series.map((s) => ({ index: s.i, name: s.name, color: s.color, kind: 'point' })) : [];
   return { series, lo, hi, xAxis, yAxis, legend, L: frameLayout(g, yAxis, xAxis, legend) };
 }
 

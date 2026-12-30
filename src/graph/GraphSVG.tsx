@@ -198,7 +198,7 @@ function columnModel(sheet: Sheet) {
       });
       labels.push({ text: rname, x: (r + 0.5) * outer });
     });
-    legend = vis.map((c) => { const col = groupColor(spec.palette, spec.colorOverrides, gd.cols[c], c); return { name: gd.cols[c], color: col, kind: spec.type === 'bar' ? 'rect' : 'point', noLine: true, fill: style(gd.cols[c]).pointColor ?? groupedDotFill(spec, col), shape: style(gd.cols[c]).shape ?? spec.pointShape }; });
+    legend = vis.map((c) => { const col = groupColor(spec.palette, spec.colorOverrides, gd.cols[c], c); return { index: c, name: gd.cols[c], color: col, kind: spec.type === 'bar' ? 'rect' : 'point', noLine: true, fill: style(gd.cols[c]).pointColor ?? groupedDotFill(spec, col), shape: style(gd.cols[c]).shape ?? spec.pointShape }; });
   }
 
   // ---- data range, worked out in "T space" (log10 when the Y axis is logarithmic)

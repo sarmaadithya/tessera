@@ -53,7 +53,7 @@ function xyModel(sheet: Sheet) {
   const ysOk = ysL.filter((v) => !g.yLog || v > 0);
   const yAxis = numAxis(ysOk.length ? Math.min(...ysOk) : g.yLog ? 1 : 0, ysOk.length ? Math.max(...ysOk) : 1, L0.plotH, 0, yOpts(g));
   const yAxis2 = right.size ? numAxis(ys2.length ? Math.min(...ys2) : 0, ys2.length ? Math.max(...ys2) : 1, L0.plotH, 0, { min: g.y2Min ?? null, max: g.y2Max ?? null, zero: true }) : undefined;
-  const legend: LegendItem[] = d.series.length > 1 || g.showLegend ? series.map((s) => ({ name: right.has(s.name) ? `${s.name} (right axis)` : s.name, color: s.color, kind: 'point', shape: s.shape })) : [];
+  const legend: LegendItem[] = d.series.length > 1 || g.showLegend ? series.map((s) => ({ index: d.series.indexOf(s.name), name: right.has(s.name) ? `${s.name} (right axis)` : s.name, color: s.color, kind: 'point', shape: s.shape })) : [];
   return { series, xAxis, yAxis, yAxis2, right, legend, L: frameLayout(g, yAxis, xAxis, legend, yAxis2) };
 }
 
@@ -147,7 +147,7 @@ function survModel(sheet: Sheet) {
   const xAxis = numAxis(0, maxT, 0, plotW, { min: g.xMin, max: g.xMax, tick: g.xTick, zero: true });
   const yAxis = numAxis(0, k, plotH, 0, yOpts(g, { log: false, min: g.yMin ?? 0, max: g.yMax ?? k, tick: g.yTick ?? (g.survPercent ? 25 : 0.25) }));
   const shown = (n: string) => !g.seriesStyle?.[n]?.hidden;
-  const legend = d.groups.map((n, i): LegendItem => ({ name: n, color: groupColor(g.palette, g.colorOverrides, n, i), kind: 'line' })).filter((l) => shown(l.name));
+  const legend = d.groups.map((n, i): LegendItem => ({ index: i, name: n, color: groupColor(g.palette, g.colorOverrides, n, i), kind: 'line' })).filter((l) => shown(l.name));
   let L = frameLayout(g, yAxis, xAxis, legend);
   // number at risk at each X tick: subjects whose time is at or beyond it
   let atRisk: { y0: number; lineH: number; ticks: number[]; rows: { name: string; n: number[] }[] } | null = null;
@@ -235,7 +235,7 @@ function contModel(sheet: Sheet) {
   const band = plotW / Math.max(1, d.rows.length);
   const xAxis = { kind: 'cat' as const, labels: d.rows.map((t, i) => ({ text: t, x: (i + 0.5) * band })) };
   const yAxis = numAxis(0, top, plotH, 0, yOpts(g, { log: false, min: g.yMin ?? 0 }));
-  const legend: LegendItem[] = d.cols.map((n, i) => ({ name: n, color: groupColor(g.palette, g.colorOverrides, n, i), kind: 'rect' }));
+  const legend: LegendItem[] = d.cols.map((n, i) => ({ index: i, name: n, color: groupColor(g.palette, g.colorOverrides, n, i), kind: 'rect' }));
   return { d, vals, band, xAxis, yAxis, legend, L: frameLayout(g, yAxis, xAxis, legend) };
 }
 
@@ -422,6 +422,7 @@ export function MultivarGraph({ sheet, selection, onSelect, onEdit, forExport, z
         <rect x={lab + k * cell + 18} y={lab} width={12} height={k * cell} fill={`url(#hg-${sheet.id})`} />
         <text x={lab + k * cell + 34} y={lab + 8}>1</text><text x={lab + k * cell + 34} y={lab + (k * cell) / 2 + 4}>0</text><text x={lab + k * cell + 34} y={lab + k * cell}>−1</text>
         </g>
+        <Notes spec={g} W={W} H={H} interactive={!forExport && !!onSelect} selection={selection} onSelect={onSelect} onEdit={onEdit} onNoteMove={onNoteMove} />
       </svg>
     );
   }

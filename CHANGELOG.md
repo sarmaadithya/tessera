@@ -29,6 +29,7 @@ A thorough check of every menu, setting, table, analysis, figure tool and export
 - **Graph type** offers what fits the table: line graphs, survival curves, counts, pies and many-measures graphs have lists of their own.
 - The Format panel only shows settings that do something for the graph on screen. Decimals, prefix, suffix and hiding a data set now work on survival curves; symbols and point colours on QQ and estimation plots.
 - Double-click a title or label to retype it, also when the Format panel is closed.
+- Clicking an entry of the legend selects the right data set, also after the order was changed or one was hidden.
 - Figures with several line graphs of different sizes no longer cut them all to the size of the first.
 - PNG files carry their resolution, so they open at the right size in Word and PowerPoint.
 

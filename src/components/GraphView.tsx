@@ -257,14 +257,15 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
       const prevSel = selRef.current;
       const setFirstBar = prevSel?.kind === 'group' && prevSel.index === gi;
       if (!setFirstBar) select({ kind: 'bar', group: gi, row });
+      const filled = ['bar', 'box', 'violin'].includes(g.type); // patterns and outlines need an area
       const barPart: MenuItem[] = [
         { heading: `Only this bar: ${names[gi]}${rowName ? `, ${rowName}` : ''}` },
         { label: 'Format this bar…', onClick: () => open({ kind: 'bar', group: gi, row }) },
         { swatches, label: 'Colour of this bar only', current: cur, onPick: (c) => setBar(k, { fill: c }), onCustom: () => pickColor(cur, (c) => { const all = { ...(sheet.graph.barOverrides ?? {}) }; all[k] = { ...(all[k] ?? {}), fill: c }; onGraph({ ...sheet.graph, barOverrides: all }); }) },
-        { label: 'Pattern', submenu: (['none', 'diagonal', 'diagonal-back', 'cross', 'horizontal', 'vertical', 'dots'] as const).map((pk) => ({ label: pk === 'none' ? 'None' : pk === 'diagonal-back' ? 'Diagonal (other way)' : pk[0].toUpperCase() + pk.slice(1), checked: (bo?.pattern ?? 'none') === pk, onClick: () => setBar(k, { pattern: pk === 'none' ? undefined : pk }) })) },
+        ...(!filled ? [] : [{ label: 'Pattern', submenu: (['none', 'diagonal', 'diagonal-back', 'cross', 'horizontal', 'vertical', 'dots'] as const).map((pk) => ({ label: pk === 'none' ? 'None' : pk === 'diagonal-back' ? 'Diagonal (other way)' : pk[0].toUpperCase() + pk.slice(1), checked: (bo?.pattern ?? 'none') === pk, onClick: () => setBar(k, { pattern: pk === 'none' ? undefined : pk }) })) }]),
         { label: 'Point shape', submenu: (['circle', 'square', 'triangle', 'diamond', 'triangle-down', 'hexagon', 'star', 'cross', 'plus', 'circle-open', 'square-open', 'triangle-open', 'diamond-open'] as const).map((sh) => ({ label: sh.replace('-open', ' (open)').replace('-', ' ').replace(/^./, (c) => c.toUpperCase()), checked: bo?.pointShape === sh, onClick: () => setBar(k, { pointShape: sh }) })) },
         { swatches, label: 'Point colour of this bar', current: bo?.pointColor, onPick: (c) => setBar(k, { pointColor: c }) },
-        { label: 'Outline only', checked: !!bo?.outline, onClick: () => setBar(k, { outline: bo?.outline ? undefined : true }) },
+        ...(!filled ? [] : [{ label: 'Outline only', checked: !!bo?.outline, onClick: () => setBar(k, { outline: bo?.outline ? undefined : true }) }]),
         { label: 'Reset this bar', disabled: !bo, onClick: () => setBar(k, null) }
       ];
       const setPartBar: MenuItem[] = [{ heading: `Whole data set: ${names[gi]}` }, ...dataSetItems(gi)];
@@ -286,7 +287,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
       } else if (s?.kind === 'title') {
         items = [{ heading: 'Title' }, { label: 'Edit title', onClick: () => { const r = t.getBoundingClientRect(); setEditing({ key: 'title', x: r.left, y: r.top, w: Math.max(200, r.width + 40), value: g.title }); } }, { label: 'Remove title', danger: true, onClick: () => onGraph({ ...g, title: '' }) }, 'sep', ...common];
       } else if (s?.kind === 'legend' || (s?.kind === 'group' && t.closest('[data-legend]'))) {
-        items = [{ heading: 'Legend' }, { label: 'Format legend…', onClick: () => open({ kind: 'legend' }) }, { label: 'Hide legend', onClick: () => onGraph({ ...g, showLegend: false }) }, 'sep', ...common];
+        items = [{ heading: 'Legend' }, { label: 'Format legend…', onClick: () => open({ kind: 'legend' }) }, { label: 'Hide legend', onClick: () => onGraph({ ...g, showLegend: false }) }, ...(s.kind === 'group' ? ['sep' as const, { heading: `Data set: ${names[s.index]}` }, ...dataSetItems(s.index)] : []), 'sep', ...common];
       } else if (s?.kind === 'group') {
         items = [{ heading: `Data set: ${names[s.index]}` }, ...dataSetItems(s.index), 'sep', ...common];
       } else if (s?.kind === 'sig') {
@@ -295,7 +296,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
         items = [
           ...common.slice(0, 4),
           // only where the graph has them
-          ...(!['column', 'nested'].includes(sheet.data.kind) || ['histogram', 'qq'].includes(g.type) ? [{ label: 'Show legend', checked: g.showLegend, onClick: () => onGraph({ ...g, showLegend: !g.showLegend }) }] : []),
+          ...((!['column', 'nested'].includes(sheet.data.kind) || ['histogram', 'qq'].includes(g.type)) && g.type !== 'heatmap' && sheet.result?.analysis !== 'correlation_matrix' ? [{ label: 'Show legend', checked: g.showLegend, onClick: () => onGraph({ ...g, showLegend: !g.showLegend }) }] : []),
           ...((['column', 'nested', 'grouped'].includes(sheet.data.kind) && !['histogram', 'qq', 'heatmap', 'raster'].includes(g.type) && (g.stack ?? 'none') === 'none') || sheet.data.kind === 'survival' ? [{ label: 'Show significance', checked: g.showSig, onClick: () => onGraph({ ...g, showSig: !g.showSig }) }] : []),
           ...common.slice(4)
         ];
