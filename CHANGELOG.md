@@ -11,7 +11,13 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 - Clicking an axis, a title or a bracket opens its own settings in the Format panel, instead of always the first tab.
 - A point can be clicked where an error bar lies over it.
 
+**Tables**
+
+- The names of the columns stay in view while you scroll down a long table, and the names of the rows while you scroll sideways.
+
 **Menus**
+
+- Right-click an experiment or a figure in the sidebar to rename, duplicate or delete it, or to add it to a figure.
 
 - A submenu stays open while you move towards it.
 - The arrow keys, Enter and the first letter of an item work in menus.
@@ -24,7 +30,13 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 
 **Values that are not on the graph**
 
-- When values fall outside the range of an axis, or are 0 or less on a log axis, a note under the graph says how many are not shown.
+- When values fall outside the range of an axis, or are 0 or less on a log axis, a note under the graph says how many are not shown. It also says when bars don't start at 0.
+
+**Windows and help**
+
+- A click beside a window in which you typed something no longer closes it and throws that away. Escape and Cancel still close it.
+- A help bubble is never cut off by the panel it is in, and the cards of the quick tour always fit in the window.
+- A project made with a newer version of Tessera says so when you open it.
 
 **Long names**
 

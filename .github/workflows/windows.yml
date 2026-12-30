@@ -63,6 +63,7 @@ jobs:
           - { name: safety, run: "safety" }
           - { name: broad, run: "broad" }
           - { name: rest, run: "rest" }
+          - { name: last, run: "last" }
           - { name: real, run: "win-real" }
           - { name: speed, run: "speed" }
           - { name: looks, run: "looks" }

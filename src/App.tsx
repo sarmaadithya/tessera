@@ -572,6 +572,7 @@ export default function App() {
   const openRef = useRef((_p: Project, _n: string, _f?: string) => {});
   openRef.current = async (p, n, f) => { if (await mayLeave(`Open “${n}”`)) loadProject(p, n, f); };
   const loadProject = (p: Project, name: string, path?: string) => {
+    if ((p.version as number) > 1) notify('This project was made with a newer version of Tessera. Update Tessera before you save it, or save it as a copy.');
     setFilePath(path && /\.tessera$/i.test(path) ? path : null);
     past.current = []; future.current = []; lastRun.current = {};
     loadUserPalettes(p.palettes ?? []);
@@ -671,8 +672,15 @@ export default function App() {
       if (!top.contains(at)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
       else if (e.shiftKey ? at === first : at === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
     };
+    // a click beside a window in which something was typed doesn't throw that away: the window stays, and shows that it does (Escape and Cancel close it)
+    const typed = (e: Event) => { const m = (e.target as HTMLElement).closest?.('.modal-bg') as HTMLElement | null; if (m && e.isTrusted) m.dataset.typed = '1'; };
+    const beside = (e: MouseEvent) => {
+      const m = e.target as HTMLElement; if (!e.isTrusted || !m.classList?.contains('modal-bg') || !m.dataset.typed) return;
+      e.stopPropagation(); e.preventDefault(); m.classList.remove('stay'); void m.offsetWidth; m.classList.add('stay');
+    };
+    window.addEventListener('input', typed, true); window.addEventListener('mousedown', beside, true);
     window.addEventListener('keydown', f); window.addEventListener('keydown', tab, true);
-    return () => { window.removeEventListener('keydown', f); window.removeEventListener('keydown', tab, true); };
+    return () => { window.removeEventListener('input', typed, true); window.removeEventListener('mousedown', beside, true); window.removeEventListener('keydown', f); window.removeEventListener('keydown', tab, true); };
   }, []);
 
   const icon = (s: Sheet) => kindInfo.find((k) => k.kind === s.data.kind)?.icon ?? '▥';
@@ -1076,7 +1084,9 @@ export default function App() {
                     </div>
                   )}
                   {project.sheets.map((s) => (
-                    <div key={s.id} className={`exp-item${s.id === currentId && !layout ? ' current' : ''}${picked.includes(s.id) ? ' picked' : ''}${dropAt?.id === s.id ? (dropAt.after ? ' drop-after' : ' drop-before') : ''}`} onClick={(e) => { if (!pickSheet(e, s.id)) go(s.id, 'graph'); }} onDoubleClick={() => setRenaming(s.id)}
+                    <div key={s.id} className={`exp-item${s.id === currentId && !layout ? ' current' : ''}${picked.includes(s.id) ? ' picked' : ''}${dropAt?.id === s.id ? (dropAt.after ? ' drop-after' : ' drop-before') : ''}`} onClick={(e) => { if (!pickSheet(e, s.id)) go(s.id, 'graph'); }} onContextMenu={(e) => { if ((e.target as HTMLElement).closest('input')) return; e.preventDefault(); const many = picked.length > 1 && picked.includes(s.id), ids = many ? picked : [s.id]; openContextMenu(e.clientX, e.clientY, [
+                        ...(many ? [{ heading: `${ids.length} experiments` }] : [{ label: 'Rename', onClick: () => setRenaming(s.id) }, { label: 'Duplicate', onClick: () => duplicateSheet(s) }]),
+                        { label: 'Add to figure', onClick: () => { addSheetToFigure(ids); setPicked([]); } }, 'sep', { label: many ? `Delete ${ids.length} experiments` : 'Delete', danger: true, onClick: () => { void deleteSheets(ids); } }]); }} onDoubleClick={() => setRenaming(s.id)}
                       draggable onDragStart={(e) => { e.dataTransfer.setData('application/x-tessera-sheet', s.id); e.dataTransfer.effectAllowed = 'copyMove'; dragSheet.current = s.id; }}
                       onDragEnd={() => { dragSheet.current = null; setDropAt(null); }}
                       // drop on another experiment to move it there (above or below, by where the pointer is)
@@ -1104,6 +1114,7 @@ export default function App() {
                     onDrop={(e) => { setDropFig(null); const sid = e.dataTransfer.getData('application/x-tessera-sheet'); if (sid) { e.preventDefault(); addSheetToFigure(sid); } }}>Combine graphs, images and text into a journal-ready figure.<button className="link" onClick={addToFigure}>Start with this graph</button></div>}
                   {layouts.map((l) => (
                     <div key={l.id} className={`nav-item${layoutId === l.id ? ' current' : ''}${dropFig === l.id ? ' drop' : ''}`} onClick={() => { setLayoutId(l.id); setView('layout'); }}
+                      onContextMenu={(e) => { e.preventDefault(); openContextMenu(e.clientX, e.clientY, [{ label: 'Open', onClick: () => { setLayoutId(l.id); setView('layout'); } }, { label: 'Delete figure', danger: true, onClick: () => deleteLayout(l.id) }]); }}
                       onDragOver={(e) => { if (e.dataTransfer.types.includes('application/x-tessera-sheet')) { e.preventDefault(); setDropFig(l.id); } }} onDragLeave={() => setDropFig(null)}
                       onDrop={(e) => { setDropFig(null); const sid = e.dataTransfer.getData('application/x-tessera-sheet'); if (sid) { e.preventDefault(); addSheetToFigure(sid, l.id); } }}>
                       <span className="kind"><Icon name="layout" size={14} /></span><span className="nm">{l.name}</span><span className="of">{l.items.filter((i) => i.type === 'graph').length === 1 ? '1 panel' : `${l.items.filter((i) => i.type === 'graph').length} panels`}</span>

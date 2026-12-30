@@ -10,14 +10,15 @@ export function valuesNotShown(sheet: Sheet): string | null {
     else if ((g.yMin !== null && v < g.yMin) || (g.yMax !== null && v > g.yMax)) range++;
   };
   const points = ['dot', 'paired', 'lines'].includes(g.type) || (['bar', 'box', 'violin'].includes(g.type) && g.showPoints);
-  if (d.kind === 'column') { if (!points || d.summary) return null; d.values.forEach((c, i) => { if (!g.seriesStyle?.[d.groups[i]]?.hidden) c.forEach((v, r) => { if (!out.has(`${i}:${r}`)) y(v); }); }); }
-  else if (d.kind === 'grouped') { if (!points || d.summary) return null; d.values.forEach((r) => r.forEach((c, i) => { if (!g.seriesStyle?.[d.cols[i]]?.hidden) c.forEach(y); })); }
+  if (d.kind === 'column') { if (points && !d.summary) d.values.forEach((c, i) => { if (!g.seriesStyle?.[d.groups[i]]?.hidden) c.forEach((v, r) => { if (!out.has(`${i}:${r}`)) y(v); }); }); }
+  else if (d.kind === 'grouped') { if (points && !d.summary) d.values.forEach((r) => r.forEach((c, i) => { if (!g.seriesStyle?.[d.cols[i]]?.hidden) c.forEach(y); })); }
   else if (d.kind === 'xy') d.values.forEach((r, i) => {
     const x = d.x[i], bad = typeof x === 'number' && ((g.xLog && x <= 0) || (g.xMin !== null && g.xMin !== undefined && x < g.xMin) || (g.xMax !== null && g.xMax !== undefined && x > g.xMax));
     r.forEach((c, s) => { if (g.seriesStyle?.[d.series[s]]?.hidden || g.rightSeries?.includes(d.series[s])) return; if (bad) c.forEach((v) => { if (typeof v === 'number') { if (g.xLog && x! <= 0) log++; else range++; } }); else c.forEach(y); });
   });
   else return null;
-  const n = log + range; if (!n) return null;
+  const cut = g.type === 'bar' && !g.yLog && g.yMin !== null && g.yMin > 0 ? ` The bars start at ${g.yMin}, not at 0.` : '';
+  const n = log + range; if (!n) return cut.trim() || null;
   const are = n === 1 ? '1 value is' : `${n} values are`;
-  return `${are} not shown: ${log && range ? 'outside the axis, or 0 or less on a log axis' : log ? '0 or less on a log axis' : 'outside the range of the axis'}.`;
+  return `${are} not shown: ${log && range ? 'outside the axis, or 0 or less on a log axis' : log ? '0 or less on a log axis' : 'outside the range of the axis'}.${cut}`;
 }

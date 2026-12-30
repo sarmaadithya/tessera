@@ -116,7 +116,9 @@ export default function Tour({ onClose, onVideo }: { onClose: () => void; onVide
     <div className="tour" role="dialog" aria-label="Quick tour">
       <div className="tour-catch" onClick={next} />
       <div className="tour-hole" style={hole} />
-      <div className="tour-card" key={i} style={{ left, top, width: W }}>
+      <div className="tour-card" key={i} style={{ left, top, width: W }}
+        // the real height is only known once it is drawn: move it up if it would stick out below
+        ref={(e) => { if (e && top + e.offsetHeight > window.innerHeight - 12) e.style.top = `${Math.max(12, window.innerHeight - e.offsetHeight - 12)}px`; }}>
         <div className="tour-count">{i + 1} / {steps.length}</div>
         <h3>{step.title}</h3>
         {step.demo && <div className="tour-demo">{step.demo}</div>}

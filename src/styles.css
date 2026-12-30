@@ -1523,3 +1523,13 @@ html[data-theme=dark] .card-x:hover, html[data-theme=dark] .card-x:focus-visible
 .g-axis:hover:not(:has(.g-text:hover)) > .g-hit { fill: rgba(47, 124, 246, 0.06); }
 /* a point is what you click, also where an error bar lies over it (the space around the bar still selects the bar) */
 .canvas svg [data-bar] line:not([data-point]), .canvas svg [data-bar] path[fill="none"]:not([data-point]) { pointer-events: none; }
+/* a window that keeps what was typed when you click beside it */
+.modal-bg.stay > * { animation: stay 0.28s ease; }
+@keyframes stay { 30% { transform: translateX(-5px); } 70% { transform: translateX(5px); } }
+@media (prefers-reduced-motion: reduce) { .modal-bg.stay > * { animation: none; outline: 2px solid var(--accent); } }
+/* the names stay in view: of the columns while scrolling down, of the rows while scrolling sideways */
+.datagrid table.grid thead { position: sticky; top: -12px; z-index: 4; }
+.datagrid table.grid thead th { background: #f6f6f9; }
+.datagrid table.grid td.rowtitle, .datagrid table.grid thead th.rowtitle-h { position: sticky; left: -16px; z-index: 2; background: #f6f6f9; }
+.datagrid table.grid td.rowtitle { z-index: 1; }
+html[data-theme=dark] .datagrid table.grid thead th, html[data-theme=dark] .datagrid table.grid td.rowtitle, html[data-theme=dark] .datagrid table.grid thead th.rowtitle-h { background: #2a2a2f; }
