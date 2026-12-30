@@ -648,6 +648,8 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // “select all” outside a text field would mark every word in the window
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !e.defaultPrevented && !(e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable], .con-out, pre')) { e.preventDefault(); return; }
       if (desktop()?.onMenu) return; // the native menu handles shortcuts in the desktop app
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;

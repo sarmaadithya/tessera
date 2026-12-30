@@ -86,7 +86,10 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   // scrolling the page would leave the typing field behind: the text is saved and the field closes
   useEffect(() => {
     if (!editing) return;
-    const away = (e: Event) => { if (!(e.target as HTMLElement).classList?.contains('inline-edit')) inputRef.current?.blur(); };
+    // only when the picture really moved: the end of a scroll from just before the click must not close the field
+    const at = () => { const r = document.querySelector('.canvas .paper')?.getBoundingClientRect(); return r ? [r.left, r.top] : null; };
+    const from = at();
+    const away = (e: Event) => { if ((e.target as HTMLElement).classList?.contains('inline-edit')) return; const now = at(); if (!from || !now || Math.hypot(now[0] - from[0], now[1] - from[1]) > 3) inputRef.current?.blur(); };
     window.addEventListener('scroll', away, true); return () => window.removeEventListener('scroll', away, true);
   }, [editing]);
   const unseen = useMemo(() => valuesNotShown(sheet), [sheet]);

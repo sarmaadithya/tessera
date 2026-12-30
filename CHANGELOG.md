@@ -38,6 +38,7 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 - A help bubble is never cut off by the panel it is in, and the cards of the quick tour always fit in the window.
 - **View**, **Larger Text and Buttons** makes the whole window larger. Tessera remembers the size.
 - Drop an Excel, CSV or project file anywhere on the window to open it. Before, this only worked for projects on the home screen.
+- Select all (⌘A or Ctrl+A) outside a text field no longer marks all the words in the window.
 - A project made with a newer version of Tessera says so when you open it.
 
 **Long names**
