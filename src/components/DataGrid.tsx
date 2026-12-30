@@ -75,6 +75,20 @@ function TextCell({ value, onChange, className, placeholder }: { value: string; 
   return <input className={className ?? 'head'} aria-label={className === 'rowtitle-in' ? 'Name of the row' : 'Name'} value={value} placeholder={placeholder} spellCheck={false} onChange={(e) => onChange(e.target.value)} onFocus={(e) => e.currentTarget.select()} />;
 }
 
+/** Long tables are drawn in portions: more rows appear before you reach the end while scrolling. All values are used from the start. */
+const PORTION = 400;
+function usePortion(rows: number) {
+  const [upTo, setUpTo] = useState(PORTION);
+  const end = useRef<HTMLTableRowElement>(null);
+  const more = rows > upTo + 60;
+  useEffect(() => {
+    if (!more || !end.current) return;
+    const o = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setUpTo((n) => n + PORTION); }, { root: null, rootMargin: '1500px 0px' });
+    o.observe(end.current); return () => o.disconnect();
+  }, [more, upTo]);
+  const rest = more ? <tr ref={end} className="more-rows"><td className="rownum" /><td colSpan={99}>{(rows - upTo).toLocaleString('en')} more rows appear while you scroll</td></tr> : null;
+  return { drawn: more ? upTo : rows, rest };
+}
 const focusCell = (id: string) => setTimeout(() => (document.getElementById(id) as HTMLInputElement | null)?.focus(), 0);
 
 /** "Transpose when pasting": rows of the copied block become columns (kept for this computer) */
@@ -194,6 +208,7 @@ type Labels = { name: string; values: (string | null)[] }[];
 
 function ColumnGrid({ data, onChange, ex, labels, onLabels }: { data: ColumnData; onChange: (d: ColumnData, labels?: Labels, change?: TableChange) => void; ex: Ex; labels?: Labels; onLabels?: (l: Labels, rename?: { from: string; to: string }) => void }) {
   const nRows = Math.max(12, ...data.values.map((v) => v.length + 4), ...(labels ?? []).map((l) => l.values.length + 4));
+  const { drawn, rest } = usePortion(nRows);
   const set = (c: number, r: number, v: Cell) => {
     const values = data.values.map((col) => [...col]);
     while (values[c].length <= r) values[c].push(null);
@@ -297,7 +312,7 @@ function ColumnGrid({ data, onChange, ex, labels, onLabels }: { data: ColumnData
           </tr>
         </thead>
         <tbody>
-          {Array.from({ length: nRows }, (_, r) => (
+          {Array.from({ length: drawn }, (_, r) => (
             <tr key={r}>
               <td className="rownum">{r + 1}</td>
               {labels?.map((l, j) => (
@@ -321,6 +336,7 @@ function ColumnGrid({ data, onChange, ex, labels, onLabels }: { data: ColumnData
               <td></td>
             </tr>
           ))}
+          {rest}
         </tbody>
       </table>
     </div>
@@ -450,6 +466,7 @@ function GroupedGrid({ data, onChange, ex, mode = 'grouped' }: { data: GroupedDa
 function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYData, change?: TableChange) => void; ex?: Ex; mode: 'xy' | 'survival' }) {
   const { series, reps } = data;
   const nRows = Math.max(data.x.length + 4, 12);
+  const { drawn, rest } = usePortion(nRows);
   const get = (r: number, s: number, k: number) => data.values[r]?.[s]?.[k] ?? null;
   const grow = (n: number) => {
     const x = [...data.x]; const values = data.values.map((row) => row.map((c) => [...c]));
@@ -540,7 +557,7 @@ function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYDa
           {mode === 'xy' && <tr>{series.map((_, s) => Array.from({ length: reps }, (_, k) => <th key={`${s}-${k}`} className={`rep${k === 0 ? ' first' : ''}`}>{letters(s)}:Y{k + 1}</th>))}</tr>}
         </thead>
         <tbody>
-          {Array.from({ length: nRows }, (_, r) => (
+          {Array.from({ length: drawn }, (_, r) => (
             <tr key={r}>
               <td className="rownum">{r + 1}</td>
               <td className={`xcell${data.xFormat && data.xFormat !== 'number' ? ' wide' : ''}`}><NumCell id={`x-${r}`} value={data.x[r] ?? null} parse={mode === 'xy' && data.xFormat && data.xFormat !== 'number' ? xParse : undefined} fmt={mode === 'xy' && data.xFormat && data.xFormat !== 'number' ? xFmt : undefined} onCommit={(v) => setX(r, v)} onPaste={(t) => paste(r, 0, t)} onNav={(dr, dc) => nav(r, 0, dr, dc)} /></td>
@@ -553,6 +570,7 @@ function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYDa
               <td></td>
             </tr>
           ))}
+          {rest}
         </tbody>
       </table>
     </div>
@@ -563,6 +581,7 @@ function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYDa
 
 function NestedGrid({ data, onChange, ex }: { data: NestedData; onChange: (d: NestedData, change?: TableChange) => void; ex: Ex }) {
   const nRows = Math.max(10, ...data.values.flatMap((g) => g.map((u) => u.length + 3)));
+  const { drawn, rest } = usePortion(nRows);
   const clone = () => data.values.map((g) => g.map((u) => [...u]));
   const set = (g: number, u: number, r: number, v: Cell) => {
     const values = clone(); const col = values[g][u];
@@ -617,7 +636,7 @@ function NestedGrid({ data, onChange, ex }: { data: NestedData; onChange: (d: Ne
           )))}</tr>
         </thead>
         <tbody>
-          {Array.from({ length: nRows }, (_, r) => (
+          {Array.from({ length: drawn }, (_, r) => (
             <tr key={r}>
               <td className="rownum">{r + 1}</td>
               {flat.map(([g, u], fi) => (
@@ -629,6 +648,7 @@ function NestedGrid({ data, onChange, ex }: { data: NestedData; onChange: (d: Ne
               <td></td>
             </tr>
           ))}
+          {rest}
         </tbody>
       </table>
     </div>

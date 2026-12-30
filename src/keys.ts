@@ -15,7 +15,7 @@ export function useWindowsKeyNames() {
     for (let n = w.nextNode(); n; n = w.nextNode()) if (/[⌘⇧⌥⌫↩＋]/.test(n.nodeValue ?? '')) n.nodeValue = swap(n.nodeValue!);
     if (root instanceof Element) for (const el of [root, ...root.querySelectorAll('[title],[placeholder]')]) for (const a of ['title', 'placeholder']) { const v = el.getAttribute(a); if (v && /[⌘⇧⌥]/.test(v)) el.setAttribute(a, swap(v)); }
   };
-  new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') fix(m.target); m.addedNodes.forEach(fix); if (m.type === 'attributes') fix(m.target); } })
+  new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') fix(m.target); m.addedNodes.forEach((n) => { if (!(n instanceof SVGElement)) fix(n); }); if (m.type === 'attributes') fix(m.target); } })
     .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] });
   fix(document.body);
 }

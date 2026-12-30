@@ -1,5 +1,5 @@
 // Shared axes, titles and legend for XY, survival and contingency graphs.
-import { useState, type ReactNode, type SVGProps } from 'react';
+import { memo, useState, type ReactNode, type SVGProps } from 'react';
 import { follow } from '../drag';
 import { scaleLinear, scaleLog } from 'd3-scale';
 import type { GraphSpec, PointShape, Selection } from '../types';
@@ -150,7 +150,7 @@ export function withBreak(a: NumAxis, spec: GraphSpec, plotH: number): NumAxis {
   if (!b || a.log || !(b.to > b.from)) return a;
   const [d0, d1] = a.domain;
   if (!(b.from > d0 && b.to < d1)) return a;
-  const gap = 10;
+  const gap = Math.max(10, spec.fontSize * (spec.horizontal ? 2.2 : 1.15)); // room for the numbers on both sides
   const lowLen = b.from - d0, upLen = d1 - b.to;
   const usable = plotH - gap;
   const lowPx = Math.max(12, Math.min(usable - 12, usable * 0.35 + usable * 0.3 * (lowLen / (lowLen + upLen))));
@@ -161,8 +161,10 @@ export function withBreak(a: NumAxis, spec: GraphSpec, plotH: number): NumAxis {
   };
   const lo = numAxisRaw(d0, b.from, plotH, plotH - lowPx, { zero: false, min: d0, max: b.from });
   const up = numAxisRaw(b.to, d1, plotH - lowPx - gap, 0, { zero: false, min: b.to, max: d1 });
-  const ticks = [...lo.ticks.filter((t) => t >= d0 && t <= b.from), ...up.ticks.filter((t) => t >= b.to && t <= d1)];
   const fmt = (v: number) => `${spec.yPrefix ?? ''}${spec.yDecimals !== null && spec.yDecimals !== undefined ? v.toFixed(spec.yDecimals) : String(Number(v.toPrecision(6)))}${spec.ySuffix ?? ''}`;
+  // on a sideways graph the numbers stand next to each other: leave out every second one where they would touch
+  const thin = (t: number[]): number[] => (spec.horizontal && t.length > 2 && Math.abs(scale(t[1]) - scale(t[0])) < Math.max(...t.map((v) => textW(fmt(v), spec.fontSize))) + 5 ? thin(t.filter((_, i) => i % 2 === 0)) : t);
+  const ticks = [...thin(lo.ticks.filter((t) => t >= d0 && t <= b.from)), ...thin(up.ticks.filter((t) => t >= b.to && t <= d1))];
   return { ...a, scale, ticks, fmt, minor: [], brk: { p0: plotH - lowPx - gap, p1: plotH - lowPx } };
 }
 
@@ -291,6 +293,9 @@ export function Marker({ x, y, size, shape, fill, stroke }: { x: number; y: numb
     default: return <circle cx={x} cy={y} r={r} fill={f} stroke={sc} strokeWidth={sw} />;
   }
 }
+
+/** A point of a graph, kept as it is on the page while it does not change (a graph can have thousands). `turn` keeps it upright in a sideways graph. */
+export const Point = memo(function Point({ turn, ...p }: Parameters<typeof Marker>[0] & { turn?: string }) { return turn ? <g transform={turn}><Marker {...p} /></g> : <Marker {...p} />; });
 
 /** Every symbol shape, for pickers. */
 export const ALL_SHAPES: PointShape[] = ['circle', 'square', 'triangle', 'diamond', 'triangle-down', 'hexagon', 'star', 'cross', 'plus', 'circle-open', 'square-open', 'triangle-open', 'diamond-open', 'triangle-down-open', 'hexagon-open', 'star-open'];

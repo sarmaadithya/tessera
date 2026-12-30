@@ -7,7 +7,7 @@ import { comparisonP, starCount } from '../model/starScale';
 import { clean, formatP, kde, stars, summarize, summaryFromMean, type Summary } from '../model/stats';
 import { withEffectiveData } from '../model/extract';
 import { allSlots, MAIN } from '../model/slots';
-import { Frame, frameLayout, hframeLayout, INK, Marker, numAxis, PX_PER_CM, withBreak, yOpts, type EditTarget, type LegendItem } from './frame';
+import { Frame, frameLayout, hframeLayout, INK, numAxis, PX_PER_CM, withBreak, Point, yOpts, type EditTarget, type LegendItem } from './frame';
 import { follow } from '../drag';
 import { HeatmapGraph, heatmapLayout } from './Heatmap';
 import { ContingencyGraph, MultivarGraph, otherGraphSize, otherPlotOrigin, PieGraph, SurvivalGraph, XYGraph, contingencyWidth } from './OtherGraphs';
@@ -313,7 +313,6 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
   const Y = (v: number) => (spec.yLog && !(v > 0) ? plotH : yAxis.scale(v));
   // horizontal graphs are drawn upright and turned; text and symbols are turned back so they read normally
   const up = (x: number, y: number) => (hz ? `rotate(-90 ${x} ${y})` : undefined);
-  const Mk = (p: Parameters<typeof Marker>[0] & { k?: string | number }) => (hz ? <g key={p.k} transform={up(p.x, p.y)}><Marker {...p} /></g> : <Marker key={p.k} {...p} />);
   const bs = spec.bracket ?? {};
   // drag a bracket or symbol up or down; it is saved as a shift in sigShift (fraction of the plot height)
   const [sigDrag, setSigDrag] = useState<{ key: string; dy: number } | null>(null);
@@ -408,7 +407,7 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
             <line x1={cx - w / 2} x2={cx + w / 2} y1={Y(s.median)} y2={Y(s.median)} strokeWidth={lw * 1.6} />
           </g>
         );
-        if (!spec.showPoints) outliers.forEach((v, k) => parts.push(<Mk key={`o${k}`} k={`o${k}`} x={cx} y={Y(v)} size={it.size * 0.8} shape={it.shape} fill={it.pointCol ?? pointFill(spec, color)} stroke={INK} />));
+        if (!spec.showPoints) outliers.forEach((v, k) => parts.push(<Point turn={up(cx, Y(v))} key={`o${k}`} x={cx} y={Y(v)} size={it.size * 0.8} shape={it.shape} fill={it.pointCol ?? pointFill(spec, color)} stroke={INK} />));
       } else if (spec.type === 'violin') {
         const dens = kde(usable);
         if (dens.length) {
@@ -443,7 +442,7 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
               const inSet = (selection?.kind === 'group' && selection.index === it.groupIndex) || (selection?.kind === 'point' && selection.group === it.groupIndex);
               onSelect?.(inSet || ev.altKey ? { kind: 'point', group: it.groupIndex, row: rows[k] } : { kind: 'group', index: it.groupIndex });
             } : undefined}>
-              <Mk x={px} y={py} size={ov?.size ?? it.size} shape={ov?.shape ?? it.shape} fill={f} stroke={st} />
+              <Point turn={up(px, py)} x={px} y={py} size={ov?.size ?? it.size} shape={ov?.shape ?? it.shape} fill={f} stroke={st} />
               {lab && <text x={px + it.size * 0.8} y={py} dy="0.34em" fontSize={spec.fontSize * 0.7} fill={INK} transform={up(px, py)}>{lab}</text>}
               {!forExport && rows && selection?.kind === 'point' && selection.group === it.groupIndex && selection.row === rows[k] && <circle cx={px} cy={py} r={it.size * 0.9} fill="none" stroke="#2f7cf6" strokeDasharray="3 2" />}
             </g>
@@ -462,16 +461,16 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
               <line x1={mx - cap / 2} x2={mx + cap / 2} y1={Y(e[1])} y2={Y(e[1])} />
               {spec.errorDirection === 'both' && <line x1={mx - cap / 2} x2={mx + cap / 2} y1={Y(e[0])} y2={Y(e[0])} />}
             </g>}
-            <Mk k="pm" x={mx} y={Y(centre)} size={it.size * 1.7} shape={it.shape} fill={it.pointCol ?? col} stroke={spec.pairedMean === 'on' ? INK : own.pointBorder ?? darken(col, 0.35)} />
+            <Point turn={up(mx, Y(centre))} x={mx} y={Y(centre)} size={it.size * 1.7} shape={it.shape} fill={it.pointCol ?? col} stroke={spec.pairedMean === 'on' ? INK : own.pointBorder ?? darken(col, 0.35)} />
           </g>
         );
       }
       if (it.unitMeans) {
-        it.unitMeans.forEach((u, k) => parts.push(<Mk key={`um${k}`} k={`um${k}`} x={cx + (k - (it.unitMeans!.length - 1) / 2) * Math.min(10, w / (it.unitMeans!.length + 1))} y={Y(u.mean)} size={it.size * 1.7} shape="diamond" fill={unitColors[u.unit % unitColors.length]} stroke={INK} />));
+        it.unitMeans.forEach((u, k) => parts.push(<Point turn={up(cx + (k - (it.unitMeans!.length - 1) / 2) * Math.min(10, w / (it.unitMeans!.length + 1)), Y(u.mean))} key={`um${k}`} x={cx + (k - (it.unitMeans!.length - 1) / 2) * Math.min(10, w / (it.unitMeans!.length + 1))} y={Y(u.mean)} size={it.size * 1.7} shape="diamond" fill={unitColors[u.unit % unitColors.length]} stroke={INK} />));
       }
       if ((spec.type === 'dot' || spec.type === 'meanerr' || spec.type === 'lines' || (sheet.data.kind === 'nested' && !['bar', 'box', 'violin'].includes(spec.type))) && Number.isFinite(centre)) {
         parts.push(errBar(spec.type === 'lines' ? it.size * 1.5 : w * 0.36, errInk, 'err2'));
-        if (spec.type === 'meanerr' || spec.type === 'lines') { const f = it.pointCol ?? color; parts.push(<Mk key="mean" k="mean" x={cx} y={Y(centre)} size={it.size * (spec.type === 'lines' ? 1 : 1.3)} shape={it.shape} fill={f} stroke={own.pointBorder ?? darken(f, 0.4)} />); }
+        if (spec.type === 'meanerr' || spec.type === 'lines') { const f = it.pointCol ?? color; parts.push(<Point turn={up(cx, Y(centre))} key="mean" x={cx} y={Y(centre)} size={it.size * (spec.type === 'lines' ? 1 : 1.3)} shape={it.shape} fill={f} stroke={own.pointBorder ?? darken(f, 0.4)} />); }
         else { const mw = w * MEAN_LINE; parts.push(<line key="mean" x1={cx - mw / 2} x2={cx + mw / 2} y1={Y(centre)} y2={Y(centre)} stroke={INK} strokeWidth={lw * 1.6} />); }
       }
       if (spec.valueLabels !== 'none') {

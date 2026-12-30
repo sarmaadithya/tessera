@@ -265,7 +265,7 @@ label.radio input[type=number] { width: 56px; }
 .ltools button { padding: 2px 7px; min-width: 28px; }
 .ltools select { max-width: 150px; }
 .pf { font-size: 12px; padding: 4px 0; line-height: 1.4; }
-.pf.warn { color: #8a5a00; }
+.pf.warn { color: var(--warn-ink); }
 .pf.ok { color: var(--ok); }
 .fp-row textarea { width: 100%; font: inherit; border: 1px solid var(--line2); border-radius: 5px; padding: 4px; }
 .banner.recover { background: #eaf3ff; border-color: #c7dcfa; color: #173f86; display: flex; gap: 12px; align-items: center; }
@@ -1278,7 +1278,7 @@ html[data-theme=dark] .update-banner { background: rgba(44, 44, 50, 0.97); borde
    One set of surfaces: translucent glass panels with a light rim, over a soft colour field.
    Colour is kept for the data and for the answers (significant results, the selected item). */
 :root {
-  --ink: #1d1f24; --ink-2: #4a4f5c; --ink-3: #8a909e;
+  --ink: #1d1f24; --ink-2: #4a4f5c; --ink-3: #6b7180;
   --hair: rgba(28, 36, 64, 0.08); --hair-2: rgba(28, 36, 64, 0.13);
   --sig: #2449d8; --sig-bg: linear-gradient(180deg, #f0f4ff, #e4ebff); --sig-edge: rgba(36, 73, 216, 0.18);
   --warn-ink: #8a5a00; --warn-bg: linear-gradient(180deg, #fff8e8, #fff0cf);
@@ -1533,3 +1533,6 @@ html[data-theme=dark] .card-x:hover, html[data-theme=dark] .card-x:focus-visible
 .datagrid table.grid td.rowtitle, .datagrid table.grid thead th.rowtitle-h { position: sticky; left: -16px; z-index: 2; background: #f6f6f9; }
 .datagrid table.grid td.rowtitle { z-index: 1; }
 html[data-theme=dark] .datagrid table.grid thead th, html[data-theme=dark] .datagrid table.grid td.rowtitle, html[data-theme=dark] .datagrid table.grid thead th.rowtitle-h { background: #2a2a2f; }
+html[data-theme=dark] .home h3 { color: #c9c9d0; }
+html[data-theme=dark] .home-hero h1 { background-image: linear-gradient(90deg, #f1f2f6, #a99cff); }
+.more-rows td { color: var(--muted); font-size: 12px; padding: 8px 12px; text-align: left; }

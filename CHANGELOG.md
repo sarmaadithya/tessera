@@ -30,7 +30,7 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 
 **Values that are not on the graph**
 
-- When values fall outside the range of an axis, or are 0 or less on a log axis, a note under the graph says how many are not shown. It also says when bars don't start at 0.
+- When values fall outside the range of an axis, or are 0 or less on a log axis, a note under the graph says how many are not shown. It also says when bars don't start at 0, and when values lie inside a break in the axis.
 
 **Windows and help**
 
@@ -38,6 +38,9 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 - A help bubble is never cut off by the panel it is in, and the cards of the quick tour always fit in the window.
 - **View**, **Larger Text and Buttons** makes the whole window larger. Tessera remembers the size.
 - Drop an Excel, CSV or project file anywhere on the window to open it. Before, this only worked for projects on the home screen.
+- Large tables react about five times as fast: only the points and rows that change are drawn again.
+- The numbers on both sides of a break in the axis no longer touch.
+- Grey text is darker, and a few texts in dark mode are lighter, so that they are easier to read.
 - Select all (⌘A or Ctrl+A) outside a text field no longer marks all the words in the window.
 - A project made with a newer version of Tessera says so when you open it.
 
