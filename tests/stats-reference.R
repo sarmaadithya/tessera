@@ -21,3 +21,8 @@ m<-list(c(5,6,7),c(8,9,7.5,9.1),c(4,5.5),c(9,8.2,10,7.9),c(6,6.2,5.8,7),c(12,11,
 fit<-lm(v~r*c,g,contrasts=list(r=contr.sum,c=contr.sum)); a3<-Anova(fit,type=3); tb<-o$two$anova_table; chk('two-way type III',c(tb[[1]]$F,tb[[2]]$F,tb[[3]]$F),c(a3['r:c','F value'],a3['c','F value'],a3['r','F value']))
 q<-summary(emmeans(fit,~c|r)|>pairs(adjust='none'),infer=c(TRUE,TRUE)); chk('two-way raw p',pick('two','p'),q$p.value); chk('two-way sidak',pick('two','p_adj'),1-(1-q$p.value)^3); ee<-summary(pairs(emmeans(fit,~c|r)),by=NULL,adjust='sidak',infer=c(TRUE,TRUE)); chk('two-way CI',pick('two','ci_low'),ee$lower.CL,1e-3)
 M<-matrix(c(12,4,5,15),2); fi<-fisher.test(M); chk('fisher p',o$cont$summary$p,fi$p.value); chk('chisq',c(o$chi$summary$stat,o$chi$summary$p),unlist(chisq.test(M,correct=FALSE)[c('statistic','p.value')]))
+
+# repeated measures: comparisons that do not assume sphericity
+chk('rm tukey p (emmeans, multivariate)',pick('rm','p_adj'),summary(pairs(emmeans(r,'t',model='multivariate')))$p.value); ci<-summary(pairs(emmeans(r,'t',model='multivariate')),infer=c(TRUE,TRUE)); chk('rm tukey CI',c(pick('rm','ci_low'),pick('rm','ci_high')),c(ci$lower.CL,ci$upper.CL),1e-3)
+V<-list(list(c(5,6,7,5.5),c(6.6,8,7.5,9.1)),list(c(4,5.5,6,5.1),c(9,8.2,10,7.9)),list(c(6,6.2,8.8,7),c(7.5,8.9,7.1,9.4)))
+for (pp in c(FALSE,TRUE)) { q<-sapply(V,function(x) t.test(x[[1]],x[[2]],paired=pp)$p.value); chk(paste('two-way rm comparisons',pp),pick(if (pp) 'rm2b' else 'rm2','p_adj'),1-(1-q)^3) }

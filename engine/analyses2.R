@@ -34,7 +34,7 @@ rm_anova <- function(vals, labels, sel, args) {
   pairs <- pairs_for(k, args$family %||% "all", if (is.null(args$control)) NULL else which(sel - 1 == args$control) - 1)
   warn <- character(0)
   if (m$dropped > 0) warn <- c(warn, sprintf("%d row(s) with a missing value were left out (repeated measures need complete rows)", m$dropped))
-  if (k > 2 && eps < 0.5 && !grepl("^paired_", posthoc))
+  if (!geisser && k > 2 && eps < 0.5 && !grepl("^paired_", posthoc))
     warn <- c(warn, sprintf("Sphericity is strongly violated (Geisser-Greenhouse epsilon = %.2f%s). The ANOVA is corrected for this, but post tests that pool the error are not: choose 'Separate paired t tests' as the multiple comparisons.", eps, if (n <= k) sprintf(", with only %d subjects for %d groups", n, k) else ""))
   list(
     summary = list(stat_name = "F", stat = Fv, df1 = if (geisser) eps * df_t else df_t, df2 = if (geisser) eps * df_r else df_r,
@@ -49,13 +49,17 @@ rm_anova <- function(vals, labels, sel, args) {
     matching = list(F = F_subj, p = pf(F_subj, df_s, df_r, lower.tail = FALSE)),
     posthoc = posthoc,
     comparisons = if (posthoc %in% c("paired_holm", "paired_bonferroni", "paired_none")) paired_comparisons(Y, labels, pairs, sub("^paired_", "", posthoc), sel)
+                  else if (geisser) own_error_comparisons(Y, labels, pairs, posthoc, orig = sel)
                   else pooled_comparisons(colMeans(Y), rep(n, k), labels, pairs, ms_r, df_r, posthoc, orig = sel),
     vals = lapply(seq_len(k), function(j) Y[, j]),
     warnings = warn,
     rcode_tail = paste0(
       "dat <- data.frame(subject = factor(rep(seq_len(nrow(Y)), ncol(Y))), group = factor(rep(colnames(Y), each = nrow(Y)), levels = colnames(Y)), value = as.vector(Y))\n",
       "summary(aov(value ~ group + Error(subject/group), data = dat))\n",
-      "# the same with the Geisser-Greenhouse correction (G-G Pr), as Tessera reports it\nanova(lm(Y ~ 1), X = ~ 1, test = \"Spherical\")\n")
+      "# the same with the Geisser-Greenhouse correction (G-G Pr), as Tessera reports it\nanova(lm(Y ~ 1), X = ~ 1, test = \"Spherical\")\n",
+      if (geisser) paste0("# each comparison uses only its own two columns (a paired t test), as sphericity is not assumed; the P values are then corrected (", sub("^paired_", "", posthoc), ")\n",
+        "pairwise.t.test(dat$value, dat$group, paired = TRUE, p.adjust.method = \"none\")\n",
+        if (posthoc == "tukey") "# Tukey: ptukey(abs(t) * sqrt(2), ncol(Y), nrow(Y) - 1, lower.tail = FALSE), with t of each paired t test\n" else ""))
   )
 }
 
@@ -328,6 +332,33 @@ survival_test <- function(args) {
   out
 }
 
+
+# Comparisons after repeated measures without assuming sphericity (Maxwell & Delaney; the same as Prism, and as emmeans on a
+# multivariate model): each pair uses only its own two columns (the paired t statistic, n - 1 df); Tukey and Dunnett then use
+# their usual distributions with those df.
+own_error_comparisons <- function(Y, labels, pairs, method, orig = seq_len(ncol(Y))) {
+  if (!length(pairs)) return(list())
+  n <- nrow(Y); k <- ncol(Y); m <- length(pairs); df <- n - 1
+  rows <- lapply(pairs, function(pr) { d <- Y[, pr[1]] - Y[, pr[2]]; se <- sd(d) / sqrt(n); if (no_spread(d)) se <- 0
+    list(i = pr[1], j = pr[2], diff = mean(d), se = se, sd = sd(d), t = mean(d) / se) })
+  tt <- vapply(rows, `[[`, 0, "t"); p <- 2 * pt(-abs(tt), df); ok <- is.finite(tt)
+  crit <- NA_real_; padj <- rep(NA_real_, m)
+  if (method == "tukey") { padj <- ptukey(abs(tt) * sqrt(2), k, df, lower.tail = FALSE); crit <- qtukey(0.95, k, df) / sqrt(2) }
+  else if (method == "newman_keuls") {
+    rk <- match(seq_len(k), order(colMeans(Y))); padj <- vapply(rows, function(r) ptukey(abs(r$t) * sqrt(2), abs(rk[r$i] - rk[r$j]) + 1, df, lower.tail = FALSE), 0)
+  } else if (method == "dunnett" && m > 1 && all(ok) && requireNamespace("mvtnorm", quietly = TRUE)) {
+    R <- cor(sapply(pairs, function(pr) Y[, pr[1]] - Y[, pr[2]])); set.seed(1)
+    padj <- vapply(tt, function(x) 1 - mvtnorm::pmvt(lower = rep(-abs(x), m), upper = rep(abs(x), m), df = df, corr = R, algorithm = mvtnorm::GenzBretz(abseps = 1e-5))[1], 0)
+    crit <- mvtnorm::qmvt(0.95, tail = "both.tails", df = df, corr = R)$quantile
+  } else {
+    if (method == "dunnett") method <- "sidak"
+    padj[ok] <- adjust_p(p[ok], method)
+    crit <- switch(method, none = qt(0.975, df), bonferroni = qt(1 - 0.025 / m, df), sidak = qt(1 - (1 - 0.95^(1 / m)) / 2, df), NA_real_)
+  }
+  lapply(seq_along(rows), function(q) { r <- rows[[q]]
+    list(a = labels[r$i], b = labels[r$j], ai = orig[r$i] - 1, bi = orig[r$j] - 1, diff = r$diff, ci_low = if (ok[q]) r$diff - crit * r$se else NA_real_, ci_high = if (ok[q]) r$diff + crit * r$se else NA_real_,
+         t = if (ok[q]) r$t else NA_real_, df = df, p = if (ok[q]) p[q] else NA_real_, p_adj = padj[q], d = if (ok[q]) r$diff / r$sd else NA_real_) })
+}
 
 # post tests for repeated measures that do not assume sphericity: a paired t test for each pair, then a correction
 paired_comparisons <- function(Y, labels, pairs, method, orig = seq_len(ncol(Y))) {

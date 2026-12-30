@@ -293,6 +293,40 @@ grouped_one_sample <- function(args) {
        rcode = paste0(paste(code, collapse = "\n"), "\n"))
 }
 
+# Comparisons between data sets within each row after a two-way repeated-measures ANOVA. Sphericity is not assumed, so each uses
+# only its own two cells: Welch's t test for different subjects, a paired t test when the same subjects are in both.
+# As after an ordinary two-way ANOVA, the Sidak correction covers every comparison made.
+within_row_tests <- function(d, rn, cn, paired) {
+  raw <- list()
+  for (i in seq_along(rn)) for (pr in pairs_for(length(cn), "all", NULL)) {
+    x <- d[d$row == rn[i] & d$col == cn[pr[1]], ]; y <- d[d$row == rn[i] & d$col == cn[pr[2]], ]
+    if (paired) { id <- intersect(x$subject, y$subject); a <- x$value[match(id, x$subject)]; b <- y$value[match(id, y$subject)] } else { a <- x$value; b <- y$value }
+    if (length(a) < 2 || length(b) < 2) next
+    flat <- if (paired) no_spread(a - b) else no_spread(a, b)
+    raw[[length(raw) + 1]] <- list(i = i, pr = pr, a = a, b = b, tt = if (flat) NULL else t.test(a, b, paired = paired))
+  }
+  m <- max(1, sum(!vapply(raw, function(z) is.null(z$tt), TRUE))); lev <- 0.95^(1 / m)  # comparisons that could be made
+  lapply(raw, function(z) { ok <- !is.null(z$tt); p <- if (ok) z$tt$p.value else NA_real_
+    ci <- if (ok) t.test(z$a, z$b, paired = paired, conf.level = lev)$conf.int else c(NA_real_, NA_real_)
+    list(within = rn[z$i], a = cn[z$pr[1]], b = cn[z$pr[2]], ai = z$pr[1] - 1, bi = z$pr[2] - 1, wi = z$i - 1, diff = mean(z$a) - mean(z$b),
+         ci_low = ci[1], ci_high = ci[2], t = if (ok) unname(z$tt$statistic) else NA_real_, df = if (ok) unname(z$tt$parameter) else NA_real_, p = p, p_adj = if (ok) -expm1(m * log1p(-p)) else NA_real_) })
+}
+within_row_label <- function(paired) paste0("Šídák's multiple comparisons test (", if (paired) "paired t tests" else "Welch's t tests", " within each row, sphericity not assumed)")
+within_row_code <- function(paired) paste0("# comparisons between the data sets within each row", if (paired) ": paired t tests" else ": Welch's t tests", ", Sidak-corrected for all of them\n",
+  "tests <- do.call(rbind, lapply(split(dat, dat$row), function(s) { cb <- combn(levels(droplevels(s$col)), 2); data.frame(row = s$row[1], pair = apply(cb, 2, paste, collapse = \" - \"), p = apply(cb, 2, function(g) {\n",
+  if (paired) "  w <- merge(s[s$col == g[1], ], s[s$col == g[2], ], by = \"subject\"); tryCatch(t.test(w$value.x, w$value.y, paired = TRUE)$p.value, error = function(e) NA) })) }))\n"
+  else "  tryCatch(t.test(s$value[s$col == g[1]], s$value[s$col == g[2]])$p.value, error = function(e) NA) })) }))\n",
+  "tests$p_sidak <- 1 - (1 - tests$p)^sum(!is.na(tests$p)); tests\n")
+# the mixed model's comparisons, Sidak-corrected for all of them (emmeans corrects within each row only)
+model_row_tests <- function(fit, rn, cn) {
+  con <- update(emmeans::contrast(emmeans::emmeans(fit, ~ col | row), "pairwise"), by.vars = NULL, adjust = "sidak")
+  raw <- as.data.frame(summary(con, infer = c(TRUE, TRUE), adjust = "none")); m <- nrow(raw); ci <- as.data.frame(summary(con, infer = c(TRUE, TRUE), adjust = "none", level = 0.95^(1 / m)))
+  i <- 0; out <- list()
+  for (w in seq_along(rn)) for (pr in pairs_for(length(cn), "all", NULL)) { i <- i + 1; p <- raw$p.value[i]
+    out[[i]] <- list(within = rn[w], a = cn[pr[1]], b = cn[pr[2]], ai = pr[1] - 1, bi = pr[2] - 1, wi = w - 1, diff = raw$estimate[i], ci_low = ci$lower.CL[i], ci_high = ci$upper.CL[i], t = raw$t.ratio[i], df = raw$df[i], p = p, p_adj = -expm1(m * log1p(-p))) }
+  out
+}
+
 # both factors repeated: subject k (the k-th subcolumn) is measured in every row and every column
 grouped_rm_both <- function(args) {
   rn <- vapply(args$rows, as.character, ""); cn <- vapply(args$cols, as.character, "")
@@ -319,11 +353,13 @@ grouped_rm_both <- function(args) {
   tab <- list(test("Interaction", "row:col", kronecker(orth(cc), orth(r))),
               test(paste0(rowf, " (repeated)"), "row", kronecker(Jc, orth(r))),
               test(paste0(colf, " (repeated)"), "col", kronecker(orth(cc), Jr)))
+  dl <- data.frame(row = rep(rep(rn, each = n), cc), col = rep(cn, each = n * r), subject = rep(seq_len(n), r * cc), value = as.vector(A))
+  cmp <- if (cc > 1) within_row_tests(dl, rn, cn, TRUE) else list()
   list(kind = "grouped", special = "rm2", test = "anova2_rm", rowFactor = rowf, colFactor = colf,
        test_label = if (isTRUE(args$sphericity)) "Two-way ANOVA, repeated measures on both factors" else "Two-way ANOVA, repeated measures on both factors (Geisser-Greenhouse corrected)",
-       anova_table = tab, comparisons = list(),
+       anova_table = tab, comparisons = cmp, family = "within_rows", posthoc_label = if (length(cmp)) within_row_label(TRUE),
        warnings = if (length(dropped)) list(paste0(length(dropped), " subject(s) with a missing value were left out")) else list(),
-       rcode = paste0(rm_dat_code(TRUE), "summary(aov(value ~ row * col + Error(subject / (row * col)), data = dat))\n# Tessera also corrects the degrees of freedom (Geisser-Greenhouse epsilon):\n", "# each subject's r x c values, orthonormal contrasts per effect; F = (n * sum(colMeans(Z)^2) / q) / (tr(E) / ((n - 1) q)), df x Geisser-Greenhouse epsilon\n"))
+       rcode = paste0(rm_dat_code(TRUE), "summary(aov(value ~ row * col + Error(subject / (row * col)), data = dat))\n# Tessera also corrects the degrees of freedom (Geisser-Greenhouse epsilon):\n", "# each subject's r x c values, orthonormal contrasts per effect; F = (n * sum(colMeans(Z)^2) / q) / (tr(E) / ((n - 1) q)), df x Geisser-Greenhouse epsilon\n", if (cc > 1) within_row_code(TRUE) else ""))
 }
 
 grouped_rm <- function(args) {
@@ -376,19 +412,11 @@ grouped_rm <- function(args) {
     out$test_label <- if (k > 2 && !isTRUE(args$sphericity)) "Two-way repeated-measures ANOVA (Geisser-Greenhouse corrected)" else "Two-way repeated-measures ANOVA"
     out$epsilon <- eps
     out$anova_table <- tab
-    # comparisons between columns within each row (Šídák), from the mixed model when available
-    if (has_pkg("lmerTest") && has_pkg("emmeans")) {
-      fit <- lmerTest::lmer(value ~ row * col + (1 | subject), data = d)
-      em <- as.data.frame(summary(emmeans::emmeans(fit, pairwise ~ col | row, adjust = "sidak")$contrasts, infer = TRUE))
-      out$family <- "within_rows"
-      out$comparisons <- lapply(seq_len(nrow(em)), function(i) {
-        pr <- strsplit(as.character(em$contrast[i]), " - ")[[1]]
-        list(within = as.character(em$row[i]), a = pr[1], b = pr[2], ai = match(pr[1], cn) - 1, bi = match(pr[2], cn) - 1, wi = match(as.character(em$row[i]), rn) - 1,
-             diff = em$estimate[i], ci_low = em$lower.CL[i], ci_high = em$upper.CL[i], p = em$p.value[i], p_adj = em$p.value[i])
-      })
-      out$posthoc_label <- "Šídák's multiple comparisons test"
-    }
-    out$rcode <- paste0(rm_dat_code(FALSE), "summary(aov(value ~ row * col + Error(subject / row), data = dat))\n# Geisser-Greenhouse epsilon from the pooled within-column covariance of the repeated measures; df multiplied by epsilon (", signif(eps, 4), ")\n")
+    if (isTRUE(args$sphericity) && has_pkg("lmerTest") && has_pkg("emmeans")) {
+      out$comparisons <- model_row_tests(lmerTest::lmer(value ~ row * col + (1 | subject), data = d), rn, cn); out$posthoc_label <- "Šídák's multiple comparisons test"
+    } else if (G > 1) { out$comparisons <- within_row_tests(d, rn, cn, FALSE); out$posthoc_label <- within_row_label(FALSE) }
+    if (length(out$comparisons)) out$family <- "within_rows"
+    out$rcode <- paste0(rm_dat_code(FALSE), "summary(aov(value ~ row * col + Error(subject / row), data = dat))\n# Geisser-Greenhouse epsilon from the pooled within-column covariance of the repeated measures; df multiplied by epsilon (", signif(eps, 4), ")\n", if (G > 1 && !isTRUE(args$sphericity)) within_row_code(FALSE) else "")
   } else if (has_pkg("lmerTest")) {
     fit <- lmerTest::lmer(value ~ row * col + (1 | subject), data = d)
     a <- anova(fit)
@@ -410,16 +438,11 @@ grouped_rm <- function(args) {
     }
     out$anova_table <- tab
     if (has_pkg("emmeans")) {
-      em <- as.data.frame(summary(emmeans::emmeans(fit, pairwise ~ col | row, adjust = "sidak")$contrasts, infer = TRUE))
+      out$comparisons <- model_row_tests(fit, rn, cn)
       out$family <- "within_rows"
-      out$comparisons <- lapply(seq_len(nrow(em)), function(i) {
-        pr <- strsplit(as.character(em$contrast[i]), " - ")[[1]]
-        list(within = as.character(em$row[i]), a = pr[1], b = pr[2], ai = match(pr[1], cn) - 1, bi = match(pr[2], cn) - 1, wi = match(as.character(em$row[i]), rn) - 1,
-             diff = em$estimate[i], ci_low = em$lower.CL[i], ci_high = em$upper.CL[i], p = em$p.value[i], p_adj = em$p.value[i])
-      })
       out$posthoc_label <- "Šídák's multiple comparisons test (mixed model)"
     }
-    out$rcode <- paste0("library(lmerTest)\n", rm_dat_code(FALSE, FALSE), "fit <- lmer(value ~ row * col + (1 | subject), data = dat)\nanova(fit)\nemmeans::emmeans(fit, pairwise ~ col | row, adjust = \"sidak\")\n")
+    out$rcode <- paste0("library(lmerTest)\n", rm_dat_code(FALSE, FALSE), "fit <- lmer(value ~ row * col + (1 | subject), data = dat)\nanova(fit)\n# corrected for all comparisons together (by.vars = NULL), not only within each row\nupdate(emmeans::contrast(emmeans::emmeans(fit, ~ col | row), \"pairwise\"), by.vars = NULL, adjust = \"sidak\")\n")
   } else {
     if (!complete) stop("Missing values: repeated-measures ANOVA needs complete subjects (install the lmerTest package to fit a mixed model instead)")
     s <- summary(aov(value ~ row * col + Error(subject / row), data = d))

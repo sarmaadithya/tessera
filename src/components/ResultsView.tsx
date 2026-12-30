@@ -454,7 +454,7 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
           {r.bartlett && <p className="small">{r.bartlett.name}: χ²({r.bartlett.df}) = {fmt(r.bartlett.stat)}, P = {formatP(r.bartlett.p)}.</p>}
           {Array.isArray(r.cld) && r.cld.length > 0 && <p className="small">Compact letter display (groups sharing a letter do not differ): {r.cld.map((c: any) => `${c.name} ${c.letters}`).join(', ')}. Show it on the graph under Format → Significance → Letters.</p>}
           {r.epsilon !== undefined && r.epsilon !== null && (
-            <p className="small">Geisser-Greenhouse ε = {fmt(r.epsilon, 4)}{r.sphericity_assumed ? ' (sphericity assumed; uncorrected P shown)' : ' — degrees of freedom and P are corrected for lack of sphericity'}. Matching effective: F = {fmt(r.matching?.F)}, P = {formatP(r.matching?.p)}.</p>
+            <p className="small">Geisser-Greenhouse ε = {fmt(r.epsilon, 4)}{r.sphericity_assumed ? ' (sphericity assumed; uncorrected P shown)' : ' (degrees of freedom and P are corrected for lack of sphericity, and each comparison uses only its own two groups)'}. Matching effective: F = {fmt(r.matching?.F)}, P = {formatP(r.matching?.p)}.</p>
           )}
           {(r.cells?.length || r.descriptives?.length) ? <h4>Descriptive statistics</h4> : null}
           <Descriptives r={r} />

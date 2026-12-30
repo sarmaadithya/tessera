@@ -439,7 +439,7 @@ For Two factors tables, choose whether to compare **groups within each row** (Wi
 
 - **Normality.** Add **Normality & lognormality** to test each group (D'Agostino-Pearson, Anderson-Darling, Shapiro-Wilk, Kolmogorov-Smirnov). For ANOVAs, Tessera also tests the **residuals** and draws their QQ plot in the details. The residuals are what the ANOVA assumes to be normal.
 - **Equal SDs.** One-way ANOVA results include Brown-Forsythe and Bartlett's tests. If the SDs differ, use Welch's ANOVA.
-- **Sphericity.** Repeated-measures ANOVAs use the Geisser-Greenhouse correction, and Tessera warns when the violation is strong.
+- **Sphericity.** Repeated-measures ANOVAs use the Geisser-Greenhouse correction. The comparisons between groups don't assume sphericity either: each uses only the values of the two groups it compares.
 
 With very small groups these tests rarely find a problem, and with very large groups they find problems that don't matter. Look at the data too.
 
