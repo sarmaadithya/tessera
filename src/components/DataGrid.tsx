@@ -72,7 +72,7 @@ function NumCell({ value, onCommit, onPaste, onNav, id, excluded, onToggleExclud
 }
 
 function TextCell({ value, onChange, className, placeholder }: { value: string; onChange: (v: string) => void; className?: string; placeholder?: string }) {
-  return <input className={className ?? 'head'} value={value} placeholder={placeholder} spellCheck={false} onChange={(e) => onChange(e.target.value)} onFocus={(e) => e.currentTarget.select()} />;
+  return <input className={className ?? 'head'} aria-label={className === 'rowtitle-in' ? 'Name of the row' : 'Name'} value={value} placeholder={placeholder} spellCheck={false} onChange={(e) => onChange(e.target.value)} onFocus={(e) => e.currentTarget.select()} />;
 }
 
 const focusCell = (id: string) => setTimeout(() => (document.getElementById(id) as HTMLInputElement | null)?.focus(), 0);
@@ -176,7 +176,7 @@ function SummaryGrid({ data, onChange }: { data: ColumnData; onChange: (d: Colum
       <p className="grid-help">Each column is a group; enter its mean, {sm.error === 'sd' ? 'standard deviation' : 'standard error'} and number of values. t tests and ANOVA work from these numbers.
         <button className="link" onClick={() => onChange({ ...data, summary: { ...sm, error: sm.error === 'sd' ? 'sem' : 'sd' } })}>Switch to {sm.error === 'sd' ? 'SEM' : 'SD'}</button></p>
       <table className="grid">
-        <thead><tr><th className="rownum" />{data.groups.map((g, i) => <th key={i}><input className="head" value={g} onChange={(e) => onChange({ ...data, groups: data.groups.map((x, j) => (j === i ? e.target.value : x)) })} /></th>)}
+        <thead><tr><th className="rownum" />{data.groups.map((g, i) => <th key={i}><input className="head" aria-label="Name of the data set" value={g} onChange={(e) => onChange({ ...data, groups: data.groups.map((x, j) => (j === i ? e.target.value : x)) })} /></th>)}
           <th><button className="addcol" onClick={() => onChange({ ...data, groups: [...data.groups, `Group ${k + 1}`], values: [...data.values, [null]], summary: { ...sm, err: [...sm.err, null], n: [...sm.n, null] } })}>＋ Column</button></th></tr></thead>
         <tbody>
           {rows.map((row, r) => (

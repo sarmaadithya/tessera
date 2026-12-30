@@ -17,6 +17,11 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 - The arrow keys, Enter and the first letter of an item work in menus.
 - The arrow beside the significance symbol is easier to hit.
 
+**Keyboard and screen readers**
+
+- Tab stays inside an open window instead of moving on to the page behind it.
+- Every field has a name for screen readers.
+
 **Your files are safer**
 
 - When the disk is full, or saving is broken off, the project file you had stays whole. Before, it could be left damaged.

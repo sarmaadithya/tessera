@@ -1128,7 +1128,7 @@ html[data-theme=dark] .card { border-color: rgba(255, 255, 255, 0.08); outline-c
 html[data-theme=dark] .card-mark .sym { background: rgba(255, 255, 255, 0.08); color: #c7c7cc; }
 html[data-theme=dark] .seg-thumb { background: rgba(255, 255, 255, 0.16); }
 .quick button.suggested { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-.sug-tag { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.4px; background: var(--accent); color: #fff; border-radius: 4px; padding: 1px 5px; margin-right: 6px; vertical-align: 1px; }
+.sug-tag { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.3px; background: #0b62d6; color: #fff; border-radius: 4px; padding: 1px 5px; margin-right: 6px; vertical-align: 1px; }
 .sug-why { margin-top: 6px; }
 .starscale { margin: 8px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 4px; }
 .starscale-head { font-weight: 600; font-size: 12px; }

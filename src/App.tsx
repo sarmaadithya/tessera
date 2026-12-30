@@ -660,8 +660,18 @@ export default function App() {
       const all = document.querySelectorAll('.modal-bg');
       all[all.length - 1]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     };
-    window.addEventListener('keydown', f);
-    return () => window.removeEventListener('keydown', f);
+    // Tab goes round inside the dialog on top, not to the page behind it
+    const tab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const all = document.querySelectorAll<HTMLElement>('.modal-bg'), top = all[all.length - 1]; if (!top) return;
+      const its = [...top.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]')].filter((n) => !(n as HTMLButtonElement).disabled && n.tabIndex >= 0 && n.getClientRects().length);
+      if (!its.length) { e.preventDefault(); return; }
+      const at = document.activeElement as HTMLElement, first = its[0], last = its[its.length - 1];
+      if (!top.contains(at)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey ? at === first : at === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    };
+    window.addEventListener('keydown', f); window.addEventListener('keydown', tab, true);
+    return () => { window.removeEventListener('keydown', f); window.removeEventListener('keydown', tab, true); };
   }, []);
 
   const icon = (s: Sheet) => kindInfo.find((k) => k.kind === s.data.kind)?.icon ?? '▥';

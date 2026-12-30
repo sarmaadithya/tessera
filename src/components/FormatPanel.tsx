@@ -451,7 +451,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               const hidden = !!g.seriesStyle?.[n]?.hidden;
               return (
                 <div key={n + i} className={`setrow${sel === idx ? ' on' : ''}`} onClick={() => onSelect({ kind: 'group', index: idx })}>
-                  {canHide && <input type="checkbox" checked={!hidden} onChange={(e) => set('seriesStyle', { ...g.seriesStyle, [n]: { ...(g.seriesStyle?.[n] ?? {}), hidden: !e.target.checked } })} onClick={(e) => e.stopPropagation()} />}
+                  {canHide && <input type="checkbox" title={`Show ${n} on the graph`} checked={!hidden} onChange={(e) => set('seriesStyle', { ...g.seriesStyle, [n]: { ...(g.seriesStyle?.[n] ?? {}), hidden: !e.target.checked } })} onClick={(e) => e.stopPropagation()} />}
                   {!matrix && !(kind === 'nested' && !hasFill) && <input type="color" className="swatch-in" value={groupColor(g.palette, g.colorOverrides, n, idx)} onClick={(e) => e.stopPropagation()} onChange={(e) => set('colorOverrides', { ...g.colorOverrides, [n]: e.target.value })} title="Colour of this data set" />}
                   <span>{n}</span>
                   {categorical && <span className="setbtns">
