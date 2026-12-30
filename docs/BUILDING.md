@@ -56,6 +56,15 @@ npm run dist:win        # builds Tessera-Setup-<version>.exe
 
 The Windows installer can be built on a Mac; electron-builder takes care of it. The installer is not code-signed, so Windows SmartScreen asks before running it the first time.
 
+### Linux (x64)
+
+```bash
+npm run bundle-r-linux   # downloads a portable R and its packages (Posit's builds for glibc 2.28) into build/R-linux
+npm run dist:linux       # release/Tessera-<version>-linux-x64.AppImage and .deb, and latest-linux.yml
+```
+
+Runs on Linux, and needs `curl`, `squashfs-tools` and Node 18 or later. The app starts through `scripts/linux-start.sh`, which switches Chromium's sandbox off only where the system doesn't allow an AppImage to use it (Ubuntu 24.04, for example). The .deb sets the sandbox up when it is installed.
+
 ## Releasing
 
 1. Update `version` in `package.json` and add the changes to `CHANGELOG.md`.

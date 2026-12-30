@@ -310,6 +310,7 @@ async function runSmoke() {
   await js(`localStorage.setItem('tessera.tourSeen', '1'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); true`);
   await wait(500);
   const status = await js('window.tessera.rStatus()');
+  await wait(2000); await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); true`); await wait(300);
   console.log('SMOKE R status:', JSON.stringify(status));
   fs.writeFileSync(path.join(smokeOut, 'window0.png'), (await win.webContents.capturePage()).toPNG());
   console.log('SMOKE view:', await js(`document.querySelector('.segmented .on')?.textContent + ' | ' + document.querySelector('.main')?.innerText.slice(0, 200).replace(/\\n/g, ' / ')`));
@@ -372,9 +373,11 @@ function macDeveloperSigned() {
   } catch { macSigned = false; }
   return macSigned;
 }
+// Linux: the AppImage replaces its own file, the .deb asks for the password and installs the new package
+const linuxPackage = () => !!process.env.APPIMAGE || fs.existsSync(path.join(process.resourcesPath, 'package-type'));
 function getAutoUpdater() {
   if (autoUpd) return autoUpd;
-  if (process.platform !== 'win32' && !(process.platform === 'darwin' && macDeveloperSigned())) return null;
+  if (process.platform === 'linux' ? !linuxPackage() : process.platform !== 'win32' && !macDeveloperSigned()) return null;
   try {
     autoUpd = require('electron-updater').autoUpdater;
     autoUpd.autoDownload = false; autoUpd.autoInstallOnAppQuit = true;
@@ -488,14 +491,15 @@ const AGENT_PORT = 47815;
 let agentError = null;
 const newKey = () => require('crypto').randomBytes(24).toString('base64url');
 const bridgePath = () => path.join(engineDir, 'mcp-stdio.cjs');
-const claudeConfigPath = () => process.platform === 'win32' ? path.join(process.env.APPDATA || '', 'Claude', 'claude_desktop_config.json') : path.join(app.getPath('home'), 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json');
+const claudeConfigPath = () => process.platform === 'linux' ? path.join(process.env.XDG_CONFIG_HOME || path.join(app.getPath('home'), '.config'), 'Claude', 'claude_desktop_config.json') : process.platform === 'win32' ? path.join(process.env.APPDATA || '', 'Claude', 'claude_desktop_config.json') : path.join(app.getPath('home'), 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json');
 function agentState() {
   const s = readSettings();
   const on = !!s.agentOn && agentServer.running();
   const port = agentServer.port || s.agentPort || AGENT_PORT;
   const url = `http://127.0.0.1:${port}/mcp`;
   const token = s.agentToken || '';
-  const desktopEntry = { command: process.execPath, args: [bridgePath()], env: { ELECTRON_RUN_AS_NODE: '1', TESSERA_MCP_URL: url, TESSERA_MCP_TOKEN: token } };
+  // an AppImage is unpacked to another place each time it runs, so agents start the AppImage itself (linux-start.sh)
+  const desktopEntry = { command: process.env.APPIMAGE || process.execPath, args: process.env.APPIMAGE ? ['--tessera-mcp'] : [bridgePath()], env: { ELECTRON_RUN_AS_NODE: '1', TESSERA_MCP_URL: url, TESSERA_MCP_TOKEN: token } };
   const q = (x) => (process.platform === 'win32' ? `"${x}"` : `'${x}'`);
   return {
     on, port, url, token, clients: on ? agentServer.clients() : 0, error: agentError || undefined,

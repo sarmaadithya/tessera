@@ -54,7 +54,7 @@ export default function Acknowledgements({ onClose }: { onClose: () => void }) {
           <p className="ack-cite-r"><b>How to cite R:</b> {data.r.cite}</p>
 
           <h4>R packages ({r.length})</h4>
-          <p className="muted small">Versions as bundled for Tessera {data.tessera}; the macOS and Windows apps can carry slightly different versions of the same packages (each lists its own in R/R-PACKAGE-LICENSES.txt).</p>
+          <p className="muted small">Versions as bundled for Tessera {data.tessera}; the macOS, Windows and Linux apps can carry slightly different versions of the same packages (each lists its own in R/R-PACKAGE-LICENSES.txt).</p>
           <Table rows={r} who={(e) => e.authors ?? ''} />
 
           <h4>JavaScript libraries ({js.length})</h4>

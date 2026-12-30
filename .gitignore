@@ -5,6 +5,7 @@ release/
 *.log
 build/R/
 build/R-win/
+build/R-linux/
 coverage/
 .env
 .env.*

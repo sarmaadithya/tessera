@@ -7,7 +7,7 @@ Thank you for helping. Tessera is used for real research, so correctness comes f
 Open an issue with:
 
 - what you did, what you expected, and what happened;
-- your Tessera version (**Tessera → About Tessera** on a Mac, **File → About Tessera** on Windows) and operating system;
+- your Tessera version (**Tessera → About Tessera** on a Mac, **File → About Tessera** on Windows and Linux) and operating system;
 - for a statistics result that looks wrong: the data (or a small example that shows the problem), and the result you expected, with where it came from (R code, another program, a paper).
 
 Please don't post unpublished research data you can't share. A made-up example with the same layout works just as well.

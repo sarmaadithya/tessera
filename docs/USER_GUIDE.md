@@ -4,7 +4,7 @@ This guide explains how to make every kind of graph, run every kind of analysis,
 
 ![An experiment: data table, graph and results](images/experiment.png)
 
-On Windows, use **Ctrl** where this guide says **⌘**, **Shift** for **⇧** and **Alt** for **⌥**. The **⋯** button is at the top right of the window.
+On Windows and Linux, use **Ctrl** where this guide says **⌘**, **Shift** for **⇧** and **Alt** for **⌥**. The **⋯** button is at the top right of the window.
 
 ## Contents
 
@@ -761,5 +761,7 @@ After an update, **What’s new** opens once. To read it again, choose **Help**,
 | **The agent can't reach Tessera** | Keep Tessera open, check that the box in **Connect an AI agent…** is ticked, and restart the agent completely. If you made a new key, set the agent up again. |
 | **The console is stuck** | Click **Stop**, or **Restart R**. Your experiments are not affected. |
 | **Windows warns when installing** | Choose **More info**, then **Run anyway**. |
+| **The AppImage doesn't open (Linux)** | Allow it to run first: right-click the file, **Properties**, **Permissions**, or `chmod +x` in a terminal. On Ubuntu and Debian the .deb package is easier. |
+| **An update asks for my password (Linux)** | The .deb package is installed for the whole computer, so the system asks before replacing it. The AppImage does not ask. |
 
 Found a bug, or a result that differs from another program? Please [open an issue](https://github.com/sarmaadithya/tessera/issues). Leave out data that you can't share publicly.

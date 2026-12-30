@@ -23,7 +23,7 @@ export default function AgentDialog({ state, onChange, onClose }: { state: Agent
   };
   if (!d?.agentState) return (
     <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><div className="modal agent-dialog" onClick={(e) => e.stopPropagation()}>
-      <h3>Connect an AI agent</h3><p>Agents can connect to the desktop app only. Download Tessera for Mac or Windows to use this.</p>
+      <h3>Connect an AI agent</h3><p>Agents can connect to the desktop app only. Download Tessera for Mac, Windows or Linux to use this.</p>
       <div className="modal-foot"><button className="primary" onClick={onClose}>Close</button></div>
     </div></div>
   );

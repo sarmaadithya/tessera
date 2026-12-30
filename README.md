@@ -46,8 +46,10 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 |---|---|---|
 | macOS (Apple silicon, macOS 11+) | `Tessera-<version>-arm64.dmg` | Drag Tessera to Applications and open it. It's signed with a Developer ID and notarised by Apple, so it opens like any other app. |
 | Windows 10/11 (64-bit) | `Tessera-Setup-<version>.exe` | Windows SmartScreen may warn about an unknown publisher: choose **More info → Run anyway**. |
+| Ubuntu, Debian, Linux Mint (64-bit) | `Tessera-<version>-linux-x64.deb` | Open it with the software installer, or run `sudo apt install ./Tessera-<version>-linux-x64.deb` in the folder with the file. |
+| Other Linux (64-bit) | `Tessera-<version>-linux-x64.AppImage` | Allow it to run (file properties, or `chmod +x`), then double-click it. For systems from about 2020 on (glibc 2.28 or later). |
 
-**Updates.** Tessera checks this page for a new version when it starts and once a day. When there is one, it shows what is new and you choose to update, wait or skip that version; the update downloads and installs from inside Tessera, on both Mac and Windows. The check sends nothing about you or your data, and you can switch it off (⋯ menu → Updates).
+**Updates.** Tessera checks this page for a new version when it starts and once a day. When there is one, it shows what is new and you choose to update, wait or skip that version; the update downloads and installs from inside Tessera, on Mac, Windows and Linux. The check sends nothing about you or your data, and you can switch it off (⋯ menu → Updates).
 
 **New to Tessera?** The Quick Tour starts the first time you open an experiment, and the [intro video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4) and the [R code video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4) show the main steps. The [**user guide**](docs/USER_GUIDE.md) explains every graph, test and export step by step. All of them are also in the app under **Help**.
 
@@ -109,7 +111,7 @@ Building the installers, including the bundled R, is described in [docs/BUILDING
 
 - [User guide](docs/USER_GUIDE.md): how to make every kind of graph, choose and run the statistics, export, build figures, and connect an AI agent, step by step
 - [Statistics](docs/STATISTICS.md): every test, the R functions behind it, and how results are validated
-- [Building](docs/BUILDING.md): installers for macOS and Windows, and bundling R
+- [Building](docs/BUILDING.md): installers for macOS, Windows and Linux, and bundling R
 - [Architecture](docs/ARCHITECTURE.md): how the app is put together
 - [Privacy](PRIVACY.md): what stays on your computer (everything)
 - [Changelog](CHANGELOG.md)

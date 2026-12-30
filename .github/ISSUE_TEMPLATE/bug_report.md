@@ -11,5 +11,5 @@ labels: bug
 <!-- The data (or a small made-up example with the same layout), the analysis and its settings, and the result you expected with where it comes from (R code, another program, a paper). Please don't post data you can't share. -->
 
 **Version and system**
-- Tessera version (Tessera → About Tessera on a Mac, File → About Tessera on Windows):
+- Tessera version (Tessera → About Tessera on a Mac, File → About Tessera on Windows and Linux):
 - Operating system:
