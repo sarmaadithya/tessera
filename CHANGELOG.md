@@ -36,6 +36,8 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 
 - A click beside a window in which you typed something no longer closes it and throws that away. Escape and Cancel still close it.
 - A help bubble is never cut off by the panel it is in, and the cards of the quick tour always fit in the window.
+- **View**, **Larger Text and Buttons** makes the whole window larger. Tessera remembers the size.
+- Drop an Excel, CSV or project file anywhere on the window to open it. Before, this only worked for projects on the home screen.
 - A project made with a newer version of Tessera says so when you open it.
 
 **Long names**

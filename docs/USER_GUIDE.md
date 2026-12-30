@@ -743,6 +743,8 @@ After an update, **What’s new** opens once. To read it again, choose **Help**,
 
 **Light and dark.** Tessera follows your system. To choose yourself, use **View**, **Appearance**. Graphs and figures stay on white, as they will be printed.
 
+**Text size.** Use **View**, **Larger Text and Buttons** (⌘ and + on a Mac, Ctrl and + on Windows and Linux) to make the whole window larger, and **Usual Size** to go back. The size of your graphs in exports stays the same.
+
 **When Tessera feels slow.** Choose **⋯**, **Appearance**, **Fewer effects (faster)**. Panels become solid instead of blurred glass, which helps on computers without a graphics card and over a remote connection. Tessera does this by itself when it finds no graphics card. Your graphs and exports stay the same.
 
 ![Dark mode](images/dark-mode.png)

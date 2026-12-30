@@ -59,7 +59,7 @@ function createWindow() {
   });
   if (isDev) win.loadURL(process.env.VITE_DEV_SERVER_URL);
   else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
-  win.webContents.on('did-finish-load', () => { if (pendingOpen) { win.webContents.send('open-content', pendingOpen); pendingOpen = null; } });
+  win.webContents.on('did-finish-load', () => { const z = readSettings().textSize; if (z && !smokeOut) win.webContents.setZoomFactor(z); if (pendingOpen) { win.webContents.send('open-content', pendingOpen); pendingOpen = null; } });
   win.on('close', (e) => {
     try { if (!smokeOut && !win.isFullScreen() && !win.isMinimized()) fs.writeFileSync(boundsFile(), JSON.stringify(win.isMaximized() ? win.getNormalBounds() : win.getBounds())); } catch { /* ignore */ }
     if (!docDirty || smokeOut) return;
@@ -277,6 +277,11 @@ function buildMenu() {
       { label: 'Appearance', submenu: [
         { label: 'Light', click: send('theme-light') }, { label: 'Dark', click: send('theme-dark') }, { label: process.platform === 'darwin' ? 'Match Mac' : 'Match the System', click: send('theme-auto') }
       ] },
+      { type: 'separator' },
+      { label: 'Larger Text and Buttons', accelerator: 'CmdOrCtrl+Plus', click: () => textSize(1) },
+      { label: 'Smaller Text and Buttons', accelerator: 'CmdOrCtrl+-', click: () => textSize(-1) },
+      { label: 'Usual Size', accelerator: 'CmdOrCtrl+0', click: () => textSize(0) },
+      { label: 'Larger (=)', accelerator: 'CmdOrCtrl+=', visible: false, acceleratorWorksWhenHidden: true, click: () => textSize(1) },
       { type: 'separator' }, { role: 'togglefullscreen' }, ...(isDev ? [{ role: 'toggleDevTools' }] : [])
     ] },
     { role: 'windowMenu' },
@@ -369,6 +374,9 @@ async function runSmoke() {
 const REPO = 'sarmaadithya/tessera';
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const readSettings = () => { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; } };
+// the size of the whole interface (View menu); graphs keep their real size in exports
+const SIZES = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6];
+const textSize = (step) => { if (!win) return; const now = SIZES.indexOf(readSettings().textSize ?? 1); const z = step ? SIZES[Math.max(0, Math.min(SIZES.length - 1, (now < 0 ? 2 : now) + step))] : 1; win.webContents.setZoomFactor(z); writeSettings({ textSize: z }); };
 const writeSettings = (patch) => { try { fs.writeFileSync(settingsFile(), JSON.stringify({ ...readSettings(), ...patch })); } catch { /* ignore */ } };
 const updatesOn = () => readSettings().checkUpdates !== false;
 let update = { state: 'idle' };

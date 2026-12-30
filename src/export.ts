@@ -165,7 +165,7 @@ export async function saveProject(p: Project, name: string, path?: string | null
 
 /** Open a Tessera project (.tessera, or the same JSON saved as .json). */
 export function openBytes(name: string, bytes: Uint8Array): { project: Project; name: string } {
-  if (!/\.(tessera|json)$/i.test(name)) throw new Error(`Tessera opens .tessera projects. “${name}” is not one.`);
+  if (!/\.(tessera|json)$/i.test(name)) throw new Error(`Tessera opens .tessera projects, and tables from Excel or CSV files. “${name}” is neither.`);
   return { project: parseProject(new TextDecoder().decode(bytes)), name };
 }
 

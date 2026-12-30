@@ -1,5 +1,5 @@
 // Import CSV / TSV / Excel into a new data table, with a preview.
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import type { Cell, TableData } from '../types';
 import { desktop } from '../engine';
@@ -52,7 +52,7 @@ export function tableFromLinked(base64: string, link: FileLink): TableData {
   return buildTable(rows, link.target, link.header);
 }
 
-export default function ImportDialog({ onCreate, onClose }: { onCreate: (name: string, d: TableData, link?: FileLink) => void; onClose: () => void }) {
+export default function ImportDialog({ dropped, onCreate, onClose }: { /** a file that was dropped on the window */ dropped?: File | null; onCreate: (name: string, d: TableData, link?: FileLink) => void; onClose: () => void }) {
   const [wb, setWb] = useState<XLSX.WorkBook | null>(null);
   const [file, setFile] = useState('');
   const [sheet, setSheet] = useState('');
@@ -73,6 +73,7 @@ export default function ImportDialog({ onCreate, onClose }: { onCreate: (name: s
       setWb(w); setFile(name); setSheet(w.SheetNames[0]); setErr(null);
     } catch (e) { setWb(null); setErr(`Could not read ${name}: ${(e as Error).message}`); }
   };
+  useEffect(() => { if (dropped) void dropped.arrayBuffer().then((b) => load(dropped.name, b)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const choose = async () => {
     const filters = [{ name: 'Spreadsheets', extensions: ['xlsx', 'xls', 'csv', 'tsv', 'txt', 'ods'] }];
     const d = desktop() as any;

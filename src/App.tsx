@@ -502,10 +502,21 @@ export default function App() {
       if (await mayLeave(`Open “${r.name}”`)) loadProject(r.project, r.name, f.path);
     } catch (e) { notify((e as Error).message); }
   };
-  const openDropped = async (f: File) => {
+  // a file dropped on the window: a table goes to Import (as a new experiment, or a new project from the home screen), a project opens
+  const [droppedFile, setDroppedFile] = useState<File | null>(null);
+  const openDropped = async (f: File, fresh = false) => {
+    if (/\.(csv|tsv|txt|xlsx|xls|ods)$/i.test(f.name)) { freshNext.current = fresh; setDroppedFile(f); setImportOpen(true); return; }
     try { const r = openBytes(f.name, new Uint8Array(await f.arrayBuffer())); if (await mayLeave(`Open “${r.name}”`)) loadProject(r.project, r.name); }
     catch (e) { notify((e as Error).message); }
   };
+  const dropRef = useRef(openDropped); dropRef.current = openDropped;
+  useEffect(() => {
+    const files = (e: DragEvent) => !e.defaultPrevented && !!e.dataTransfer?.types.includes('Files');
+    const over = (e: DragEvent) => { if (files(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = document.querySelector('.modal-bg') ? 'none' : 'copy'; } };
+    const drop = (e: DragEvent) => { if (!files(e)) return; e.preventDefault(); const f = e.dataTransfer!.files[0]; if (f && !document.querySelector('.modal-bg')) void dropRef.current(f); };
+    window.addEventListener('dragover', over); window.addEventListener('drop', drop);
+    return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
+  }, []);
   const addLayout = () => {
     const l = newLayout(`Figure ${layouts.length + 1}`);
     commit((p) => ({ ...p, layouts: [...(p.layouts ?? []), l] }));
@@ -993,7 +1004,7 @@ export default function App() {
         <>
           <div className="home-drag" />
           <Home onAcknowledgements={() => setAckOpen(true)} onVideo={() => setVideoOpen('intro')} onTemplate={(s) => startTemplate(s, true)} onBlank={() => { freshNext.current = true; setNewOpen(true); }}
-            onImport={() => { freshNext.current = true; setImportOpen(true); }} onOpen={doOpen} onOpenRecent={openRecent} onDropFile={openDropped}
+            onImport={() => { freshNext.current = true; setImportOpen(true); }} onOpen={doOpen} onOpenRecent={openRecent} onDropFile={(f) => void openDropped(f, true)}
             onExample={async () => { if (!await mayLeave('Open the example project')) return; past.current = []; future.current = []; lastRun.current = {}; const p = blankProject(); setProject(p); setCurrentId(p.sheets[0].id); setFilePath(null); setFileName('Example.tessera'); setDirty(false); setScreen('project'); }}
             recovery={recovery} onRecover={async () => { const rec = recovery; if (rec && await mayLeave('Open the unsaved work')) { loadProject(rec.project, 'Recovered.tessera'); setDirty(true); if (!dirty) { setRecovery(null); copyReady.current = copyReady.current.then(() => clearCopy('previous')).catch(() => {}); } } }}
             hasProject={opened || dirty || fileName !== 'Untitled.tessera'} onBack={() => setScreen('project')} />
@@ -1207,7 +1218,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {importOpen && <ImportDialog onCreate={async (name, data, link) => { const s = newSheet(name, data, data.kind === 'multivar' ? undefined : 'Y axis title'); if (link) { s.link = link; (desktop() as any)?.linkWatch?.(link.path); } if (freshNext.current) { if (!await startFresh([s])) return; setCurrentId(s.id); notify(`Imported “${name}”`); return; } commit((p) => withSheets(p, [s])); go(s.id, 'data'); notify(`Imported “${name}”`); }} onClose={() => { setImportOpen(false); setTimeout(() => { freshNext.current = false; }, 0); }} />}
+      {importOpen && <ImportDialog dropped={droppedFile} onCreate={async (name, data, link) => { const s = newSheet(name, data, data.kind === 'multivar' ? undefined : 'Y axis title'); if (link) { s.link = link; (desktop() as any)?.linkWatch?.(link.path); } if (freshNext.current) { if (!await startFresh([s])) return; setCurrentId(s.id); notify(`Imported “${name}”`); return; } commit((p) => withSheets(p, [s])); go(s.id, 'data'); notify(`Imported “${name}”`); }} onClose={() => { setImportOpen(false); setDroppedFile(null); setTimeout(() => { freshNext.current = false; }, 0); }} />}
       {newOpen && <NewTableDialog onCreate={addSheet} onClose={() => { setNewOpen(false); freshNext.current = false; }} />}
       {tool === 'power' && <PowerDialog onClose={() => setTool(null)} />}
       {tool === 'adjust' && <AdjustDialog project={project} onClose={() => setTool(null)} />}
