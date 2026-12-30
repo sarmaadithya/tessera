@@ -431,7 +431,7 @@ ipcMain.handle('update:download', () => {
   u.downloadUpdate().catch(() => { /* the 'error' event reports it */ });
   return true;
 });
-ipcMain.handle('update:skip', (_e, v) => { writeSettings({ skipVersion: String(v) }); return true; });
+ipcMain.handle('update:skip', (_e, v) => { writeSettings({ skipVersion: String(v) }); if (update.state === 'available') update = { state: 'idle' }; return true; });
 ipcMain.handle('update:open', () => { const url = update.url && update.url.startsWith(`https://github.com/${REPO}/`) ? update.url : `https://github.com/${REPO}/releases/latest`; shell.openExternal(url); return true; });
 
 // ---------------------------------------------------------------- R console
