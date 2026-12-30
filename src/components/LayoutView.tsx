@@ -19,6 +19,7 @@ import FormatPanel from './FormatPanel';
 import GraphGallery from './GraphGallery';
 import Tip from './Tip';
 import NumInput from './NumInput';
+import { Percent } from './Measure';
 
 interface Props {
   layout: FigureLayout; sheets: Sheet[]; onChange: (l: FigureLayout, history?: boolean) => void; notify: (m: string) => void;
@@ -624,10 +625,12 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
               {one.letter && layout.panelLetters && <div className="fp-row three"><span>Letter</span><input value={one.label ?? autoLetterOf(layout, one)} onChange={(e) => patchItem(one.id, { label: e.target.value })} placeholder="none" />
                 {(one.label !== undefined || one.labelDx || one.labelDy) ? <button className="link" onClick={() => patchItem(one.id, { label: undefined, labelDx: 0, labelDy: 0 })}>Automatic</button> : <span className="muted small">drag it on the page</span>}<span /></div>}
               {one.letter && !layout.panelLetters && <p className="muted small">Panel letters are switched off for this figure (Figure settings).</p>}
-              <div className="fp-row three"><span>Crop left / right</span><input type="range" min={0} max={0.45} step={0.005} value={one.crop?.l ?? 0} onChange={(e) => patchItem(one.id, { crop: { ...(one.crop ?? { l: 0, t: 0, r: 0, b: 0 }), l: Number(e.target.value) } })} /><input type="range" min={0} max={0.45} step={0.005} value={one.crop?.r ?? 0} onChange={(e) => patchItem(one.id, { crop: { ...(one.crop ?? { l: 0, t: 0, r: 0, b: 0 }), r: Number(e.target.value) } })} /><span /></div>
-              <div className="fp-row three"><span>Crop top / bottom</span><input type="range" min={0} max={0.45} step={0.005} value={one.crop?.t ?? 0} onChange={(e) => patchItem(one.id, { crop: { ...(one.crop ?? { l: 0, t: 0, r: 0, b: 0 }), t: Number(e.target.value) } })} /><input type="range" min={0} max={0.45} step={0.005} value={one.crop?.b ?? 0} onChange={(e) => patchItem(one.id, { crop: { ...(one.crop ?? { l: 0, t: 0, r: 0, b: 0 }), b: Number(e.target.value) } })} /><span /></div>
-              <label className="fp-row"><span>Brightness</span><input type="range" min={-0.5} max={0.5} step={0.01} value={one.brightness ?? 0} onChange={(e) => patchItem(one.id, { brightness: Number(e.target.value) })} /></label>
-              <label className="fp-row"><span>Contrast</span><input type="range" min={0.3} max={3} step={0.01} value={one.contrast ?? 1} onChange={(e) => patchItem(one.id, { contrast: Number(e.target.value) })} /></label>
+              <label className="fp-row"><span>Crop left</span><Percent min={0} max={0.45} step={0.005} value={one.crop?.l ?? 0} onChange={(v) => patchItem(one.id, { crop: { ...(one.crop ?? { l: 0, t: 0, r: 0, b: 0 }), l: v } })} /></label>
+              <label className="fp-row"><span>Crop right</span><Percent min={0} max={0.45} step={0.005} value={one.crop?.r ?? 0} onChange={(v) => patchItem(one.id, { crop: { ...(one.crop ?? { l: 0, t: 0, r: 0, b: 0 }), r: v } })} /></label>
+              <label className="fp-row"><span>Crop top</span><Percent min={0} max={0.45} step={0.005} value={one.crop?.t ?? 0} onChange={(v) => patchItem(one.id, { crop: { ...(one.crop ?? { l: 0, t: 0, r: 0, b: 0 }), t: v } })} /></label>
+              <label className="fp-row"><span>Crop bottom</span><Percent min={0} max={0.45} step={0.005} value={one.crop?.b ?? 0} onChange={(v) => patchItem(one.id, { crop: { ...(one.crop ?? { l: 0, t: 0, r: 0, b: 0 }), b: v } })} /></label>
+              <label className="fp-row"><span>Brightness</span><Percent min={-0.5} max={0.5} step={0.01} value={one.brightness ?? 0} onChange={(v) => patchItem(one.id, { brightness: v })} /></label>
+              <label className="fp-row"><span>Contrast</span><Percent min={0.3} max={3} step={0.01} value={one.contrast ?? 1} onChange={(v) => patchItem(one.id, { contrast: v })} /></label>
               <div className="row-btns"><button onClick={() => { const c = one.crop ?? { l: 0, t: 0, r: 0, b: 0 }; const pw = one.pxW ?? 1, ph = one.pxH ?? 1; patchItem(one.id, { h: (one.w * ph * (1 - c.t - c.b)) / (pw * (1 - c.l - c.r)) }); }}>Keep proportions</button>
                 <button onClick={() => patchItem(one.id, { crop: undefined, brightness: 0, contrast: 1 })}>Reset image</button></div>
               <div className="fp-row three"><span>µm per pixel / bar (µm)</span><NumInput step={0.001} value={one.umPerPx ?? ''} placeholder="e.g. 0.325" onChange={(e) => patchItem(one.id, { umPerPx: Number(e.target.value) || undefined })} /><NumInput value={one.scaleBarUm ?? ''} placeholder="e.g. 50" onChange={(e) => patchItem(one.id, { scaleBarUm: Number(e.target.value) || undefined })} /><span /></div>

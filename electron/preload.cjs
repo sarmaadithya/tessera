@@ -32,6 +32,8 @@ contextBridge.exposeInMainWorld('tessera', {
   updateState: () => ipcRenderer.invoke('update:state'),
   updateSetAuto: (on) => ipcRenderer.invoke('update:set-auto', on),
   updateInstall: () => ipcRenderer.invoke('update:install'),
+  updateDownload: () => ipcRenderer.invoke('update:download'),
+  updateSkip: (v) => ipcRenderer.invoke('update:skip', v),
   updateOpen: () => ipcRenderer.invoke('update:open'),
   onUpdate: (cb) => ipcRenderer.on('update', (_e, u) => cb(u)),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, action) => cb(action)),

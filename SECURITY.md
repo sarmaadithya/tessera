@@ -14,7 +14,7 @@ Things worth reporting include a `.tessera` file or an imported spreadsheet that
 
 ## Supported versions
 
-Security fixes go into the latest release. Installed copies look for new releases on GitHub (once a day; Windows installs them on restart, macOS shows a download link). The check is a plain request to the GitHub releases page. It sends nothing about you or your data (GitHub sees your IP address, as with any web request), and it can be switched off in the ⋯ menu. See [PRIVACY.md](PRIVACY.md).
+Security fixes go into the latest release. Installed copies look for new releases on GitHub (at the start and once a day) and offer to install them. The check is a plain request to the GitHub releases page. It sends nothing about you or your data (GitHub sees your IP address, as with any web request), and it can be switched off in the ⋯ menu. See [PRIVACY.md](PRIVACY.md).
 
 ## Network use
 

@@ -9,7 +9,7 @@ import { withEffectiveData } from '../model/extract';
 import { allSlots, MAIN } from '../model/slots';
 import { Frame, frameLayout, hframeLayout, INK, Marker, numAxis, PX_PER_CM, withBreak, yOpts, type EditTarget, type LegendItem } from './frame';
 import { HeatmapGraph, heatmapLayout } from './Heatmap';
-import { ContingencyGraph, MultivarGraph, otherGraphSize, otherPlotOrigin, PieGraph, SurvivalGraph, XYGraph } from './OtherGraphs';
+import { ContingencyGraph, MultivarGraph, otherGraphSize, otherPlotOrigin, PieGraph, SurvivalGraph, XYGraph, contingencyWidth } from './OtherGraphs';
 import { ExtraColumnGraph, extraModelL, isExtraColumn } from './ColumnExtras';
 
 export { PX_PER_CM };
@@ -472,7 +472,7 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
       if ((spec.type === 'dot' || spec.type === 'meanerr' || spec.type === 'lines' || (sheet.data.kind === 'nested' && !['bar', 'box', 'violin'].includes(spec.type))) && Number.isFinite(centre)) {
         parts.push(errBar(spec.type === 'lines' ? it.size * 1.5 : w * 0.36, errInk, 'err2'));
         if (spec.type === 'meanerr' || spec.type === 'lines') { const f = it.pointCol ?? color; parts.push(<Mk key="mean" k="mean" x={cx} y={Y(centre)} size={it.size * (spec.type === 'lines' ? 1 : 1.3)} shape={it.shape} fill={f} stroke={own.pointBorder ?? darken(f, 0.4)} />); }
-        else { const mw = w * 0.7; parts.push(<line key="mean" x1={cx - mw / 2} x2={cx + mw / 2} y1={Y(centre)} y2={Y(centre)} stroke={INK} strokeWidth={lw * 1.6} />); }
+        else { const mw = w * MEAN_LINE; parts.push(<line key="mean" x1={cx - mw / 2} x2={cx + mw / 2} y1={Y(centre)} y2={Y(centre)} stroke={INK} strokeWidth={lw * 1.6} />); }
       }
       if (spec.valueLabels !== 'none') {
         const top = Math.max(0, Number.isFinite(M.tops[i]) ? Y(M.iT(M.tops[i])) : Y(centre));
@@ -615,6 +615,24 @@ export default function GraphSVG(props: Props) {
 }
 
 // ------------------------------------------------------------------------------------------------ geometry for R
+/** the line at the mean of a dot plot takes this share of its column */
+const MEAN_LINE = 0.7;
+/** Dot plots draw no column: what is seen of its width is the line at the mean or median. */
+export const hasMeanLine = (sheet: Sheet) => sheet.data.kind !== 'contingency' && !['bar', 'box', 'violin', 'raster', 'meanerr', 'lines', 'paired'].includes(sheet.graph.type);
+
+/** How wide the columns of a graph are drawn, in pixels of the graph, for a given setting of the column width. */
+export function columnWidthPx(sheet: Sheet, barWidth: number): number {
+  const s = { ...sheet, graph: { ...sheet.graph, barWidth } };
+  if (s.data.kind === 'contingency') return contingencyWidth(s);
+  return (columnModel(s).items[0]?.width ?? 0) * (hasMeanLine(s) ? MEAN_LINE : 1);
+}
+/** The setting that draws columns of this width (the nearest one the graph has room for). */
+export function columnWidthFrom(sheet: Sheet, px: number): number {
+  let lo = 0.02, hi = 1;
+  for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (columnWidthPx(sheet, m) < px) lo = m; else hi = m; }
+  return +((lo + hi) / 2).toFixed(5);
+}
+
 /** The brackets, symbols and letters on a column or grouped graph, with heights in data units and the columns they
  *  belong to (position among the data sets shown, and row), for the short ggplot2 code (src/model/rsimple.ts). */
 export function columnMarks(raw: Sheet) {

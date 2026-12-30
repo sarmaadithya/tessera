@@ -150,7 +150,7 @@ ipcMain.handle('project:save', (_e, { path: p, content }) => {
   addRecent(p);
   return p;
 });
-ipcMain.on('window:close', () => { const c = closing; closing = null; docDirty = false; if (c === 'quit') app.quit(); else if (win) win.close(); });
+ipcMain.on('window:close', () => { const c = closing; closing = null; docDirty = false; if (c === 'install') installUpdate(); else if (c === 'quit') app.quit(); else if (win) win.close(); });
 
 ipcMain.handle('file:read-binary', async (_e, { filters }) => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters });
@@ -268,6 +268,7 @@ function buildMenu() {
     { role: 'help', submenu: [
       { label: 'User Guide', click: () => shell.openExternal(GUIDE_URL) },
       { label: 'Quick Tour of Tessera', click: send('tour') },
+      { label: 'What’s New in Tessera', click: send('whats-new') },
       { label: 'Check for Updates…', click: () => checkForUpdates(true) },
       { label: 'Watch the Intro Video', click: send('video') },
       { label: 'Watch the R Code Video', click: send('video-r') },
@@ -347,7 +348,7 @@ async function runSmoke() {
 
 // ---------------------------------------------------------------- updates
 // Tessera looks for a newer release on GitHub when it starts and once a day (it sends nothing about the user or their
-// data; it can be switched off). On Windows the new version downloads in the background and installs on restart.
+// data; it can be switched off). A new version is offered, and downloads and installs only once the user chooses so.
 // An unsigned Mac build can't replace itself, so it shows that an update is available and opens the download page.
 const REPO = 'sarmaadithya/tessera';
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -358,7 +359,7 @@ let update = { state: 'idle' };
 let manualCheck = false; // the person asked for this check, so its outcome is always shown
 const tellUpdate = (u) => { update = u; win && !win.isDestroyed() && win.webContents.send('update', u); };
 const newer = (a, b) => { const pa = String(a).replace(/^v/, '').split(/[.-]/).map(Number), pb = String(b).replace(/^v/, '').split(/[.-]/).map(Number); for (let i = 0; i < 3; i++) { if ((pa[i] || 0) > (pb[i] || 0)) return true; if ((pa[i] || 0) < (pb[i] || 0)) return false; } return false; };
-// Full automatic updates (download in the background, install on restart) need a properly signed app:
+// Updating from inside the app (download, then install on restart) need a properly signed app:
 // on Windows always, on a Mac only when it is signed with a Developer ID (ad hoc builds get the notice instead).
 let autoUpd = null;
 let macSigned = null;
@@ -376,8 +377,8 @@ function getAutoUpdater() {
   if (process.platform !== 'win32' && !(process.platform === 'darwin' && macDeveloperSigned())) return null;
   try {
     autoUpd = require('electron-updater').autoUpdater;
-    autoUpd.autoDownload = true; autoUpd.autoInstallOnAppQuit = true;
-    autoUpd.on('update-available', (i) => tellUpdate({ state: 'downloading', version: i.version, percent: update.state === 'downloading' ? update.percent : 0 }));
+    autoUpd.autoDownload = false; autoUpd.autoInstallOnAppQuit = true;
+    autoUpd.on('update-available', (i) => offer({ version: i.version, full: true, notes: String(i.releaseNotes || '').slice(0, 60000) }));
     autoUpd.on('download-progress', (p) => { const percent = Math.floor(p.percent || 0); if (update.state === 'downloading' && percent !== update.percent) tellUpdate({ ...update, percent }); });
     autoUpd.on('update-downloaded', (i) => tellUpdate({ state: 'ready', version: i.version }));
     autoUpd.on('update-not-available', () => { if (manualCheck) tellUpdate({ state: 'none', version: app.getVersion() }); });
@@ -385,33 +386,52 @@ function getAutoUpdater() {
   } catch { autoUpd = null; }
   return autoUpd;
 }
+// a version the user skipped is not mentioned again, unless they check themselves
+function offer(u) { if (manualCheck || readSettings().skipVersion !== u.version) tellUpdate({ state: 'available', manual: manualCheck, ...u }); }
 async function checkForUpdates(manual = false) {
   if (!app.isPackaged || smokeOut) { if (manual) tellUpdate({ state: 'none', version: app.getVersion(), dev: true }); return; }
+  // already downloaded or on its way: nothing to look for (asked for, it is shown again)
+  if (update.state === 'ready' || update.state === 'downloading') { if (manual) tellUpdate({ ...update, manual: true }); return; }
   manualCheck = manual;
-  if (manual) {
-    // already downloaded or on its way: show that again instead of starting over
-    if (update.state === 'ready' || update.state === 'downloading') { tellUpdate({ ...update, again: Date.now() }); return; }
-    tellUpdate({ state: 'checking' });
-  }
+  if (manual) tellUpdate({ state: 'checking', manual: true });
   const u = getAutoUpdater();
   if (u) { try { await u.checkForUpdates(); } catch { /* the 'error' event above reports it */ } return; }
   try {
     const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'Tessera', Accept: 'application/vnd.github+json' } });
     if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
     const rel = await r.json();
-    if (rel.tag_name && newer(rel.tag_name, app.getVersion())) tellUpdate({ state: 'available', version: String(rel.tag_name).replace(/^v/, ''), url: rel.html_url, notes: String(rel.body || '').slice(0, 2000) });
+    if (rel.tag_name && newer(rel.tag_name, app.getVersion())) offer({ version: String(rel.tag_name).replace(/^v/, ''), url: rel.html_url, notes: String(rel.body || '').slice(0, 60000) });
     else if (manual) tellUpdate({ state: 'none', version: app.getVersion() });
   } catch (e) { if (manual) tellUpdate({ state: 'error', error: String(e.message || e) }); }
 }
 function startUpdateChecks() {
   if (!updatesOn()) return;
-  setTimeout(() => checkForUpdates(false), 8000);
+  setTimeout(() => checkForUpdates(false), 2000);
   setInterval(() => { if (updatesOn()) checkForUpdates(false); }, 24 * 3600 * 1000);
 }
 ipcMain.handle('update:check', () => checkForUpdates(true));
 ipcMain.handle('update:state', () => ({ ...update, auto: updatesOn(), version: app.getVersion(), platform: process.platform, full: !!getAutoUpdater() }));
 ipcMain.handle('update:set-auto', (_e, on) => { writeSettings({ checkUpdates: !!on }); if (on) checkForUpdates(false); return true; });
-ipcMain.handle('update:install', () => { const u = getAutoUpdater(); if (u && update.state === 'ready') { setImmediate(() => u.quitAndInstall()); return true; } return false; });
+ipcMain.handle('update:install', () => {
+  if (!getAutoUpdater() || update.state !== 'ready') return false;
+  if (docDirty) {
+    const c = dialog.showMessageBoxSync(win, { type: 'warning', buttons: ['Save and restart', 'Cancel', 'Don’t save'], defaultId: 0, cancelId: 1, noLink: true, message: 'Do you want to save your changes before Tessera restarts?', detail: 'If you don’t save, Tessera keeps a copy that is offered on the Home screen after the update.' });
+    if (c === 1) return false;
+    if (c === 0) { closing = 'install'; win.webContents.send('menu', 'save-and-close'); return true; }
+    docDirty = false;
+  }
+  setImmediate(installUpdate);
+  return true;
+});
+const installUpdate = () => getAutoUpdater().quitAndInstall();
+ipcMain.handle('update:download', () => {
+  const u = getAutoUpdater(); if (!u || update.state !== 'available') return false;
+  writeSettings({ skipVersion: null });
+  tellUpdate({ state: 'downloading', version: update.version, percent: 0 });
+  u.downloadUpdate().catch(() => { /* the 'error' event reports it */ });
+  return true;
+});
+ipcMain.handle('update:skip', (_e, v) => { writeSettings({ skipVersion: String(v) }); return true; });
 ipcMain.handle('update:open', () => { const url = update.url && update.url.startsWith(`https://github.com/${REPO}/`) ? update.url : `https://github.com/${REPO}/releases/latest`; shell.openExternal(url); return true; });
 
 // ---------------------------------------------------------------- R console

@@ -15,6 +15,7 @@ import { pasteAt } from './components/DataGrid';
 import Tour, { markTourSeen, tourSeen } from './components/Tour';
 import VideoDialog from './components/VideoDialog';
 import UpdateBanner from './components/UpdateBanner';
+import WhatsNew, { justUpdated } from './components/WhatsNew';
 import CommandBar, { type Command } from './components/CommandBar';
 import { Splitter, resizer, useStoredSize } from './components/Splitter';
 import { AdjustDialog, MethodsDialog, PowerDialog } from './components/Tools';
@@ -114,6 +115,9 @@ export default function App() {
   const [more, setMore] = useState(false);
   const [tool, setTool] = useState<null | 'power' | 'adjust' | 'methods'>(null);
   const [ackOpen, setAckOpen] = useState(false);
+  /** What's new: by itself after an update, or from the menus (then with the earlier versions) */
+  const [news, setNews] = useState<{ from: string | null; all?: boolean } | null>(null);
+  useEffect(() => { if (desktop()) { const n = justUpdated(); if (n) setNews(n); } }, []);
   const [tourOn, setTourOn] = useState(false);
   const [videoOpen, setVideoOpen] = useState<false | 'intro' | 'r'>(false);
   const [autoUpdates, setAutoUpdates] = useState(true);
@@ -580,6 +584,7 @@ export default function App() {
       case 'adjust': setTool('adjust'); break;
       case 'methods': setTool('methods'); break;
       case 'acknowledgements': setAckOpen(true); break;
+      case 'whats-new': setNews({ from: null, all: true }); break;
       case 'rconsole': setConsoleOpen((v) => !v); break;
       case 'agent': setAgentOpen(true); break;
       case 'share': doShare(); break;
@@ -660,6 +665,7 @@ export default function App() {
     { id: 'outliers', group: 'Analyze', title: 'Identify outliers…', keywords: 'remove find grubbs rout exclude', run: () => setProcess('outliers') },
     { id: 'power', group: 'Analyze', title: 'Power and sample size…', keywords: 'how many animals n sample size power calculation', run: () => setTool('power') },
     { id: 'adjust', group: 'Analyze', title: 'Correct P values across analyses…', keywords: 'holm bonferroni benjamini fdr multiple family', run: () => setTool('adjust') },
+    { id: 'whats-new', group: 'Help', title: 'What’s new in Tessera', keywords: 'release notes changes changelog version update history', run: () => setNews({ from: null, all: true }) },
     { id: 'acknowledgements', group: 'Help', title: 'Acknowledgements', keywords: 'credits licences open source packages thanks about', run: () => setAckOpen(true) },
     { id: 'methods', group: 'Analyze', title: 'Write the methods paragraph', keywords: 'statistics section manuscript text', run: () => setTool('methods') },
     { id: 'rconsole', group: 'Analyze', title: 'R console: run my own R code', keywords: 'script code r lme4 custom console terminal repl', run: () => setConsoleOpen(true) },
@@ -995,6 +1001,7 @@ export default function App() {
                   <div className="dm-sec">About</div>
                   <button onClick={() => { setMore(false); window.open(GUIDE_URL, '_blank'); }}>User guide</button>
                   <button onClick={() => { setMore(false); setTourOn(true); }}>Quick tour</button>
+                  <button onClick={() => { setMore(false); setNews({ from: null, all: true }); }}>What’s new</button>
                   <button onClick={() => { setMore(false); setVideoOpen('intro'); }}>Intro video</button>
                   <button onClick={() => { setMore(false); setVideoOpen('r'); }}>R code video</button>
                   <button onClick={() => { setMore(false); setAckOpen(true); }}>Acknowledgements</button>
@@ -1134,7 +1141,8 @@ export default function App() {
       )}
 
       <ContextMenuHost />
-      <UpdateBanner notify={notify} />
+      <UpdateBanner notify={notify} quiet={screen !== 'home' || !!news || tourOn || newOpen || !!videoOpen || ackOpen} />
+      {news && <WhatsNew {...news} onGuide={() => window.open(GUIDE_URL, '_blank')} onClose={() => setNews(null)} />}
       {tourOn && <Tour onClose={() => { setTourOn(false); markTourSeen(); }} onVideo={() => setVideoOpen('intro')} />}
       {videoOpen && <VideoDialog which={videoOpen} onClose={() => setVideoOpen(false)} />}
       <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)} commands={commands} dynamic={dynamic} />

@@ -16,7 +16,7 @@ The R console itself is part of Tessera and runs on your computer; what you type
 
 **Works offline.** Everything works without an internet connection.
 
-**The one network request.** When Tessera starts and once a day after that, it asks GitHub whether a newer version exists. The request contains no information about you, your computer's files or your data. As with any website visit, GitHub can see your IP address. On Windows, if an update is found, it is downloaded from GitHub. You can switch the check off in the ⋯ menu under **Updates**.
+**The one network request.** When Tessera starts and once a day after that, it asks GitHub whether a newer version exists. The request contains no information about you, your computer's files or your data. As with any website visit, GitHub can see your IP address. If you choose to update, the new version is downloaded from GitHub. You can switch the check off in the ⋯ menu under **Updates**.
 
 **Links.** Links in the app (for example to an R package's website in Acknowledgements) open in your browser only when you click them.
 

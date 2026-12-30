@@ -1477,3 +1477,15 @@ html[data-theme=dark] .td-code { fill: #8db4ff; }
 .guard { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 40px; text-align: center; }
 .guard h3 { margin: 0; }
 .guard p { max-width: 460px; margin: 0; }
+.measure { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.measure input[type=range] { flex: 1 1 40px; min-width: 40px; width: auto; }
+.fp-row .measure input.mnum[type=number] { flex: none; width: 58px; padding-left: 6px; padding-right: 2px; }
+.fp-row .measure select.munit { flex: none; width: 48px; padding-left: 4px; padding-right: 0; }
+.measure span.munit { flex: none; width: 48px; padding-left: 5px; color: var(--muted, #77776f); }
+.modal.whatsnew { width: 560px; max-width: calc(100vw - 60px); max-height: 80vh; display: flex; flex-direction: column; }
+.whatsnew .wn-body { overflow-y: auto; min-height: 0; padding-right: 8px; }
+.whatsnew details { margin-top: 14px; } .whatsnew summary { cursor: pointer; font-weight: 600; }
+.whatsnew .wn-skip { margin-right: auto; }
+.notes h4 { margin: 14px 0 4px; font-size: 13.5px; } .notes h4:first-child { margin-top: 4px; }
+.notes p { margin: 4px 0; line-height: 1.45; } .notes p.li { padding-left: 14px; position: relative; }
+.notes p.li::before { content: ''; position: absolute; left: 3px; top: 0.62em; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }

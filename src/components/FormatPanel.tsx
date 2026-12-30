@@ -1,7 +1,7 @@
 // Format panel: graph, data sets, axes and text, as tabs beside the graph.
 import { useState, type ReactNode } from 'react';
 import type { BarOverride, FillPattern, GraphMark, GraphNote, GraphSpec, PointShape, Selection, Sheet } from '../types';
-import { columnGeometry, FillPatternDef } from '../graph/GraphSVG';
+import { columnGeometry, columnWidthFrom, columnWidthPx, FillPatternDef, hasMeanLine } from '../graph/GraphSVG';
 import { ALL_SHAPES, Marker } from '../graph/frame';
 import { DEFAULT_STAR_SCALE, getStarScale, setStarScale, starKey } from '../model/starScale';
 import { allPalettes, deleteUserPalette, groupColor, paletteColors, saveUserPalette, type Palette } from '../palettes';
@@ -11,6 +11,7 @@ import { allSlots, MAIN, markable, patchSlot } from '../model/slots';
 import PaletteEditor from './PaletteEditor';
 import Tip from './Tip';
 import NumInput from './NumInput';
+import { PER_PX, Percent, Size } from './Measure';
 
 interface Props {
   sheet: Sheet;
@@ -94,6 +95,9 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
   const set = <K extends keyof GraphSpec>(k: K, v: GraphSpec[K]) => onChange({ ...g, [k]: v });
   const kind = sheet.data.kind;
   const names = seriesNames(sheet.data);
+  // sliders that set a share or a factor show the size it gives on this graph
+  const ofColumns = { px: (v: number) => columnWidthPx(sheet, v), back: (px: number) => columnWidthFrom(sheet, px) };
+  const ofText = { px: (v: number) => v * g.fontSize, back: (px: number) => px / g.fontSize };
   const categorical = kind === 'column' || kind === 'grouped' || kind === 'nested';
   const xNames = sheet.data.kind === 'grouped' ? sheet.data.rows : names;
   const sel = selection?.kind === 'group' ? selection.index : selection?.kind === 'point' || selection?.kind === 'bar' ? selection.group : null;
@@ -129,7 +133,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
         return (
           <Section title="Text" highlight>
             <textarea className="note-text" value={n.text} rows={2} onChange={(e) => setN({ text: e.target.value })} />
-            <Row label="Size"><input type="range" min={0.5} max={3} step={0.05} value={n.size ?? 1} onChange={(e) => setN({ size: Number(e.target.value) })} /></Row>
+            <Row label="Size"><Size min={0.5} max={3} step={0.05} value={n.size ?? 1} onChange={(v) => setN({ size: v })} hi={6} real={ofText} /></Row>
             <Row label="Style"><span className="row-btns tight"><button className={n.bold ? 'on' : ''} onClick={() => setN({ bold: !n.bold })}><b>B</b></button><button className={n.italic ? 'on' : ''} onClick={() => setN({ italic: !n.italic })}><i>I</i></button>
               <Seg value={n.anchor ?? 'middle'} options={[{ v: 'start', label: '⇤' }, { v: 'middle', label: '↔' }, { v: 'end', label: '⇥' }]} onChange={(v) => setN({ anchor: v })} /></span></Row>
             <Row label="Colour"><input type="color" value={n.color ?? '#1a1a1a'} onChange={(e) => setN({ color: e.target.value })} /></Row>
@@ -155,7 +159,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
           <Section title={`Point: ${names[selection.group]}, row ${selection.row + 1} (${v ?? '—'})`} highlight>
             <Row label="Colour"><input type="color" value={ov.color ?? '#333333'} onChange={(e) => setO({ color: e.target.value })} /></Row>
             <div className="fp-row col"><span>Symbol</span><ShapePicker value={ov.shape ?? (g.seriesStyle?.[names[selection.group]]?.shape ?? g.pointShape)} onChange={(sh) => setO({ shape: sh })} color={ov.color ?? '#333'} /></div>
-            <Row label="Size"><input type="range" min={2} max={20} step={0.5} value={ov.size ?? g.pointSize} onChange={(e) => setO({ size: Number(e.target.value) })} /></Row>
+            <Row label="Size"><Size min={2} max={20} step={0.5} value={ov.size ?? g.pointSize} onChange={(v) => setO({ size: v })} lo={0.5} hi={60} /></Row>
             <Row label="Label"><input value={ov.label ?? ''} placeholder="e.g. animal ID" onChange={(e) => setO({ label: e.target.value || undefined })} /></Row>
             <div className="row-btns"><button onClick={() => setO(null)}>Reset this point</button><button className="link" onClick={() => onSelect(null)}>Done</button></div>
             <Tip line="Click a data set, then one point">Click a data set once to select it, then click one of its points to format that point on its own.</Tip>
@@ -185,10 +189,10 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
                 ))}
               </div>
             </div>
-            <Row label="Opacity"><input type="range" min={0} max={1} step={0.05} value={bo.fillOpacity ?? g.seriesStyle?.[setName]?.fillOpacity ?? g.fillOpacity} onChange={(e) => setB({ fillOpacity: Number(e.target.value) })} /></Row>
+            <Row label="Opacity"><Percent min={0} max={1} step={0.05} value={bo.fillOpacity ?? g.seriesStyle?.[setName]?.fillOpacity ?? g.fillOpacity} onChange={(v) => setB({ fillOpacity: v })} /></Row>
             {hasPoints && <Row label="Point colour"><span className="colorrow"><input type="color" value={bo.pointColor ?? '#1a1a1a'} onChange={(e) => setB({ pointColor: e.target.value })} />{bo.pointColor && <button className="link" onClick={() => setB({ pointColor: undefined })}>Same as data set</button>}</span></Row>}
             {hasPoints && <div className="fp-row col"><span>Point shape{bo.pointShape && <button className="link" onClick={() => setB({ pointShape: undefined })}>Same as data set</button>}</span><ShapePicker value={bo.pointShape ?? g.seriesStyle?.[setName]?.shape ?? g.pointShape} onChange={(v) => setB({ pointShape: v })} color={bo.pointColor ?? '#333'} /></div>}
-            {hasPoints && <Row label="Point size"><input type="range" min={2} max={18} step={0.5} value={bo.pointSize ?? g.seriesStyle?.[setName]?.size ?? g.pointSize} onChange={(e) => setB({ pointSize: Number(e.target.value) })} /></Row>}
+            {hasPoints && <Row label="Point size"><Size min={2} max={18} step={0.5} value={bo.pointSize ?? g.seriesStyle?.[setName]?.size ?? g.pointSize} onChange={(v) => setB({ pointSize: v })} lo={0.5} hi={60} /></Row>}
             <Row label="Error bar"><span className="colorrow"><input type="color" value={bo.errorColor ?? '#1a1a1a'} onChange={(e) => setB({ errorColor: e.target.value })} />{bo.errorColor && <button className="link" onClick={() => setB({ errorColor: undefined })}>Same as data set</button>}</span></Row>
             <div className="row-btns"><button onClick={() => setB(null)}>Reset this bar</button>{others > 1 && <button onClick={() => set('barOverrides', undefined)}>Reset all bars</button>}<button className="link" onClick={() => onSelect({ kind: 'group', index: selection.group })}>Whole data set</button></div>
             <Tip line="Click a data set, then click one bar">Click a bar once to select its whole data set, then click it again to format just that bar. Right-click (two-finger click) any bar for the same choices.</Tip>
@@ -226,7 +230,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
                   </Row>
                 )}
                 {hasPoints && <div className="fp-row col"><span>Symbol</span><ShapePicker value={st.shape ?? g.pointShape} onChange={(v) => setStyle({ shape: v })} color={st.pointColor ?? groupColor(g.palette, g.colorOverrides, selName, sel)} /></div>}
-                {hasPoints && <Row label="Symbol size"><input type="range" min={2} max={18} step={0.5} value={st.size ?? g.pointSize} onChange={(e) => setStyle({ size: Number(e.target.value) })} /></Row>}
+                {hasPoints && <Row label="Symbol size"><Size min={2} max={18} step={0.5} value={st.size ?? g.pointSize} onChange={(v) => setStyle({ size: v })} lo={0.5} hi={60} /></Row>}
                 {canHide && <Row label="Show on graph"><input type="checkbox" checked={!st.hidden} onChange={(e) => setStyle({ hidden: !e.target.checked })} /></Row>}
               </>
             )}
@@ -251,7 +255,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               {!stacked && (g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr' || g.type === 'lines' || (g.type === 'paired' && (g.pairedMean ?? 'none') !== 'none')) && <Row label="Error bars"><Seg value={g.errorDirection} options={[{ v: 'both', label: 'Both' }, { v: 'up', label: 'Above only' }]} onChange={(v) => set('errorDirection', v)} /></Row>}
               {g.type === 'box' && <Row label="Whiskers"><Seg value={g.whiskers} options={[{ v: 'minmax', label: 'Min–max' }, { v: 'tukey', label: 'Tukey' }]} onChange={(v) => set('whiskers', v)} /></Row>}
               {!stacked && (g.type === 'bar' || g.type === 'box' || g.type === 'violin') && <Row label="Show points"><input type="checkbox" checked={g.showPoints} onChange={(e) => set('showPoints', e.target.checked)} /></Row>}
-              {!special && g.type !== 'paired' && g.type !== 'lines' && <Row label="Column width"><input type="range" min={0.2} max={0.95} step={0.01} value={g.barWidth} onChange={(e) => set('barWidth', Number(e.target.value))} /></Row>}
+              {!special && g.type !== 'paired' && g.type !== 'lines' && <Row label={hasMeanLine(sheet) ? 'Centre line' : 'Column width'}><Size min={0.2} max={0.95} step={0.01} value={g.barWidth} onChange={(v) => set('barWidth', v)} lo={0.02} hi={1} real={ofColumns} /></Row>}
               {g.type === 'bar' && !stacked && <Row label="Bars start at"><Seg value={g.barBase ?? 'zero'} options={[{ v: 'zero', label: 'Y = 0' }, { v: 'axis', label: 'Axis bottom' }]} onChange={(v) => set('barBase', v)} /></Row>}
               {!special && !stacked && g.type !== 'raster' && <Row label="Line at Y = 0"><input type="checkbox" checked={g.zeroLine ?? (g.type === 'bar' && g.barBase !== 'axis')} onChange={(e) => set('zeroLine', e.target.checked)} />{(g.zeroLine ?? (g.type === 'bar' && g.barBase !== 'axis')) && <Seg value={g.zeroLineStyle ?? 'solid'} options={[{ v: 'solid', label: 'Solid' }, { v: 'dotted', label: 'Dotted' }]} onChange={(v) => set('zeroLineStyle', v as GraphSpec['zeroLineStyle'])} />}</Row>}
               {!special && g.type !== 'raster' && <Row label="Direction"><Seg value={g.horizontal ? 'h' : 'v'} options={[{ v: 'v', label: 'Vertical' }, { v: 'h', label: 'Horizontal' }]} onChange={(v) => set('horizontal', v === 'h')} /></Row>}
@@ -290,7 +294,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
             <Section title="Bars">
               <Row label="Layout"><Seg value={g.stacked ? 'stack' : 'side'} options={[{ v: 'stack', label: 'Stacked' }, { v: 'side', label: 'Side by side' }]} onChange={(v) => set('stacked', v === 'stack')} /></Row>
               <Row label="Values"><Seg value={g.percent ? 'pct' : 'n'} options={[{ v: 'pct', label: '% of row' }, { v: 'n', label: 'Counts' }]} onChange={(v) => onChange({ ...g, percent: v === 'pct', ...(['', 'Percent of group', 'Number of subjects'].includes(g.yTitle) ? { yTitle: v === 'pct' ? 'Percent of group' : 'Number of subjects' } : {}), yMin: null, yMax: null, yTick: null })} /></Row>
-              <Row label="Bar width"><input type="range" min={0.2} max={0.95} step={0.01} value={g.barWidth} onChange={(e) => set('barWidth', Number(e.target.value))} /></Row>
+              <Row label="Bar width"><Size min={0.2} max={0.95} step={0.01} value={g.barWidth} onChange={(v) => set('barWidth', v)} lo={0.02} hi={1} real={ofColumns} /></Row>
             </Section>
           )}
           {kind === 'parts' && (
@@ -339,7 +343,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
             <Tip line="One data set: click it first">To colour one data set, click it on the graph (or pick it under Data set) and choose a colour.</Tip>
             {hasFill && kind !== 'parts' && <Row label="Fill"><Seg value={g.fillMode} options={[{ v: 'filled', label: 'Filled' }, { v: 'outline', label: 'Outline' }]} onChange={(v) => set('fillMode', v)} /></Row>}
             {hasFill && kind !== 'parts' && <Row label="Border"><Seg value={g.borderColor} options={[{ v: 'black', label: 'Black' }, { v: 'match', label: 'Match fill' }]} onChange={(v) => set('borderColor', v)} /></Row>}
-            {hasFill && <Row label="Opacity"><input type="range" min={0.1} max={1} step={0.05} value={g.fillOpacity} onChange={(e) => set('fillOpacity', Number(e.target.value))} /></Row>}
+            {hasFill && <Row label="Opacity"><Percent min={0.1} max={1} step={0.05} value={g.fillOpacity} onChange={(v) => set('fillOpacity', v)} /></Row>}
           </Section>}
 
           {hasPoints && !matrix && sel !== null && (
@@ -351,12 +355,12 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
             <Section title="Symbols (all data sets)">
               {!drawsPoints && <p className="muted small">{['bar', 'box', 'violin'].includes(g.type) && !stacked ? <>No points on this graph. <button className="link" onClick={() => set('showPoints', true)}>Show points</button></> : 'This type of graph has no symbols.'}</p>}
               {drawsPoints && <div className="fp-row col"><span>Shape</span><ShapePicker value={g.pointShape} onChange={(v) => set('pointShape', v)} /></div>}
-              {drawsPoints && <Row label="Size"><input type="range" min={2} max={16} step={0.5} value={g.pointSize} onChange={(e) => set('pointSize', Number(e.target.value))} /></Row>}
+              {drawsPoints && <Row label="Size"><Size min={2} max={16} step={0.5} value={g.pointSize} onChange={(v) => set('pointSize', v)} lo={0.5} hi={60} /></Row>}
               {drawsPoints && kind !== 'nested' && !(g.type === 'meanerr' && kind === 'column') && <Row label="Colour"><Seg value={g.pointColor} options={[{ v: 'darker', label: 'Auto' }, { v: 'match', label: 'Fill' }, { v: 'black', label: 'Black' }, { v: 'white', label: 'White' }, { v: 'custom', label: 'Pick' }]} onChange={(v) => onChange({ ...g, pointColor: v, pointCustom: v === 'custom' ? g.pointCustom ?? '#1a1a1a' : g.pointCustom })} /></Row>}
               {drawsPoints && g.pointColor === 'custom' && <Row label="Point colour"><input type="color" value={g.pointCustom ?? '#1a1a1a'} onChange={(e) => set('pointCustom', e.target.value)} /></Row>}
               <Tip line="One data set: click it first">To colour one data set’s points differently, click it on the graph and use “Point colour”.</Tip>
               {spreads && <Row label="Spread"><Seg value={g.pointSpread ?? 'swarm'} options={[{ v: 'swarm', label: 'No overlap' }, { v: 'column', label: 'Narrow column' }]} onChange={(v) => set('pointSpread', v)} /></Row>}
-              <Row label="Line width"><input type="range" min={0.5} max={4} step={0.25} value={g.lineWidth} onChange={(e) => set('lineWidth', Number(e.target.value))} /></Row>
+              <Row label="Line width"><Size min={0.5} max={4} step={0.25} value={g.lineWidth} onChange={(v) => set('lineWidth', v)} lo={0.1} hi={12} /></Row>
             </Section>
           )}
 
@@ -403,14 +407,14 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               })()}
               {categorical && (
                 <>
-                  <Row label="Bracket tips"><input type="range" min={0} max={16} step={1} value={g.bracket?.tip ?? Math.max(4, g.fontSize * 0.4)} onChange={(e) => set('bracket', { ...g.bracket, tip: Number(e.target.value) })} /></Row>
-                  <Row label="Bracket line"><input type="range" min={0.4} max={3} step={0.1} value={g.bracket?.width ?? 1} onChange={(e) => set('bracket', { ...g.bracket, width: Number(e.target.value) })} /></Row>
-                  <Row label="Bracket spacing"><input type="range" min={0.6} max={2} step={0.05} value={g.bracket?.gap ?? 1} onChange={(e) => set('bracket', { ...g.bracket, gap: Number(e.target.value) })} /></Row>
-                  <Row label="Label size"><input type="range" min={0.6} max={2} step={0.05} value={g.bracket?.font ?? 1} onChange={(e) => set('bracket', { ...g.bracket, font: Number(e.target.value) })} /></Row>
-                  <Row label="Distance from data"><input type="range" min={0} max={4} step={0.05} value={g.bracket?.offset ?? 1} onChange={(e) => set('bracket', { ...g.bracket, offset: Number(e.target.value) })} /></Row>
-                  <Row label="Label above line (px)"><input type="range" min={-4} max={16} step={0.5} value={g.bracket?.labelGap ?? 2} onChange={(e) => set('bracket', { ...g.bracket, labelGap: Number(e.target.value) })} /></Row>
-                  <Row label="Shorten ends (px)"><input type="range" min={0} max={20} step={0.5} value={g.bracket?.inset ?? 0} onChange={(e) => set('bracket', { ...g.bracket, inset: Number(e.target.value) })} /></Row>
-                  <Row label="Symbols above columns"><input type="range" min={0} max={4} step={0.05} value={g.bracket?.markGap ?? 1} onChange={(e) => set('bracket', { ...g.bracket, markGap: Number(e.target.value) })} /></Row>
+                  <Row label="Bracket tips"><Size min={0} max={16} step={1} value={g.bracket?.tip ?? Math.max(4, g.fontSize * 0.4)} onChange={(v) => set('bracket', { ...g.bracket, tip: v })} hi={60} /></Row>
+                  <Row label="Bracket line"><Percent min={0.4} max={3} step={0.1} value={g.bracket?.width ?? 1} onChange={(v) => set('bracket', { ...g.bracket, width: v })} /></Row>
+                  <Row label="Bracket spacing"><Percent min={0.6} max={2} step={0.05} value={g.bracket?.gap ?? 1} onChange={(v) => set('bracket', { ...g.bracket, gap: v })} /></Row>
+                  <Row label="Label size"><Percent min={0.6} max={2} step={0.05} value={g.bracket?.font ?? 1} onChange={(v) => set('bracket', { ...g.bracket, font: v })} /></Row>
+                  <Row label="Distance from data"><Percent min={0} max={4} step={0.05} value={g.bracket?.offset ?? 1} onChange={(v) => set('bracket', { ...g.bracket, offset: v })} /></Row>
+                  <Row label="Label above line"><Size min={-4} max={16} step={0.5} value={g.bracket?.labelGap ?? 2} onChange={(v) => set('bracket', { ...g.bracket, labelGap: v })} lo={-40} hi={60} /></Row>
+                  <Row label="Shorten ends"><Size min={0} max={20} step={0.5} value={g.bracket?.inset ?? 0} onChange={(v) => set('bracket', { ...g.bracket, inset: v })} hi={60} /></Row>
+                  <Row label="Symbols above columns"><Percent min={0} max={4} step={0.05} value={g.bracket?.markGap ?? 1} onChange={(v) => set('bracket', { ...g.bracket, markGap: v })} /></Row>
                   <p className="muted small">Drag any bracket or symbol on the graph up or down to place it exactly.</p>
                   <div className="row-btns">
                     {g.bracket && <button onClick={() => set('bracket', undefined)}>Reset bracket style</button>}
@@ -463,7 +467,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
           <Section title="Frame and origin">
             <Row label="Axis style"><Seg value={g.axisStyle} options={[{ v: 'offset', label: 'Offset' }, { v: 'standard', label: 'Joined' }]} onChange={(v) => set('axisStyle', v)} /></Row>
             <Row label="Axis colour"><input type="color" value={g.axisColor || '#111111'} onChange={(e) => set('axisColor', e.target.value)} /></Row>
-            <Row label="Thickness"><input type="range" min={0.5} max={4} step={0.25} value={g.lineWidth} onChange={(e) => set('lineWidth', Number(e.target.value))} /></Row>
+            <Row label="Thickness"><Size min={0.5} max={4} step={0.25} value={g.lineWidth} onChange={(v) => set('lineWidth', v)} lo={0.1} hi={12} /></Row>
             <Row label="Grid lines"><Seg value={g.grid} options={[{ v: 'none', label: 'None' }, { v: 'y', label: 'Y' }, { v: 'xy', label: 'X & Y' }]} onChange={(v) => set('grid', v)} /></Row>
             <Row label="Frame"><input type="checkbox" checked={g.frame} onChange={(e) => set('frame', e.target.checked)} /></Row>
             <div className="fp-row three"><span>Axis length (cm)</span>
@@ -562,7 +566,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
               <option value="Arial, Helvetica, sans-serif">Arial</option><option value="Helvetica, Arial, sans-serif">Helvetica</option>
               <option value="'Times New Roman', Times, serif">Times New Roman</option><option value="Verdana, sans-serif">Verdana</option><option value="'Courier New', monospace">Courier New</option>
             </select></Row>
-            <Row label="Size (pt)"><NumInput min={6} max={32} value={g.fontSize} onChange={(e) => set('fontSize', Number(e.target.value) || 12)} /></Row>
+            <Row label="Size (pt)"><NumInput late min={3} max={48} step={0.5} value={+(g.fontSize * PER_PX.pt).toFixed(2)} title="Size of the text when the graph is printed at its own size" onChange={(e) => set('fontSize', +(Number(e.target.value) / PER_PX.pt).toFixed(3) || 12)} /></Row>
             <Row label="Bold titles"><input type="checkbox" checked={g.boldTitles} onChange={(e) => set('boldTitles', e.target.checked)} /></Row>
           </Section>
         </>

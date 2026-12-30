@@ -269,7 +269,7 @@ const G: GRule[] = [
   // ---- text and size
   { re: /(bigger|larger) (text|font|labels|writing)|(text|font) (bigger|larger)|increase (the )?font/, label: 'Bigger text', patch: (g) => ({ fontSize: Math.round(g.fontSize * 1.15) }) },
   { re: /(smaller) (text|font|labels|writing)|(text|font) smaller|decrease (the )?font/, label: 'Smaller text', patch: (g) => ({ fontSize: Math.max(6, Math.round(g.fontSize / 1.15)) }) },
-  { re: /font(?: size)?\s*(\d+)|(\d+)\s*(?:pt|point) (?:font|text)/, label: 'Font size', patch: (_g, t) => { const v = numIn(t, /(\d+)/); return v ? { fontSize: v } : null; } },
+  { re: /font(?: size)?\s*(\d+)|(\d+)\s*(?:pt|point) (?:font|text)/, label: 'Font size', patch: (_g, t) => { const v = numIn(t, /(\d+)/); return v ? { fontSize: +(v / 0.75).toFixed(3) } : null; /* asked in points; the graph counts in pixels */ } },
   { re: /bold (titles|axis titles|labels)|titles? bold/, label: 'Bold titles', patch: { boldTitles: true } },
   { re: /(plain|normal|not bold) titles|un-?bold/, label: 'Titles not bold', patch: { boldTitles: false } },
   { re: neg('title'), label: 'Remove the graph title', patch: { title: '' } },
@@ -325,7 +325,7 @@ function graphIntents(t: string, text: string, sheet: Sheet): Intent[] {
   for (const { r, p } of hits) {
     if (!isNeg(r) && negKeys.has(Object.keys(p).sort().join(','))) continue;
     let label = r.label;
-    if (/^(Point size|Font size|Graph width|Graph height|Y ticks|Decimals)/.test(label)) label += `: ${Object.values(p)[0]}`;
+    if (/^(Point size|Font size|Graph width|Graph height|Y ticks|Decimals)/.test(label)) label += label === 'Font size' ? `: ${+(Number(p.fontSize) * 0.75).toFixed(1)} pt` : `: ${Object.values(p)[0]}`;
     if (label === 'Y axis range' || label === 'X axis range' || label === 'Graph size') label += `: ${Object.values(p).join(' to ')}`;
     out.push({ kind: 'graph', label, patch: p });
     if (out.length >= 8) break;

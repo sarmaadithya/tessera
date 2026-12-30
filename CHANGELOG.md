@@ -2,6 +2,22 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0]
+
+**Type the exact size**
+
+- Every slider in the Format panel has a number beside it that you can type: column width, points, lines, brackets, labels and opacity.
+- Sizes are shown in mm, cm, pt or px. Choose the unit beside any size; it then counts for all of them. The size is the one the graph has when it is printed or exported at its own size.
+- Column width is the real width of the columns on the graph (in dot plots: the length of the line at the mean or median). Typed sizes can go beyond the ends of a slider.
+- Crop, brightness and contrast in figures have numbers too.
+- The text size in the Format panel is now in real points. It was labelled pt but counted pixels, so the number you see is smaller than before (12 is now 9). Your graphs look the same.
+
+**Updates**
+
+- When there is a new version, a window on the Home screen shows what is new, with **Update now**, **Later** and **Skip this version**. While you work in a project it stays a small notice in the corner.
+- Nothing is downloaded before you choose **Update now**. If you have unsaved changes, Tessera offers to save them before it restarts.
+- After an update, **What’s new** opens once. You can read it again from the Help menu.
+
 ## [1.1.2]
 
 A thorough check of every menu, setting, table, analysis, figure tool and export. The bugs it found are fixed.

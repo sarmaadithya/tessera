@@ -348,6 +348,8 @@ Table: **Many measures per animal**.
 
 **Double-click** a title or label to retype it. **Drag** the legend, text and brackets to move them.
 
+**Exact sizes.** Every slider has a number beside it. Drag the slider, or type the size you want and press Return. Beside a size you choose the unit: mm, cm, pt or px. It then counts for all sizes. They are the sizes on paper when the graph is printed or exported at its own size; a graph you scale in a figure scales along. In dot plots, **Centre line** is the length of the line at the mean or median.
+
 With nothing selected, **Format** has these parts:
 
 | Part | What you can set |
@@ -735,7 +737,9 @@ This works with fixed rules on your computer, without AI and without internet.
 
 ## 17. Updates, appearance and privacy
 
-**Updates.** Tessera checks for a new version once a day. It downloads in the background and installs when you restart Tessera. To switch this off or check now, use **⋯**, **Updates**.
+**Updates.** Tessera looks for a new version by itself, shortly after it opens and once a day. When there is one, a window on the Home screen shows what is new. Choose **Update now** to download it (you can go on working), **Later** to be reminded the next time you open Tessera, or **Skip this version** to hear only about the one after it. While you work in a project, this is a small notice in the bottom right corner. When the download is done, click **Restart now**, or simply quit Tessera; the new version is there the next time you open it. If you have unsaved changes, Tessera offers to save them first.
+
+After an update, **What’s new** opens once. To read it again, choose **Help**, **What’s New in Tessera**. To switch the check off, or to check now, use **⋯**, **Updates**.
 
 **Light and dark.** Tessera follows your system. To choose yourself, use **View**, **Appearance**. Graphs and figures stay on white, as they will be printed.
 

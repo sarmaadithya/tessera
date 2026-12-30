@@ -239,6 +239,12 @@ function contModel(sheet: Sheet) {
   return { d, vals, band, xAxis, yAxis, legend, L: frameLayout(g, yAxis, xAxis, legend) };
 }
 
+/** width of a bar in a counts graph */
+export function contingencyWidth(sheet: Sheet): number {
+  const g = sheet.graph, { d, band } = contModel(sheet);
+  return g.stacked ? band * g.barWidth : ((band * 0.82) / Math.max(1, d.cols.length)) * Math.min(0.95, g.barWidth + 0.25);
+}
+
 export function ContingencyGraph({ sheet, selection, onSelect, onEdit, forExport, zoom, onNoteMove }: GProps) {
   const g = sheet.graph;
   const { d, vals, band, xAxis, yAxis, legend, L } = contModel(sheet);
@@ -253,8 +259,8 @@ export function ContingencyGraph({ sheet, selection, onSelect, onEdit, forExport
       const fill = g.fillMode === 'outline' ? '#fff' : color;
       const stroke = g.borderColor === 'match' ? darken(color, 0.35) : INK;
       let x: number, w: number, y0: number, y1: number;
-      if (g.stacked) { w = band * g.barWidth; x = cx - w / 2; y0 = acc; y1 = acc + v; acc += v; }
-      else { const inner = (band * 0.82) / nC; w = inner * Math.min(0.95, g.barWidth + 0.25); x = r * band + band * 0.09 + (c + 0.5) * inner - w / 2; y0 = 0; y1 = v; }
+      if (g.stacked) { w = contingencyWidth(sheet); x = cx - w / 2; y0 = acc; y1 = acc + v; acc += v; }
+      else { const inner = (band * 0.82) / nC; w = contingencyWidth(sheet); x = r * band + band * 0.09 + (c + 0.5) * inner - w / 2; y0 = 0; y1 = v; }
       return (
         <rect key={`${r}-${c}`} x={x} y={Y(y1)} width={w} height={Math.max(0, Y(y0) - Y(y1))} fill={fill} fillOpacity={g.fillOpacity} stroke={stroke} strokeWidth={g.lineWidth}
           onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.({ kind: 'group', index: c }); } : undefined} style={interactive ? { cursor: 'pointer' } : undefined} />

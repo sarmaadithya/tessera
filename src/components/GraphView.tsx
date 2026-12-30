@@ -55,7 +55,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   const [dpi, setDpi] = useState(300);
   const [gallery, setGallery] = useState(false);
   const [inspector, setInspector] = useState(false);
-  const [inspW, setInspW, resetInspW] = useStoredSize('tessera.inspectorW', 300, 240, 620);
+  const [inspW, setInspW, resetInspW] = useStoredSize('tessera.inspectorW', 330, 270, 620);
   // keep the graph fitted when the space around it changes (panels resized), unless the user zoomed by hand
   useEffect(() => {
     const c = canvasRef.current; if (!c || typeof ResizeObserver === 'undefined') return;
