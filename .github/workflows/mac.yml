@@ -17,10 +17,10 @@ jobs:
       fail-fast: false
       matrix:
         job:
+          - { name: rest2, run: "rest" }
           - { name: targets, run: "targets" }
           - { name: safety, run: "safety" }
           - { name: broad, run: "broad" }
-          - { name: rest2, run: "rest" }
           - { name: last, run: "last" }
           - { name: menus, run: "right-click-menus|Two factors;right-click-menus|Survival" }
           - { name: rest, run: "files;tables;dialogs-commands;figures" }
