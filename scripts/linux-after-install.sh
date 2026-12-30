@@ -14,6 +14,9 @@ fi
 # which cannot be seen from here (this script runs as root).
 chown root:root '/opt/${sanitizedProductName}/chrome-sandbox' && chmod 4755 '/opt/${sanitizedProductName}/chrome-sandbox' || true
 
+# a project opened from the file manager arrives as a path, not as a web address
+sed -i 's/%U/%f/' '/usr/share/applications/${executable}.desktop' || true
+
 if hash update-mime-database 2>/dev/null; then
     update-mime-database /usr/share/mime || true
 fi

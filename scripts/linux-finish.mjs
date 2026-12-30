@@ -20,7 +20,7 @@ execFileSync('unsquashfs', ['-q', '-n', '-o', String(offset), '-d', path.join(tm
 fs.copyFileSync(path.join(root, 'scripts', 'linux-apprun.sh'), path.join(tmp, 'app', 'AppRun'));
 fs.chmodSync(path.join(tmp, 'app', 'AppRun'), 0o755);
 const entryFile = path.join(tmp, 'app', 'tessera.desktop');
-fs.writeFileSync(entryFile, fs.readFileSync(entryFile, 'utf8').replace('AppRun --no-sandbox %U', 'AppRun %U'));
+fs.writeFileSync(entryFile, fs.readFileSync(entryFile, 'utf8').replace(/^Exec=.*$/m, 'Exec=AppRun %f'));
 // belongs to the .deb only: with it, the AppImage would try to update itself as a .deb
 fs.rmSync(path.join(tmp, 'app', 'resources', 'package-type'), { force: true });
 execFileSync('mksquashfs', [path.join(tmp, 'app'), path.join(tmp, 'fs'), '-root-owned', '-noappend', '-quiet', '-no-progress', '-comp', 'zstd', '-Xcompression-level', '19', '-b', '256K'], { stdio: 'inherit' });
