@@ -8,6 +8,7 @@ import { clean, formatP, kde, stars, summarize, summaryFromMean, type Summary } 
 import { withEffectiveData } from '../model/extract';
 import { allSlots, MAIN } from '../model/slots';
 import { Frame, frameLayout, hframeLayout, INK, Marker, numAxis, PX_PER_CM, withBreak, yOpts, type EditTarget, type LegendItem } from './frame';
+import { follow } from '../drag';
 import { HeatmapGraph, heatmapLayout } from './Heatmap';
 import { ContingencyGraph, MultivarGraph, otherGraphSize, otherPlotOrigin, PieGraph, SurvivalGraph, XYGraph, contingencyWidth } from './OtherGraphs';
 import { ExtraColumnGraph, extraModelL, isExtraColumn } from './ColumnExtras';
@@ -291,7 +292,7 @@ function columnModel(sheet: Sheet) {
     while (moved) { moved = false; for (const q of brackets) if (q.x1 < b.x2 - 1 && q.x2 > b.x1 + 1 && Math.abs(q.y! - y) < stackStep * 0.99) { y = q.y! + stackStep; moved = true; } }
     // a bracket the user dragged keeps its own height; the others still stack around it
     b.y = y + (spec.sigShift?.[b.key] ?? 0) * range0;
-    brackets.push(b);
+    if (Number.isFinite(y)) brackets.push(b); // no place for it: its groups have nothing that can be drawn (0 or less on a log axis)
     hi = Math.max(hi, b.y + Math.max(step * 0.55, hzLabel * 0.8));
   }
   if (spec.valueLabels !== 'none') hi += range0 * 0.08;
@@ -324,11 +325,10 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
     const p0 = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
     let dy = 0;
     const move = (ev: PointerEvent) => { const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m); dy = hz ? -(p.x - p0.x) : p.y - p0.y; setSigDrag({ key, dy }); };
-    const up = () => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setSigDrag(null);
-      if (Math.abs(dy) > 1) onNoteMove(`__sig:${key}`, Math.round(((spec.sigShift?.[key] ?? 0) - dy / plotH) * 1000) / 1000, 0);
-    };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    follow(move, (cancelled) => {
+      setSigDrag(null);
+      if (!cancelled && Math.abs(dy) > 1) onNoteMove(`__sig:${key}`, Math.round(((spec.sigShift?.[key] ?? 0) - dy / plotH) * 1000) / 1000, 0);
+    });
   };
   const lw = spec.lineWidth;
   const interactive = !forExport && !!onSelect;

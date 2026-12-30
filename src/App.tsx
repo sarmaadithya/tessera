@@ -456,6 +456,7 @@ export default function App() {
   // resizable areas
   const [sideW, setSideW, resetSideW] = useStoredSize('tessera.sidebarW', 250, 150, 520);
   const [dataW, setDataW, resetDataW] = useStoredSize('tessera.dataW', 420, 220, 1400);
+  const roomForData = () => (document.querySelector('.exp-body')?.clientWidth ?? 1400) - 360; // the graph always keeps a place beside the table
   const [dataH, setDataH, resetDataH] = useStoredSize('tessera.dataH', 300, 140, 1200);
   const [graphH, setGraphH, resetGraphH] = useStoredSize('tessera.graphH', 560, 220, 1600);
   const addSheetToFigure = (which: string | string[], layoutId?: string, open = true) => {
@@ -1145,13 +1146,13 @@ export default function App() {
                         onChange={(e) => updateSheet(sheet.id, { notes: e.target.value })} />
                     </div>
                   )}
-                  <div className={`exp-body pane-${pane}`} style={pane === 'split' ? { gridTemplateColumns: `${dataW}px 0 minmax(0, 1fr)` } : pane === 'stack' ? { gridTemplateRows: `${dataH}px 0 auto` } : undefined}>
+                  <div className={`exp-body pane-${pane}`} style={pane === 'split' ? { gridTemplateColumns: `min(${dataW}px, calc(100% - 360px)) 0 minmax(0, 1fr)` } : pane === 'stack' ? { gridTemplateRows: `${dataH}px 0 auto` } : undefined}>
                     {pane !== 'graph' && (
                       <section className="exp-data" data-tour="table">
                         <DataGrid data={sheet.data} excluded={sheet.excluded ?? []} onChange={(data, change) => updateSheet(sheet.id, (s) => applyTableChange(s, data, change))} onExcluded={(excluded) => updateSheet(sheet.id, { excluded })} />
                       </section>
                     )}
-                    {pane === 'split' && <Splitter onDrag={resizer(() => dataW, setDataW)} onReset={resetDataW} title="Drag to give the table or the graph more room. Double-click for the usual size." />}
+                    {pane === 'split' && <Splitter onDrag={resizer(() => Math.min(dataW, roomForData()), (v) => setDataW(Math.min(v, roomForData())))} onReset={resetDataW} title="Drag to give the table or the graph more room. Double-click for the usual size." />}
                     {pane === 'stack' && <Splitter dir="y" onDrag={resizer(() => dataH, setDataH)} onReset={resetDataH} title="Drag to make the table taller or shorter. Double-click for the usual size." />}
                     {pane !== 'data' && (
                       <section className="exp-right" style={{ ['--graph-h' as string]: `${graphH}px` }}>

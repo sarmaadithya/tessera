@@ -7,6 +7,7 @@ import { openContextMenu, key, type MenuItem } from './ContextMenu';
 import { renameRow, seriesNames } from '../model/extract';
 import { applyTableChange } from '../model/tableChange';
 import { editAt } from '../graph/frame';
+import { valuesNotShown } from '../model/unseen';
 import { groupColor, paletteColors } from '../palettes';
 import { journalStyle, undoJournalStyle } from './FormatPanel';
 import { Splitter, resizer, useStoredSize } from './Splitter';
@@ -82,6 +83,13 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
     if (!floatAt) setFloatAt({ x: box.left - host.left, y: box.top - host.top });
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   };
+  // scrolling the page would leave the typing field behind: the text is saved and the field closes
+  useEffect(() => {
+    if (!editing) return;
+    const away = (e: Event) => { if (!(e.target as HTMLElement).classList?.contains('inline-edit')) inputRef.current?.blur(); };
+    window.addEventListener('scroll', away, true); return () => window.removeEventListener('scroll', away, true);
+  }, [editing]);
+  const unseen = useMemo(() => valuesNotShown(sheet), [sheet]);
   const [exportMenu, setExportMenu] = useState(false);
   useMenuClose(exportMenu, () => setExportMenu(false));
   const [exportLeft, setExportLeft] = useState(false); // open the menu to the right when the button is near the left edge
@@ -422,7 +430,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
             <GraphSVG sheet={sheet} selection={selection} onSelect={select} onEdit={(t) => { window.clearTimeout(opening.current); setEditing(t); }} zoom={zoom}
               onNoteMove={(id, x, y) => onGraph(moveOnGraph(sheet.graph, id, x, y))} />
           </div>
-          {stale && <div className="canvas-note">Running analysis…</div>}
+          {stale ? <div className="canvas-note">Running analysis…</div> : unseen && <div className="canvas-note unseen" role="status">{unseen}</div>}
           {rOn && (
             <div className={`r-bar${rOutdated && !rAuto ? ' warn' : ''}`}>
               {rBusy || (rOutdated && rAuto)
@@ -473,7 +481,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
       </div>
       {inspector && !floatAt && <Splitter onDrag={resizer(() => inspW, setInspW, -1)} onReset={resetInspW} title="Drag to make the format panel wider or narrower" />}
       {inspector && (
-        <aside className={`inspector ${floatAt ? 'floating' : 'docked'}`} style={floatAt ? { left: floatAt.x, top: floatAt.y, width: inspW } : { width: inspW }}>
+        <aside className={`inspector ${floatAt ? 'floating' : 'docked'}`} style={floatAt ? { left: `min(${floatAt.x}px, calc(100% - 160px))`, top: `min(${floatAt.y}px, calc(100% - 80px))`, width: inspW } : { width: inspW }}>
           <div className="inspector-head" onPointerDown={dragPanel} title="Drag to move this panel anywhere">
             <span className="grip">⠿</span>
             <b>Format</b>

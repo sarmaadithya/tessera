@@ -17,6 +17,15 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 - The arrow keys, Enter and the first letter of an item work in menus.
 - The arrow beside the significance symbol is easier to hit.
 
+**Dragging**
+
+- Escape cancels a drag: the legend, a text, a star or a panel goes back to where it was.
+- The divider between the table and the graph can no longer push the graph out of the window, and a loose Format panel stays inside a smaller window.
+
+**Values that are not on the graph**
+
+- When values fall outside the range of an axis, or are 0 or less on a log axis, a note under the graph says how many are not shown.
+
 **Long names**
 
 - A long title, axis title or slanted name is no longer cut off at the edge of the graph, on screen or in an export.

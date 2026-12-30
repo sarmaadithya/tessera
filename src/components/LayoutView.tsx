@@ -12,6 +12,7 @@ import { colourBlindClashes, fingerprint, graphColours, journalPresets, sourceDa
 import { renameRow, renameSeries, seriesNames } from '../model/extract';
 import { ICONS, iconByName } from '../model/icons';
 import { moveOnGraph } from '../model/views';
+import { follow } from '../drag';
 import { applyTableChange } from '../model/tableChange';
 import { Splitter, resizer, useStoredSize } from './Splitter';
 import { exportPPTX } from '../model/pptx';
@@ -92,8 +93,7 @@ export function LayoutSVG({ layout, sheets, selected = [], guides = [], forExpor
                       const el = e.currentTarget as SVGTextElement;
                       let d = { x: 0, y: 0 };
                       const move = (ev: PointerEvent) => { const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m); d = { x: p.x - p0.x, y: p.y - p0.y }; el.setAttribute('transform', `translate(${d.x},${d.y})`); };
-                      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); el.removeAttribute('transform'); if (Math.abs(d.x) + Math.abs(d.y) > 1) onLetter(it.id, { labelDx: Math.round(((it.labelDx ?? 0) + d.x / MM) * 10) / 10, labelDy: Math.round(((it.labelDy ?? 0) + d.y / MM) * 10) / 10 }); };
-                      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+                      follow(move, (cancelled) => { el.removeAttribute('transform'); if (!cancelled && Math.abs(d.x) + Math.abs(d.y) > 1) onLetter(it.id, { labelDx: Math.round(((it.labelDx ?? 0) + d.x / MM) * 10) / 10, labelDy: Math.round(((it.labelDy ?? 0) + d.y / MM) * 10) / 10 }); });
                     } : undefined}
                     onDoubleClick={!forExport && onEditText ? (e) => { e.stopPropagation(); const r = (e.currentTarget as SVGGraphicsElement).getBoundingClientRect(); onEditText({ key: `letter:${it.id}` as EditTarget['key'], x: r.left, y: r.top, w: 80, value: letter }); } : undefined}>{letter}</text>;
   };
@@ -296,8 +296,10 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
       }
       setTemp(null); setDrag(null); setGuides([]);
     };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
-    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    const stop = () => { setTemp(null); setDrag(null); setGuides([]); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stop(); } }; // Escape puts everything back
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', stop); window.addEventListener('keydown', key, true);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', stop); window.removeEventListener('keydown', key, true); };
   });
 
   // ---- keyboard: delete, nudge, duplicate

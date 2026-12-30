@@ -1,5 +1,6 @@
 // Shared axes, titles and legend for XY, survival and contingency graphs.
 import { useState, type ReactNode, type SVGProps } from 'react';
+import { follow } from '../drag';
 import { scaleLinear, scaleLog } from 'd3-scale';
 import type { GraphSpec, PointShape, Selection } from '../types';
 import { darken, isLight as isLightHex } from '../palettes';
@@ -502,15 +503,14 @@ function Legend({ spec, legend, L, plotW, plotH, interactive, sel, isSel, onNote
     const p0 = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
     let last = { dx: 0, dy: 0 };
     const move = (ev: PointerEvent) => { const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m); last = { dx: p.x - p0.x, dy: p.y - p0.y }; setDrag({ key, ...last }); };
-    const up = () => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setDrag(null);
+    follow(move, (cancelled) => {
+      setDrag(null); if (cancelled) { legendDragEnd = Date.now() + 1500; return; }
       if (Math.abs(last.dx) + Math.abs(last.dy) <= 2) return;
       legendDragEnd = Date.now();
       const r3 = (v: number) => Math.round(v * 1000) / 1000;
       if (key === '__all') onNoteMove('__legend', r3((bx + last.dx) / plotW), r3((by + last.dy) / plotH));
       else { const o = off(key); onNoteMove(`__legend:${key}`, r3((o.x + last.dx) / plotW), r3((o.y + last.dy) / plotH)); }
-    };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    });
   };
   const all = drag?.key === '__all' ? drag : null;
   const active = interactive && !!onNoteMove;
@@ -583,8 +583,7 @@ export function Notes({ spec, W, H, interactive, selection, onSelect, onEdit, on
                 const p0 = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
                 let last = { dx: 0, dy: 0 };
                 const move = (ev: PointerEvent) => { const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m); last = { dx: p.x - p0.x, dy: p.y - p0.y }; setDrag({ id: n.id, ...last }); };
-                const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setDrag(null); if (Math.abs(last.dx) + Math.abs(last.dy) > 1) onNoteMove(n.id, Math.min(1, Math.max(0, n.x + last.dx / W)), Math.min(1, Math.max(0, n.y + last.dy / H))); };
-                window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+                follow(move, (cancelled) => { setDrag(null); if (!cancelled && Math.abs(last.dx) + Math.abs(last.dy) > 1) onNoteMove(n.id, Math.min(1, Math.max(0, n.x + last.dx / W)), Math.min(1, Math.max(0, n.y + last.dy / H))); });
               } : undefined}>{rich(n.text, fs * (n.size ?? 1))}</text>
           </g>
         );
