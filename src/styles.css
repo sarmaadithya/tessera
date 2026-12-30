@@ -1027,7 +1027,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .tip-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tip-q { flex: none; width: 15px; height: 15px; padding: 0; border-radius: 50%; border: 1px solid currentColor; background: transparent; color: inherit; font-size: 10px; font-weight: 700; line-height: 13px; text-align: center; cursor: pointer; opacity: 0.7; }
 .tip-q:hover, .tip-q.on { opacity: 1; color: var(--accent, #0a7aff); }
-.tip-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: max-content; max-width: 300px; padding: 9px 11px; border-radius: 10px; background: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,.1); box-shadow: 0 8px 28px rgba(0,0,0,.16); font-size: 12px; line-height: 1.45; white-space: normal; text-align: left; }
+.tip-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 9000; width: max-content; max-width: 300px; padding: 9px 11px; border-radius: 10px; background: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,.1); box-shadow: 0 8px 28px rgba(0,0,0,.16); font-size: 12px; line-height: 1.45; white-space: normal; text-align: left; }
 html[data-theme=dark] .tip-pop { background: #2c2c2e; color: #f2f2f7; border-color: rgba(255,255,255,.12); }
 /* code mode */
 .codebox { margin: 10px 0; border: 1px solid var(--line, rgba(0,0,0,.1)); border-radius: 10px; background: #fbfbfd; overflow: hidden; }
