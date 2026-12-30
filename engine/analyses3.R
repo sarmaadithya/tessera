@@ -892,7 +892,7 @@ run_user_r <- function(args) {
       exprs <- parse(text = args$code %||% "")
       for (e in exprs) { val <- withVisible(eval(e, env)); if (val$visible) print(val$value) }
       NULL
-    }, warning = function(w) { cat("Warning:", conditionMessage(w), "\n"); invokeRestart("muffleWarning") }),
+    }, warning = function(w) { if (!grepl("built under R version", conditionMessage(w))) cat("Warning:", conditionMessage(w), "\n"); invokeRestart("muffleWarning") }),
     error = function(e) conditionMessage(e))
     if (is.character(res)) err <- res
   }, type = "output")

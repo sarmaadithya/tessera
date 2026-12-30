@@ -264,7 +264,7 @@ local({
         }
         NULL
       },
-      warning = function(w) { warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning") },
+      warning = function(w) { if (!grepl("built under R version", conditionMessage(w))) warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning") },
       message = function(m) { cat(conditionMessage(m)); invokeRestart("muffleMessage") }),
       error = function(e) {
         call <- conditionCall(e)
