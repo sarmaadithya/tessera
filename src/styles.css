@@ -574,17 +574,15 @@ button:active:not(:disabled) { transform: scale(0.96); }
 @keyframes sheetIn { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 16px) scale(0.9); } to { opacity: 1; transform: translate(-50%, 0); } }
 
-/* slowly drifting light behind the glass (only where the window itself is not translucent) */
+/* soft light behind the glass; it stands still, as anything moving here has every glass panel blurred again for each frame (only where the window itself is not translucent) */
 .app:not(.mac)::before {
   content: ''; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
   background:
     radial-gradient(40% 35% at 20% 20%, rgba(122, 167, 255, 0.35), transparent 70%),
     radial-gradient(35% 30% at 80% 30%, rgba(187, 140, 255, 0.3), transparent 70%),
     radial-gradient(40% 35% at 55% 85%, rgba(120, 220, 210, 0.28), transparent 70%);
-  animation: drift 28s ease-in-out infinite alternate;
 }
 .app { position: relative; z-index: 0; }
-@keyframes drift { to { transform: translate(4%, -3%) rotate(6deg) scale(1.05); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
@@ -750,8 +748,7 @@ kbd { font: 500 10.5px -apple-system, sans-serif; padding: 1px 5px; border-radiu
 .app.mac .home { background: rgba(246, 247, 250, 0.55); }
 .home-inner { max-width: 1180px; margin: 0 auto; padding: 56px 36px 40px; animation: viewIn 0.6s var(--ease) both; }
 .home-hero { display: flex; align-items: center; gap: 18px; margin-bottom: 28px; }
-.hero-logo { filter: drop-shadow(0 10px 20px rgba(110, 91, 255, 0.4)); animation: float 6s ease-in-out infinite; }
-@keyframes float { 50% { transform: translateY(-4px) rotate(-3deg); } }
+.hero-logo { filter: drop-shadow(0 10px 20px rgba(110, 91, 255, 0.4)); }
 .home-hero h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; background: linear-gradient(90deg, #1c1c1e, #5b4bd1); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .home-hero p { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; }

@@ -2,6 +2,17 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.1]
+
+**Much faster on Windows**
+
+- The coloured background behind the glass panels moved slowly all the time, which kept Windows computers busy even when nothing happened. It now stands still. Tessera looks the same, reacts faster and uses next to no processor time while it waits, also over a remote connection.
+- The logo on the Home screen no longer floats, for the same reason.
+
+**Faster with many experiments, on Mac and Windows**
+
+- A change redraws only the preview of the experiment it belongs to, not the previews of all of them.
+
 ## [1.2.0]
 
 **Type the exact size**

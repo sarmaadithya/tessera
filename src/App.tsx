@@ -34,6 +34,7 @@ import { exportPDF, exportPNG, exportSheetTIFF, exportSVG } from './export';
 import { journalStyle, undoJournalStyle } from './components/FormatPanel';
 import { applyTableChange } from './model/tableChange';
 import GraphSVG from './graph/GraphSVG';
+import SheetThumb, { sharedLook } from './components/SheetThumb';
 import { defaultAnalysis } from './model/defaults';
 import { suggestTests } from './model/suggest';
 import Acknowledgements from './components/Acknowledgements';
@@ -188,6 +189,7 @@ export default function App() {
   const notify = (m: string) => { setToast(m); window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(null), Math.max(2600, m.length * 55)); };
   // what the significance symbols mean is a project setting; edits in the format panel are saved with the project (and undoable)
   setStarScale(project.starScale, false);
+  const look = sharedLook();
   useEffect(() => onStarScale((s) => commit((p) => ({ ...p, starScale: s }))), [commit]);
   const sheet = project.sheets.find((s) => s.id === currentId) ?? project.sheets[0];
   const layouts = project.layouts ?? [];
@@ -1047,7 +1049,7 @@ export default function App() {
                       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropAt((d) => (d?.id === s.id ? null : d)); }}
                       onDrop={(e) => { const from = dragSheet.current; const at = dropAt; setDropAt(null); dragSheet.current = null; if (!from || !at || from === s.id) return; e.preventDefault(); moveSheet(from, at.id, at.after); }}
                       title="Drag up or down to reorder, or onto a figure to add this graph">
-                      <div className="exp-thumb"><GraphSVG sheet={s} forExport /></div>
+                      <SheetThumb sheet={s} shared={look} />
                       <div className="exp-meta">
                         {renaming === s.id ? (
                           <input autoFocus defaultValue={s.name} onClick={(e) => e.stopPropagation()} onBlur={(e) => { updateSheet(s.id, { name: e.target.value || s.name }); setRenaming(null); }}
