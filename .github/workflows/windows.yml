@@ -120,8 +120,8 @@ jobs:
           mkdir C:\t; tar -xzf app.tgz -C C:\t
           $r = (Get-ChildItem C:\t\win-unpacked\resources\R -Recurse -Filter Rscript.exe | Select-Object -First 1).FullName; $r
           $env:TESSERA_RSCRIPT = $r; $env:TESSERA_R_HOME = 'C:\t\win-unpacked\resources\R'
-          node tests/engine.test.mjs 2>&1 | Select-String 'FAIL|All checks|rror'
-          npx vitest run 2>&1 | Select-String 'FAIL|Tests |AssertionError|skipped'
+          node tests/engine.test.mjs 2>&1 | Select-String 'FAIL|All checks|rror' | % { $_.Line }
+          npx vitest run 2>&1 | Select-String 'FAIL|Tests |AssertionError|skipped|Error' | % { $_.Line }
           exit 0
 
   installer:

@@ -58,6 +58,6 @@ it('renders the gallery', async () => {
     }
   }
   engine.stop();
-  writeFileSync(process.env.GALLERY_OUT ?? '/tmp/gallery.html', `<html><body style="font:11px sans-serif;background:#ddd"><style>.c{display:inline-block;vertical-align:top;background:#fff;margin:4px;padding:4px}.c svg{max-width:420px;height:auto}</style>${cards.join('\n')}</body></html>`);
+  writeFileSync(process.env.GALLERY_OUT ?? require('path').join(require('os').tmpdir(), 'gallery.html'), `<html><body style="font:11px sans-serif;background:#ddd"><style>.c{display:inline-block;vertical-align:top;background:#fff;margin:4px;padding:4px}.c svg{max-width:420px;height:auto}</style>${cards.join('\n')}</body></html>`);
   console.log(`${cards.length} graphs; problems:\n` + problems.join('\n'));
 }, 600000);

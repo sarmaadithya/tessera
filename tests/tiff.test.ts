@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'fs';
+import os from 'os';
+import path from 'path';
 import { encodeTIFF } from '../src/model/tiff';
 
 describe('TIFF export', () => {
@@ -8,6 +10,6 @@ describe('TIFF export', () => {
     for (let i = 0; i < w * h; i++) { px[i * 4] = 255 * (i % 2); px[i * 4 + 1] = 100; px[i * 4 + 2] = 7; px[i * 4 + 3] = 255; }
     const t = encodeTIFF(px, w, h, 300);
     expect(t[0]).toBe(0x49); expect(t[2]).toBe(42);
-    writeFileSync('/tmp/tessera-test.tif', t);
+    writeFileSync(path.join(os.tmpdir(), 'tessera-test.tif'), t);
   });
 });

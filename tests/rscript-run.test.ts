@@ -76,7 +76,7 @@ describe.skipIf(!rscript)('exported data and script, run again in plain R', () =
     const nums = (files[1].content.match(/(?<=^|,)-?\d+\.\d+(?=,|\r)/gm) ?? []).slice(0, 4);
     // the script names the data; it must not carry a copy of it
     if (nums.length === 4 && sheet.data.kind !== 'xy') expect(files[0].content).not.toContain(nums.join(', '));
-    const text = execFileSync(rscript, ['--vanilla', path.join(dir, 'g.R')], { cwd: dir, encoding: 'utf8', env: { ...process.env, LC_ALL: process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8' }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 90000 });
+    const text = execFileSync(rscript, ['--vanilla', path.join(dir, 'g.R')], { cwd: dir, encoding: 'utf8', env: { ...process.env, ...(process.platform === 'win32' ? {} : { LC_ALL: process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8' }) }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 90000 });
     fs.writeFileSync(path.join(dir, 'out.txt'), text);
     expect(text).not.toMatch(/Not run here/);
     expect(text).not.toMatch(/has changed/);
@@ -96,6 +96,6 @@ describe.skipIf(!rscript)('exported data and script, run again in plain R', () =
     expect(files.filter((f) => f.name.endsWith('.csv')).length).toBe(3);
     for (const f of files) fs.writeFileSync(path.join(dir, f.name), f.content);
     // run from another folder: the scripts find their data themselves
-    execFileSync(rscript, ['--vanilla', path.join(dir, 'figure.R')], { cwd: os.tmpdir(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, LC_ALL: process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8' } });
+    execFileSync(rscript, ['--vanilla', path.join(dir, 'figure.R')], { cwd: os.tmpdir(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...(process.platform === 'win32' ? {} : { LC_ALL: process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8' }) } });
   }, 120000);
 });
