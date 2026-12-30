@@ -34,6 +34,7 @@ import { exportPDF, exportPNG, exportSheetTIFF, exportSVG } from './export';
 import { journalStyle, undoJournalStyle } from './components/FormatPanel';
 import { applyTableChange } from './model/tableChange';
 import GraphSVG from './graph/GraphSVG';
+import AskHost, { ask } from './components/Ask';
 import SheetThumb, { sharedLook } from './components/SheetThumb';
 import { defaultAnalysis } from './model/defaults';
 import { suggestTests } from './model/suggest';
@@ -131,8 +132,8 @@ export default function App() {
   });
   /** set when something is started from the home screen: the result becomes a new project of its own */
   const freshNext = useRef(false);
-  const startFresh = (list: Sheet[], extra: Partial<Project> = {}) => {
-    if (!mayLeave('Start a new project')) return false;
+  const startFresh = async (list: Sheet[], extra: Partial<Project> = {}) => {
+    if (!await mayLeave('Start a new project')) return false;
     past.current = []; future.current = []; lastRun.current = {};
     setFilePath(null);
     setProject({ format: 'tessera', version: 1, sheets: list, layouts: [], ...extra }); setFileName('Untitled.tessera'); setDirty(true);
@@ -238,10 +239,12 @@ export default function App() {
     if (!copyTimer.current) copyTimer.current = window.setTimeout(() => writeNow.current(), 15000);
   }, [project, dirty, fileName]);
   /** Before another project takes the place of this one: ask when there are unsaved changes, and keep a copy of them. */
-  const mayLeave = (what: string): boolean => {
+  const mayLeave = async (what: string): Promise<boolean> => {
     if (!dirty) return true;
-    if (!window.confirm(`${what}?\n\n“${fileName.replace(/\.tessera$/, '')}” has changes that are not saved. Tessera keeps a copy of them, which you can open from the Home screen.`)) return false;
-    const p = project, text = projectText(p);
+    const a = await ask({ title: `${what}?`, text: `“${fileName.replace(/\.tessera$/, '')}” has changes that are not saved. If you go on without saving, Tessera keeps a copy that you can open from the Home screen.`, buttons: [{ id: 'go', label: 'Continue without saving' }, { id: 'save', label: 'Save first' }] });
+    if (a === null) return false;
+    if (a === 'save') return doSave();
+    const p = latest.current, text = projectText(p);
     setRecovery({ time: new Date().toLocaleString(), project: p });
     copyReady.current = copyReady.current.then(() => writeCopy('previous', text)).catch(() => {});
     return true;
@@ -316,7 +319,7 @@ export default function App() {
     setCurrentId(id); setView(v); setLayoutId(null); setSlotId(slot); setScreen('project');
     if (v === 'results' && slot !== MAIN) setCardOpen(slot);
   };
-  const addSheet = (c: NewTableChoice) => {
+  const addSheet = async (c: NewTableChoice) => {
     const data: TableData = c.sample ? sampleTable(c.kind) : emptyTable(c.kind, { reps: c.reps });
     const title = kindInfo.find((k) => k.kind === c.kind)!.title;
     const s = newSheet(c.sample ? `${title} sample` : `${title} data ${project.sheets.length + 1}`, data, c.sample || ['survival', 'contingency', 'parts', 'multivar'].includes(c.kind) ? undefined : 'Y axis title');
@@ -332,7 +335,7 @@ export default function App() {
         : { ...d, values: d.groups.map(() => [null]), summary: { error: c.summary, err: Array(k).fill(null), n: Array(k).fill(null) } };
       s.graph.type = 'bar'; s.graph.errorBar = c.summary;
     }
-    if (freshNext.current) { if (!startFresh([s])) return; setCurrentId(s.id); setView('data'); setPane('split'); setNewOpen(false); setTplOpen(false); return; }
+    if (freshNext.current) { if (!await startFresh([s])) return; setCurrentId(s.id); setView('data'); setPane('split'); setNewOpen(false); setTplOpen(false); return; }
     commit((p) => withSheets(p, [s]));
     go(s.id, 'data');
     setPane('split');
@@ -424,10 +427,11 @@ export default function App() {
     setPicked([]); anchor.current = id;
     return false;
   };
-  const deleteSheets = (ids: string[]) => {
+  const deleteSheets = async (ids: string[]) => {
     if (!ids.length) return;
-    const names = project.sheets.filter((x) => ids.includes(x.id)).map((x) => `“${x.name}”`);
-    if (!window.confirm(ids.length === 1 ? `Delete ${names[0]}?` : `Delete these ${ids.length} experiments?\n${names.join(', ')}`)) return;
+    const names = latest.current.sheets.filter((x) => ids.includes(x.id)).map((x) => `“${x.name}”`);
+    if (!await ask(ids.length === 1 ? { title: `Delete ${names[0]}?`, buttons: [{ id: 'yes', label: 'Delete', danger: true }] } : { title: `Delete these ${ids.length} experiments?`, text: names.join(', '), buttons: [{ id: 'yes', label: 'Delete', danger: true }] })) return;
+    const project = latest.current;
     const left = project.sheets.filter((x) => !ids.includes(x.id));
     const keep = left.length ? left : [newSheet('Data 1', emptyTable('column', {}), 'Y axis title')];
     commit((p) => ({ ...p, sheets: keep, layouts: (p.layouts ?? []).map((l) => ({ ...l, items: l.items.filter((it) => !it.sheetId || !ids.includes(it.sheetId)) })) }));
@@ -467,9 +471,9 @@ export default function App() {
       { label: 'New figure', onClick: () => { const l = newLayout(`Figure ${layouts.length + 1}`); const it = newItem('graph', 6, 6, { sheetId: sheet.id, w: 80 }); const next = { ...l, items: [it] }; commit((p) => ({ ...p, layouts: [...(p.layouts ?? []), next] })); setLayoutId(next.id); setView('layout'); setScreen('project'); notify(`Added “${sheet.name}” to ${next.name}`); } }
     ]);
   };
-  const startTemplate = (s: Sheet, fresh: boolean) => {
+  const startTemplate = async (s: Sheet, fresh: boolean) => {
     if (fresh) {
-      if (!mayLeave('Start a new project')) return;
+      if (!await mayLeave('Start a new project')) return;
       past.current = []; future.current = []; lastRun.current = {};
       setProject({ format: 'tessera', version: 1, sheets: [s], layouts: [] }); setFilePath(null); setFileName('Untitled.tessera'); setDirty(false);
     } else commit((p) => withSheets(p, [s]));
@@ -480,11 +484,11 @@ export default function App() {
       const f = await desktop()?.recentOpen?.(path);
       if (!f) { notify('That file is no longer there'); await desktop()?.recentRemove?.(path); return; }
       const r = openBytes(f.name, Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0)));
-      if (mayLeave(`Open “${r.name}”`)) loadProject(r.project, r.name, f.path);
+      if (await mayLeave(`Open “${r.name}”`)) loadProject(r.project, r.name, f.path);
     } catch (e) { notify((e as Error).message); }
   };
   const openDropped = async (f: File) => {
-    try { const r = openBytes(f.name, new Uint8Array(await f.arrayBuffer())); if (mayLeave(`Open “${r.name}”`)) loadProject(r.project, r.name); }
+    try { const r = openBytes(f.name, new Uint8Array(await f.arrayBuffer())); if (await mayLeave(`Open “${r.name}”`)) loadProject(r.project, r.name); }
     catch (e) { notify((e as Error).message); }
   };
   const addLayout = () => {
@@ -507,7 +511,7 @@ export default function App() {
     try {
       const r = await openProject();
       if (!r) return;
-      if (mayLeave(`Open “${r.name}”`)) loadProject(r.project, r.name, r.path);
+      if (await mayLeave(`Open “${r.name}”`)) loadProject(r.project, r.name, r.path);
     } catch (e) { notify((e as Error).message); }
   };
 
@@ -548,7 +552,7 @@ export default function App() {
   useEffect(() => { (desktop() as any)?.onLinkChanged?.((x: any) => applyLinkedRef.current(x.path, x.base64, x.mtime)); }, []);
 
   const openRef = useRef((_p: Project, _n: string, _f?: string) => {});
-  openRef.current = (p, n, f) => { if (mayLeave(`Open “${n}”`)) loadProject(p, n, f); };
+  openRef.current = async (p, n, f) => { if (await mayLeave(`Open “${n}”`)) loadProject(p, n, f); };
   const loadProject = (p: Project, name: string, path?: string) => {
     setFilePath(path && /\.tessera$/i.test(path) ? path : null);
     past.current = []; future.current = []; lastRun.current = {};
@@ -952,8 +956,8 @@ export default function App() {
           <div className="home-drag" />
           <Home onAcknowledgements={() => setAckOpen(true)} onVideo={() => setVideoOpen('intro')} onTemplate={(s) => startTemplate(s, true)} onBlank={() => { freshNext.current = true; setNewOpen(true); }}
             onImport={() => { freshNext.current = true; setImportOpen(true); }} onOpen={doOpen} onOpenRecent={openRecent} onDropFile={openDropped}
-            onExample={() => { if (!mayLeave('Open the example project')) return; past.current = []; future.current = []; lastRun.current = {}; const p = blankProject(); setProject(p); setCurrentId(p.sheets[0].id); setFilePath(null); setFileName('Example.tessera'); setDirty(false); setScreen('project'); }}
-            recovery={recovery} onRecover={() => { const rec = recovery; if (rec && mayLeave('Open the unsaved work')) { loadProject(rec.project, 'Recovered.tessera'); setDirty(true); if (!dirty) { setRecovery(null); copyReady.current = copyReady.current.then(() => clearCopy('previous')).catch(() => {}); } } }}
+            onExample={async () => { if (!await mayLeave('Open the example project')) return; past.current = []; future.current = []; lastRun.current = {}; const p = blankProject(); setProject(p); setCurrentId(p.sheets[0].id); setFilePath(null); setFileName('Example.tessera'); setDirty(false); setScreen('project'); }}
+            recovery={recovery} onRecover={async () => { const rec = recovery; if (rec && await mayLeave('Open the unsaved work')) { loadProject(rec.project, 'Recovered.tessera'); setDirty(true); if (!dirty) { setRecovery(null); copyReady.current = copyReady.current.then(() => clearCopy('previous')).catch(() => {}); } } }}
             hasProject={dirty || fileName !== 'Untitled.tessera'} onBack={() => setScreen('project')} />
         </>
       ) : (
@@ -1143,6 +1147,7 @@ export default function App() {
       )}
 
       <ContextMenuHost />
+      <AskHost />
       <UpdateBanner notify={notify} quiet={screen !== 'home' || !!news || tourOn || newOpen || !!videoOpen || ackOpen} />
       {news && <WhatsNew {...news} onGuide={() => window.open(GUIDE_URL, '_blank')} onClose={() => setNews(null)} />}
       {tourOn && <Tour onClose={() => { setTourOn(false); markTourSeen(); }} onVideo={() => setVideoOpen('intro')} />}
@@ -1160,7 +1165,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {importOpen && <ImportDialog onCreate={(name, data, link) => { const s = newSheet(name, data, data.kind === 'multivar' ? undefined : 'Y axis title'); if (link) { s.link = link; (desktop() as any)?.linkWatch?.(link.path); } if (freshNext.current) { if (!startFresh([s])) return; setCurrentId(s.id); notify(`Imported “${name}”`); return; } commit((p) => withSheets(p, [s])); go(s.id, 'data'); notify(`Imported “${name}”`); }} onClose={() => { setImportOpen(false); setTimeout(() => { freshNext.current = false; }, 0); }} />}
+      {importOpen && <ImportDialog onCreate={async (name, data, link) => { const s = newSheet(name, data, data.kind === 'multivar' ? undefined : 'Y axis title'); if (link) { s.link = link; (desktop() as any)?.linkWatch?.(link.path); } if (freshNext.current) { if (!await startFresh([s])) return; setCurrentId(s.id); notify(`Imported “${name}”`); return; } commit((p) => withSheets(p, [s])); go(s.id, 'data'); notify(`Imported “${name}”`); }} onClose={() => { setImportOpen(false); setTimeout(() => { freshNext.current = false; }, 0); }} />}
       {newOpen && <NewTableDialog onCreate={addSheet} onClose={() => { setNewOpen(false); freshNext.current = false; }} />}
       {tool === 'power' && <PowerDialog onClose={() => setTool(null)} />}
       {tool === 'adjust' && <AdjustDialog project={project} onClose={() => setTool(null)} />}

@@ -1,0 +1,82 @@
+# Builds the packed Windows app and goes through all of it on a real Windows computer (tests/e2e).
+name: Windows app
+
+on:
+  push:
+    branches: [windows-tests]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: R from the last release
+        shell: pwsh
+        run: |
+          $b = 'https://github.com/sarmaadithya/tessera/releases/latest/download'
+          Invoke-WebRequest "$b/latest.yml" -OutFile latest.yml
+          $v = (Select-String -Path latest.yml -Pattern '^version: (\S+)').Matches[0].Groups[1].Value
+          Invoke-WebRequest "$b/Tessera-Setup-$v.exe" -OutFile old.exe
+          Start-Process .\old.exe -ArgumentList '/S', "/D=$env:RUNNER_TEMP\old" -Wait
+          Get-ChildItem "$env:RUNNER_TEMP\old"
+          Copy-Item "$env:RUNNER_TEMP\old\resources\R" build\R-win -Recurse
+      - run: npm run build
+      - run: npx electron-builder --win dir --x64 --publish never
+      - shell: pwsh
+        run: tar -czf app.tgz -C release win-unpacked; tar -czf old.tgz -C "$env:RUNNER_TEMP" old
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: "*.tgz", compression-level: 0, retention-days: 3 }
+
+  check:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        job:
+          - { name: real-old, old: "1", run: "win-real" }
+          - { name: real, run: "win-real" }
+          - { name: speed-old, old: "1", run: "speed" }
+          - { name: speed, run: "speed" }
+          - { name: looks, run: "looks" }
+          - { name: files-tables, run: "files;tables" }
+          - { name: figures, run: "figures" }
+          - { name: dialogs, run: "dialogs-commands" }
+          - { name: menus-1, run: "right-click-menus|Compare several groups;right-click-menus|Two factors;right-click-menus|Survival" }
+          - { name: menus-2, run: "right-click-menus|Compare several groups|Violin;right-click-menus|new:Several samples per animal;right-click-menus|Dose–response curve" }
+          - { name: menus-3, run: "right-click-menus|new:Counts of outcomes;right-click-menus|new:Many measures per animal;right-click-menus|new:Shares of a whole;right-click-menus|Two factors|Heat map" }
+          - { name: format-1, run: "format-panel|2 × 2 with a drug;format-panel|new:Shares of a whole" }
+          - { name: format-2, run: "format-panel|Two factors;format-panel|new:Many measures per animal" }
+          - { name: format-3, run: "format-panel|Compare several groups|Horizontal bars;format-panel|Dose–response curve" }
+          - { name: format-4, run: "format-panel|new:Several samples per animal;format-selection|Two factors;format-selection|Compare several groups" }
+          - { name: analyses-1, run: "analyses|Compare several groups;analyses|Survival;analyses|new:Counts of outcomes;analyses|new:Shares of a whole" }
+          - { name: analyses-2, run: "analyses|Dose–response curve;analyses|Two factors" }
+          - { name: analyses-3, run: "analyses|new:Many measures per animal;analyses|new:Several samples per animal" }
+          - { name: exports-1, run: "exports-gallery|Compare several groups;exports-gallery|Survival;exports-gallery|new:Counts of outcomes" }
+          - { name: exports-2, run: "exports-gallery|Two factors;exports-gallery|Dose–response curve" }
+          - { name: exports-3, run: "exports-gallery|new:Many measures per animal;exports-gallery|new:Several samples per animal;exports-gallery|new:Shares of a whole" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+          mkdir C:\t; tar -xzf app.tgz -C C:\t; tar -xzf old.tgz -C C:\t
+          npm i --no-save --ignore-scripts --prefix tests/e2e playwright-core@1.66.1
+      - run: node tests/e2e/run.cjs
+        env:
+          JOBS: ${{ matrix.job.run }}
+          OLD: ${{ matrix.job.old }}
+          TESSERA_EXE: ${{ matrix.job.old && 'C:\t\old\Tessera.exe' || 'C:\t\win-unpacked\Tessera.exe' }}
+          TESSERA_TEST_OUT: ${{ github.workspace }}\out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "result-${{ matrix.job.name }}", path: out, retention-days: 7 }

@@ -1486,3 +1486,7 @@ html[data-theme=dark] .td-code { fill: #8db4ff; }
 .notes h4 { margin: 14px 0 4px; font-size: 13.5px; } .notes h4:first-child { margin-top: 4px; }
 .notes p { margin: 4px 0; line-height: 1.45; } .notes p.li { padding-left: 14px; position: relative; }
 .notes p.li::before { content: ''; position: absolute; left: 3px; top: 0.62em; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.modal.ask { width: 440px; max-width: calc(100vw - 60px); }
+.modal.ask p { line-height: 1.45; }
+.ask-bg { z-index: 1200; }
+.modal.ask button.danger { color: #fff; background: #d64545; border-color: #d64545; }
