@@ -7,7 +7,7 @@ import { Notes } from './WhatsNew';
 declare const __TESSERA_VERSION__: string;
 
 export interface UpdateInfo { state: 'idle' | 'checking' | 'downloading' | 'ready' | 'available' | 'none' | 'error'; version?: string; url?: string; notes?: string; /** Tessera can download and install it itself */ full?: boolean; /** the user asked for this check */ manual?: boolean; error?: string; percent?: number; dev?: boolean }
-type Api = { onUpdate?: (cb: (u: UpdateInfo) => void) => void; updateInstall?: () => Promise<boolean>; updateOpen?: () => Promise<boolean>; updateDownload?: () => Promise<boolean>; updateSkip?: (v: string) => Promise<boolean> };
+type Api = { onUpdate?: (cb: (u: UpdateInfo) => void) => void; updateInstall?: () => Promise<boolean>; updateOpen?: () => Promise<boolean>; updateDownload?: () => Promise<boolean>; updateSkip?: (v: string) => Promise<boolean>; updateState?: () => Promise<UpdateInfo> };
 const api = () => (window as unknown as { tessera?: Api }).tessera;
 
 export default function UpdateBanner({ notify, quiet }: { notify: (m: string) => void; /** something else is on screen: use the corner */ quiet: boolean }) {
@@ -15,12 +15,15 @@ export default function UpdateBanner({ notify, quiet }: { notify: (m: string) =>
   const [hidden, setHidden] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    api()?.onUpdate?.((x) => {
+    const take = (x: UpdateInfo) => {
       if (x.manual) { setHidden(null); if (x.state === 'available') setOpen(true); }
       if (x.state === 'none') { setU(null); notify(x.dev ? 'Updates are checked only in the installed app' : `You have the latest version of Tessera (${x.version})`); }
       else if (x.state === 'error') { setU(null); notify(`Could not get the update: ${x.error ?? 'no connection'}`); }
       else setU((p) => ({ ...x, notes: x.notes ?? (p?.version === x.version ? p?.notes : undefined) }));
-    });
+    };
+    api()?.onUpdate?.(take);
+    // found before this window was ready to listen
+    api()?.updateState?.().then((x) => { if (['available', 'downloading', 'ready'].includes(x.state)) take({ ...x, manual: false }); }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!u || !['ready', 'available', 'downloading', 'checking'].includes(u.state) || hidden === `${u.state} ${u.version}`) return null;
   const later = () => { setHidden(`${u.state} ${u.version}`); setOpen(false); };
