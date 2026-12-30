@@ -40,7 +40,7 @@ export default function CommandBar({ open, onClose, commands, dynamic, placehold
       <div className="cmd" onMouseDown={(e) => e.stopPropagation()}>
         <div className="cmd-input">
           <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" strokeLinecap="round" /></svg>
-          <input ref={input} value={q} placeholder={placeholder ?? 'Tell Tessera what to do, or search…'} onChange={(e) => setQ(e.target.value)}
+          <input ref={input} autoFocus value={q} placeholder={placeholder ?? 'Tell Tessera what to do, or search…'} onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(results.length - 1, s + 1)); }
               else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }

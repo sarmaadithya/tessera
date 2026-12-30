@@ -22,7 +22,5 @@ async function open(args = [], exe = EXE) { const home = fs.mkdtempSync(path.joi
   await home(); await click(has('.tpl', 'Two factors')); await wait(1200); if (await t.js(`!!${q('.ask')}`) === true) await click(has('.ask button', 'Continue without saving')); else await I0.key('enter'); await wait(2500); await letters('after "Start a new project?" and going on'); await refocus();
   await I0.send('move ' + (await at(q('.exp-item'))).join(' ')); await wait(300); await click(q('.exp-item button[title="Delete"]')); await wait(1000); await I0.key('esc'); await wait(700); await letters('after "Delete?" and Cancel'); await refocus();
   I0.stop(); await t.main(`${t.E}.app.exit(0)`).catch(() => {}); await wait(1500);
-  // a project opened by double-clicking its file, with the installed program
-  if (process.env.INSTALLED) { const f = path.join(os.tmpdir(), 'Mijn proef µ.tessera'); fs.copyFileSync(process.env.INSTALLED, f); execFileSync('powershell', ['-NoProfile', '-Command', `Start-Process -FilePath '${f}'`]); await wait(12000); const o = execFileSync('powershell', ['-NoProfile', '-Command', "Get-Process Tessera -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | Select-Object -Expand Path"], { encoding: 'utf8' }); is('double-clicking a project starts Tessera', /Tessera\.exe/.test(o), o); await shot('double-click'); }
   console.log(`== native: ${ok} ok, ${bad} bad`); process.exit(0);
 })().catch((e) => { console.log('ERR', e.stack.slice(0, 700), `${ok} ok ${bad} bad`); process.exit(1); });

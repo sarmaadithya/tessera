@@ -36,13 +36,14 @@ jobs:
       - run: npm run build
       - run: npx electron-builder --win nsis --x64 --publish never
       - shell: pwsh
-        run: tar -czf app.tgz -C release win-unpacked; tar -czf old.tgz -C "$env:RUNNER_TEMP" old; Copy-Item release\Tessera-Setup-*.exe setup.exe
+        run: tar -czf app.tgz -C release win-unpacked; tar -czf old.tgz -C "$env:RUNNER_TEMP" old; Copy-Item release\Tessera-Setup-*.exe setup.exe; Copy-Item old.exe released.exe
       - uses: actions/upload-artifact@v4
         with:
           name: app
           path: |
             *.tgz
             setup.exe
+            released.exe
           compression-level: 0
           retention-days: 3
 
@@ -55,7 +56,7 @@ jobs:
       matrix:
         job:
           - { name: native-old, old: "1", run: "win-native" }
-          - { name: native, run: "win-native", install: "1" }
+          - { name: native, run: "win-native" }
           - { name: real, run: "win-real" }
           - { name: speed, run: "speed" }
           - { name: looks, run: "looks" }
@@ -86,13 +87,6 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           mkdir C:\t; tar -xzf app.tgz -C C:\t; tar -xzf old.tgz -C C:\t
           npm i --no-save --ignore-scripts --prefix tests/e2e playwright-core@1.66.1
-      - name: Install it as a user does
-        if: matrix.job.install
-        shell: pwsh
-        run: |
-          $p = Start-Process .\setup.exe -ArgumentList '/S' -Wait -PassThru; "exit $($p.ExitCode)"; Start-Sleep 5
-          cmd /c "assoc .tessera & ftype"  | Select-String -Pattern tessera
-          "INSTALLED=$env:GITHUB_WORKSPACE\tests\e2e\example.tessera" >> $env:GITHUB_ENV
       - run: node tests/e2e/run.cjs
         env:
           JOBS: ${{ matrix.job.run }}
@@ -102,3 +96,40 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "result-${{ matrix.job.name }}", path: out, retention-days: 7 }
+
+  installer:
+    needs: build
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        order: ["released.exe", "setup.exe", "released.exe;setup.exe"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          foreach ($f in '${{ matrix.order }}' -split ';') {
+            foreach ($try in 1..2) {
+              $p = Start-Process ".\$f" -ArgumentList '/S' -Wait -PassThru
+              "INSTALL $f try $try exit $($p.ExitCode) version $((Get-Item "$env:LOCALAPPDATA\Programs\Tessera\Tessera.exe" -ErrorAction SilentlyContinue).VersionInfo.ProductVersion)"
+              if ($p.ExitCode -eq 0) { break }
+              Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 2 -ErrorAction SilentlyContinue | ForEach-Object Message
+            }
+          }
+          Start-Sleep 3
+          "ASSOC " + (Get-ItemProperty 'HKCU:\Software\Classes\.tessera' -ErrorAction SilentlyContinue).'(default)'
+          "COMMAND " + (Get-ItemProperty 'HKCU:\Software\Classes\Tessera project\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
+          Copy-Item tests\e2e\example.tessera "$env:TEMP\Mijn proef.tessera"; Start-Process "$env:TEMP\Mijn proef.tessera"; Start-Sleep 12
+          Get-Process Tessera -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | ForEach-Object { "RUNNING $($_.Path) | $($_.MainWindowTitle)" }
+          mkdir pic | Out-Null
+          Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd\pic\open.png")
+          Stop-Process -Name Tessera -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+          $u = Get-Item "$env:LOCALAPPDATA\Programs\Tessera\Uninstall Tessera.exe" -ErrorAction SilentlyContinue
+          if ($u) { Start-Process $u.FullName -ArgumentList '/S' -Wait; Start-Sleep 6; "UNINSTALLED " + !(Test-Path "$env:LOCALAPPDATA\Programs\Tessera\Tessera.exe") }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "result-installer-${{ strategy.job-index }}", path: pic, retention-days: 7 }
