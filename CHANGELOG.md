@@ -2,6 +2,30 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.1]
+
+The whole app was gone through again, this time on Windows.
+
+**Fixed on Windows**
+
+- After the questions “Start a new project?” and “Delete?”, letters no longer arrived in Tessera until you switched to another program and back. The command bar, table cells and titles seemed not to work.
+
+**Questions**
+
+- These two questions are now windows of Tessera itself. When a project has changes that are not saved, you can choose **Save first**.
+
+**Faster without a graphics card**
+
+- On computers without a working graphics card, as with some remote connections, Tessera now leaves out the blur behind its panels. Typing in the command bar is two to three times faster there, and windows open smoothly.
+- You can choose this yourself on any computer: **⋯**, **Appearance**, **Fewer effects (faster)**.
+
+**Smaller things**
+
+- The **⋯** menu is no longer cut off at the bottom of the window. It scrolls, and closes with Escape or a click beside it.
+- Home always offers the way back to the project you had open.
+- An empty figure shows its hint again instead of a large oval, and dropping a file on Home shows where it lands.
+- On Windows and Linux: thinner scroll bars, and narrow number fields no longer hide their last digit.
+
 ## [1.3.0]
 
 **Tessera for Linux**

@@ -743,6 +743,8 @@ After an update, **What’s new** opens once. To read it again, choose **Help**,
 
 **Light and dark.** Tessera follows your system. To choose yourself, use **View**, **Appearance**. Graphs and figures stay on white, as they will be printed.
 
+**When Tessera feels slow.** Choose **⋯**, **Appearance**, **Fewer effects (faster)**. Panels become solid instead of blurred glass, which helps on computers without a graphics card and over a remote connection. Tessera does this by itself when it finds no graphics card. Your graphs and exports stay the same.
+
 ![Dark mode](images/dark-mode.png)
 
 **Privacy.** Everything happens on your computer. Tessera has no built-in AI, no accounts and no tracking. The only network request is the check for updates, which you can switch off. See [PRIVACY.md](../PRIVACY.md).
