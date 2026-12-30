@@ -20,6 +20,7 @@ import GraphGallery from './GraphGallery';
 import Tip from './Tip';
 import NumInput from './NumInput';
 import { Percent } from './Measure';
+import { useMenuClose } from './menuClose';
 
 interface Props {
   layout: FigureLayout; sheets: Sheet[]; onChange: (l: FigureLayout, history?: boolean) => void; notify: (m: string) => void;
@@ -365,6 +366,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
   const ungroupSel = () => setItems(layout.items.map((i) => (sel.includes(i.id) ? { ...i, group: undefined } : i)));
   const lockSel = (v: boolean) => setItems(layout.items.map((i) => (sel.includes(i.id) ? { ...i, locked: v } : i)));
   const [iconMenu, setIconMenu] = useState(false);
+  useMenuClose(iconMenu, () => setIconMenu(false));
   const svgRef = useRef<HTMLInputElement>(null);
   const addImageFile = (f: File) => {
     const rd = new FileReader();
@@ -530,7 +532,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
             const x = page ? Math.max(0, (e.clientX - page.left) / (MM * zoom) - 20) : 10, y = page ? Math.max(0, (e.clientY - page.top) / (MM * zoom) - 10) : 10;
             add('graph', { sheetId: sid, x: Math.round(x), y: Math.round(y), w: 80 });
           }}>
-          {graphs.length === 0 && !editId && <div className="drop-hint">Drag experiments from the sidebar onto the page — or use “＋ Graph…”</div>}
+          {graphs.length === 0 && !editId && <div className="page-hint">Drag experiments from the sidebar onto the page — or use “＋ Graph…”</div>}
           <div className="paper" style={{ padding: 0 }} onPointerDown={(e) => { if (editId) e.stopPropagation(); }}>
             <LayoutSVG layout={L} sheets={sheets} selected={sel} guides={guides} onDown={onDown} zoom={zoom}
               onLetter={(id, p) => patchItem(id, p)}

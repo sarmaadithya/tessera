@@ -75,6 +75,9 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
 }
 
+// no graphics card draws the window (remote sessions, virtual computers): the interface leaves out its costly effects
+ipcMain.handle('graphics:software', () => !/^enabled/.test(app.getGPUFeatureStatus().gpu_compositing || 'enabled'));
+
 ipcMain.handle('r:status', async () => {
   try { return await engine.start(); } catch (e) { return { ready: false, error: e.message, rscript: engine.status.rscript }; }
 });

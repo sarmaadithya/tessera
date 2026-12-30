@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('tessera', {
   projectSave: (o) => ipcRenderer.invoke('project:save', o),
   closeWindow: () => ipcRenderer.send('window:close'),
   setDirty: (d) => ipcRenderer.send('doc:dirty', d),
+  softwareGraphics: () => ipcRenderer.invoke('graphics:software'),
   updateCheck: () => ipcRenderer.invoke('update:check'),
   updateState: () => ipcRenderer.invoke('update:state'),
   updateSetAuto: (on) => ipcRenderer.invoke('update:set-auto', on),

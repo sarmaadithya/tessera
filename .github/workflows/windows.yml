@@ -34,11 +34,17 @@ jobs:
           Get-ItemProperty 'HKCU:\Software\Classes\.tessera' -ErrorAction SilentlyContinue
           Get-ChildItem "$([Environment]::GetFolderPath('Desktop'))\*.lnk", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\*.lnk" -ErrorAction SilentlyContinue | Select-Object FullName
       - run: npm run build
-      - run: npx electron-builder --win dir --x64 --publish never
+      - run: npx electron-builder --win nsis --x64 --publish never
       - shell: pwsh
-        run: tar -czf app.tgz -C release win-unpacked; tar -czf old.tgz -C "$env:RUNNER_TEMP" old
+        run: tar -czf app.tgz -C release win-unpacked; tar -czf old.tgz -C "$env:RUNNER_TEMP" old; Copy-Item release\Tessera-Setup-*.exe setup.exe
       - uses: actions/upload-artifact@v4
-        with: { name: app, path: "*.tgz", compression-level: 0, retention-days: 3 }
+        with:
+          name: app
+          path: |
+            *.tgz
+            setup.exe
+          compression-level: 0
+          retention-days: 3
 
   check:
     needs: build
@@ -48,9 +54,9 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { name: real-old, old: "1", run: "win-real" }
+          - { name: native-old, old: "1", run: "win-native" }
+          - { name: native, run: "win-native", install: "1" }
           - { name: real, run: "win-real" }
-          - { name: speed-old, old: "1", run: "speed" }
           - { name: speed, run: "speed" }
           - { name: looks, run: "looks" }
           - { name: files-tables, run: "files;tables" }
@@ -80,6 +86,13 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           mkdir C:\t; tar -xzf app.tgz -C C:\t; tar -xzf old.tgz -C C:\t
           npm i --no-save --ignore-scripts --prefix tests/e2e playwright-core@1.66.1
+      - name: Install it as a user does
+        if: matrix.job.install
+        shell: pwsh
+        run: |
+          $p = Start-Process .\setup.exe -ArgumentList '/S' -Wait -PassThru; "exit $($p.ExitCode)"; Start-Sleep 5
+          cmd /c "assoc .tessera & ftype"  | Select-String -Pattern tessera
+          "INSTALLED=$env:GITHUB_WORKSPACE\tests\e2e\example.tessera" >> $env:GITHUB_ENV
       - run: node tests/e2e/run.cjs
         env:
           JOBS: ${{ matrix.job.run }}

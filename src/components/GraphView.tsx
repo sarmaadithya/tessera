@@ -1,6 +1,7 @@
 // The graph canvas. Formatting lives in a floating glass inspector that slides in when you click part of the
 // graph (or press Format), and export options sit in a menu until needed.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMenuClose } from './menuClose';
 import { createPortal } from 'react-dom';
 import { openContextMenu, key, type MenuItem } from './ContextMenu';
 import { seriesNames } from '../model/extract';
@@ -80,6 +81,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   };
   const [exportMenu, setExportMenu] = useState(false);
+  useMenuClose(exportMenu, () => setExportMenu(false));
   const [exportLeft, setExportLeft] = useState(false); // open the menu to the right when the button is near the left edge
   const [rWanted, setRWanted] = useState(false);
   const [runSig, setRunSig] = useState(0);

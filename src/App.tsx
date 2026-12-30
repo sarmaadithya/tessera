@@ -34,6 +34,8 @@ import { exportPDF, exportPNG, exportSheetTIFF, exportSVG } from './export';
 import { journalStyle, undoJournalStyle } from './components/FormatPanel';
 import { applyTableChange } from './model/tableChange';
 import GraphSVG from './graph/GraphSVG';
+import { useMenuClose } from './components/menuClose';
+import { useEffects } from './effects';
 import AskHost, { ask } from './components/Ask';
 import SheetThumb, { sharedLook } from './components/SheetThumb';
 import { defaultAnalysis } from './model/defaults';
@@ -115,6 +117,11 @@ export default function App() {
   const [sidebar, setSidebar] = useState(true);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [more, setMore] = useState(false);
+  useMenuClose(more, () => setMore(false));
+  const [lessEffects, setLessEffects] = useEffects();
+  /** a project has been on screen, so Home offers the way back to it */
+  const [opened, setOpened] = useState(false);
+  useEffect(() => { if (screen === 'project') setOpened(true); }, [screen]);
   const [tool, setTool] = useState<null | 'power' | 'adjust' | 'methods'>(null);
   const [ackOpen, setAckOpen] = useState(false);
   /** What's new: by itself after an update, or from the menus (then with the earlier versions) */
@@ -562,6 +569,7 @@ export default function App() {
   };
   const menuRef = useRef<(a: string) => void>(() => {});
   menuRef.current = (a: string) => {
+    setMore(false);
     const inField = ['INPUT', 'TEXTAREA'].includes((document.activeElement as HTMLElement)?.tagName);
     switch (a) {
       case 'new': setTplOpen(true); break;
@@ -671,6 +679,7 @@ export default function App() {
     { id: 'outliers', group: 'Analyze', title: 'Identify outliers…', keywords: 'remove find grubbs rout exclude', run: () => setProcess('outliers') },
     { id: 'power', group: 'Analyze', title: 'Power and sample size…', keywords: 'how many animals n sample size power calculation', run: () => setTool('power') },
     { id: 'adjust', group: 'Analyze', title: 'Correct P values across analyses…', keywords: 'holm bonferroni benjamini fdr multiple family', run: () => setTool('adjust') },
+    { id: 'effects', group: 'View', title: lessEffects ? 'Show all visual effects' : 'Fewer visual effects (faster)', keywords: 'blur glass slow speed fast remote performance graphics animation', run: () => setLessEffects(!lessEffects) },
     { id: 'whats-new', group: 'Help', title: 'What’s new in Tessera', keywords: 'release notes changes changelog version update history', run: () => setNews({ from: null, all: true }) },
     { id: 'acknowledgements', group: 'Help', title: 'Acknowledgements', keywords: 'credits licences open source packages thanks about', run: () => setAckOpen(true) },
     { id: 'methods', group: 'Analyze', title: 'Write the methods paragraph', keywords: 'statistics section manuscript text', run: () => setTool('methods') },
@@ -958,7 +967,7 @@ export default function App() {
             onImport={() => { freshNext.current = true; setImportOpen(true); }} onOpen={doOpen} onOpenRecent={openRecent} onDropFile={openDropped}
             onExample={async () => { if (!await mayLeave('Open the example project')) return; past.current = []; future.current = []; lastRun.current = {}; const p = blankProject(); setProject(p); setCurrentId(p.sheets[0].id); setFilePath(null); setFileName('Example.tessera'); setDirty(false); setScreen('project'); }}
             recovery={recovery} onRecover={async () => { const rec = recovery; if (rec && await mayLeave('Open the unsaved work')) { loadProject(rec.project, 'Recovered.tessera'); setDirty(true); if (!dirty) { setRecovery(null); copyReady.current = copyReady.current.then(() => clearCopy('previous')).catch(() => {}); } } }}
-            hasProject={dirty || fileName !== 'Untitled.tessera'} onBack={() => setScreen('project')} />
+            hasProject={opened || dirty || fileName !== 'Untitled.tessera'} onBack={() => setScreen('project')} />
         </>
       ) : (
         <>
@@ -1017,7 +1026,8 @@ export default function App() {
                     <label className="dm-check" title="Tessera asks GitHub once a day whether there is a newer version. Nothing about you or your data is sent."><input type="checkbox" checked={autoUpdates} onChange={(e) => { setAutoUpdates(e.target.checked); desktop()!.updateSetAuto!(e.target.checked); }} /> Check automatically</label>
                   </>}
                   <div className="dm-sec">Appearance</div>
-                  <div className="dm-row">{(['light', 'dark', 'auto'] as const).map((t) => <button key={t} className={theme === t ? 'on' : ''} onClick={() => { setTheme(t); setMore(false); }}>{t === 'auto' ? 'Match Mac' : t === 'dark' ? 'Dark' : 'Light'}</button>)}</div>
+                  <div className="dm-row">{(['light', 'dark', 'auto'] as const).map((t) => <button key={t} className={theme === t ? 'on' : ''} onClick={() => { setTheme(t); setMore(false); }}>{t === 'auto' ? (isMac ? 'Match Mac' : 'Match system') : t === 'dark' ? 'Dark' : 'Light'}</button>)}</div>
+                  <label className="dm-check" title="Solid panels instead of blurred glass. Faster on computers without a graphics card and over a remote connection. Tessera switches this on by itself when it finds no graphics card."><input type="checkbox" checked={lessEffects} onChange={(e) => setLessEffects(e.target.checked)} /> Fewer effects (faster)</label>
                 </div>
               )}
             </div>

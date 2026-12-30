@@ -921,7 +921,7 @@ html[data-theme=dark] .exp-head button.ghost { color: var(--ink); }
 .graph-view .canvas-toolbar { flex-wrap: wrap; row-gap: 4px; position: relative; z-index: 8; }
 @media (max-width: 1500px) { .graph-view .canvas-toolbar .hint-1 { display: none; } }
 .layout-view .canvas.dropping { outline: 2px dashed var(--accent); outline-offset: -8px; }
-.drop-hint { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 3; font-size: 12px; color: var(--muted); background: var(--panel); padding: 5px 12px; border-radius: 99px; box-shadow: var(--shadow-sm); pointer-events: none; }
+.page-hint { position: absolute; top: 14px; white-space: nowrap; left: 50%; transform: translateX(-50%); z-index: 3; font-size: 12px; color: var(--muted); background: var(--panel); padding: 5px 12px; border-radius: 99px; box-shadow: var(--shadow-sm); pointer-events: none; }
 .nav-item.drop, .side-empty.drop { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--accent-soft); }
 .exp-item[draggable=true] { -webkit-user-drag: element; }
 .trk-start { padding: 20px 4px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
@@ -1490,3 +1490,22 @@ html[data-theme=dark] .td-code { fill: #8db4ff; }
 .modal.ask p { line-height: 1.45; }
 .ask-bg { z-index: 1200; }
 .modal.ask button.danger { color: #fff; background: #d64545; border-color: #d64545; }
+/* long menus stay inside the window and scroll */
+.toolbar .dropmenu { max-height: calc(100vh - 64px); overflow-y: auto; overscroll-behavior: contain; }
+.toolbar .dropmenu > * { flex: none; }
+/* Windows and Linux draw thick grey scroll bars */
+.not-mac * { scrollbar-width: thin; scrollbar-color: rgba(120, 124, 140, 0.45) transparent; }
+/* no blur (effects.ts): the same look on solid panels */
+html.calm *, html.calm *::before, html.calm *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.calm .view-anim, html.calm .card-detail, html.calm .home-inner { animation-name: viewInCalm; }
+@keyframes viewInCalm { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+html.calm .cmd, html.calm .modal, html.calm .gallery, html.calm .dropmenu, html.calm .welcome, html.calm .ctx-menu { background: #f9fafd; }
+html.calm .modal-bg, html.calm .cmd-bg { background: rgba(38, 42, 60, 0.34); }
+html.calm .toast { background: rgba(28, 28, 32, 0.92); }
+html.calm[data-theme=dark] .cmd, html.calm[data-theme=dark] .modal, html.calm[data-theme=dark] .gallery, html.calm[data-theme=dark] .dropmenu, html.calm[data-theme=dark] .welcome, html.calm[data-theme=dark] .ctx-menu { background: #2b2b30; }
+html.calm[data-theme=dark] .modal-bg, html.calm[data-theme=dark] .cmd-bg { background: rgba(0, 0, 0, 0.5); }
+/* narrow number fields: the arrows Windows and Linux always leave room for would cover the last digit */
+.not-mac .fp-row.three input[type=number], .not-mac .fp-row .measure input[type=number] { appearance: textfield; -moz-appearance: textfield; }
+.not-mac .fp-row.three input[type=number]::-webkit-inner-spin-button, .not-mac .fp-row .measure input[type=number]::-webkit-inner-spin-button { display: none; }
+.fp-row.three select { padding-left: 4px; padding-right: 0; }
+.gallery .tabs3 { flex: none; }
