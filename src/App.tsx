@@ -95,6 +95,7 @@ export default function App() {
   const [rInfo, setRInfo] = useState<{ ready: boolean; error?: string; r_version?: string } | null>(null);
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<string | null>(null);
+  const [toastAct, setToastAct] = useState<{ label: string; run: () => void } | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   const [process, setProcess] = useState<ProcessKind | null>(null);
   const [simOpen, setSimOpen] = useState(false);
@@ -194,7 +195,7 @@ export default function App() {
   useEffect(() => { const f = (e: Event) => notify((e as CustomEvent<string>).detail); window.addEventListener('tessera-notify', f); return () => window.removeEventListener('tessera-notify', f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const toastTimer = useRef<number | undefined>(undefined);
   // longer messages stay longer, and each message has its full time
-  const notify = (m: string) => { setToast(m); window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(null), Math.max(2600, m.length * 55)); };
+  const notify = (m: string, act?: { label: string; run: () => void }) => { setToast(m); setToastAct(act ?? null); window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(null), act ? 7000 : Math.max(2600, m.length * 55)); };
   // what the significance symbols mean is a project setting; edits in the format panel are saved with the project (and undoable)
   setStarScale(project.starScale, false);
   const look = sharedLook();
@@ -392,9 +393,15 @@ export default function App() {
     if (!given) setCardOpen(sl.id);
   };
   const changeSlot = (slot: string, analysis: AnalysisRequest | null) => {
+    if (!analysis) {
+      lastPush.current = 0; // a step of its own in the undo history
+      const { id, analysis: a, result, resultError, mark, extra, cardOrder } = sheet;
+      notify('Analysis removed.', { label: 'Undo', run: () => updateSheet(id, { analysis: a, result, resultError, mark, extra, cardOrder }) });
+    }
     if (slot === MAIN && !analysis && sheet.extra?.length) {
       const [first, ...rest] = sheet.extra; // removing the main analysis: the next one takes its place
-      updateSheet(sheet.id, { analysis: first.analysis, result: first.result, resultError: first.resultError, mark: first.mark, extra: rest });
+      updateSheet(sheet.id, { analysis: first.analysis, result: first.result, resultError: first.resultError, mark: first.mark, extra: rest,
+        cardOrder: sheet.cardOrder?.filter((x) => x !== MAIN).map((x) => (x === first.id ? MAIN : x)) });
     } else if (slot === MAIN) updateSheet(sheet.id, (s) => {
       if (!analysis) return { analysis: null, result: null, resultError: null };
       // # for tests against a value, * between groups: follow the new test unless the user picked another symbol
@@ -1184,7 +1191,7 @@ export default function App() {
       {simOpen && <SimulateDialog onCreate={addSimulated} onClose={() => setSimOpen(false)} />}
       {process && <ProcessDialog kind={process} sheet={sheet} onCreate={addDerived} onExclude={(keys) => { updateSheet(sheet.id, { excluded: Array.from(new Set([...(sheet.excluded ?? []), ...keys])) }); notify(`${keys.length} value(s) excluded`); }} onClose={() => setProcess(null)} />}
       {ackOpen && <Acknowledgements onClose={() => setAckOpen(false)} />}
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast">{toast}{toastAct && <button className="toast-act" onClick={() => { setToast(null); toastAct.run(); }}>{toastAct.label}</button>}</div>}
     </div>
     </CodeModeContext.Provider>
   );

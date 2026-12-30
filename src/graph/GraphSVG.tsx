@@ -575,8 +575,8 @@ export function plotOrigin(raw: Sheet): { left: number; top: number } {
   const sheet = withEffectiveData(raw);
   if (sheet.graph.rPlot?.on && sheet.graph.rPlot.image) return { left: 0, top: 0 };
   if (isExtraColumn(sheet)) { const L = extraModelL(sheet); return { left: L.left, top: L.top }; }
-  if (sheet.data.kind === 'grouped' && sheet.graph.type === 'heatmap') { const L = heatmapLayout(sheet); return { left: L.left, top: L.top }; }
-  if (sheet.data.kind === 'column' || sheet.data.kind === 'grouped' || sheet.data.kind === 'nested') { const L = columnModel(sheet).L; return { left: L.left, top: L.top }; }
+  if (sheet.data.kind === 'grouped' && sheet.graph.type === 'heatmap') { const L = heatmapLayout(sheet); return { left: L.left + L.pad.l, top: L.top + L.pad.t }; }
+  if (sheet.data.kind === 'column' || sheet.data.kind === 'grouped' || sheet.data.kind === 'nested') { const L = columnModel(sheet).L; return { left: L.left + L.pad.l, top: L.top + L.pad.t }; }
   return otherPlotOrigin(sheet);
 }
 
@@ -649,7 +649,7 @@ export function columnMarks(raw: Sheet) {
  *  with the same formulas; the rest (layout, axis, point positions, colours, brackets, legend) comes from here. */
 export interface ColumnGeometry {
   supported: boolean; why?: string;
-  W: number; H: number; left: number; top: number; plotW: number; plotH: number; off: number; tickLen: number; fs: number; lw: number;
+  W: number; H: number; /** room added around the picture for a legend or text that was moved out of it */ padL: number; padT: number; padB: number; left: number; top: number; plotW: number; plotH: number; off: number; tickLen: number; fs: number; lw: number;
   font: string; boldTitles: boolean; axisStyle: 'offset' | 'standard'; axisColor: string;
   domain: [number, number]; log: boolean; ticks: { v: number; label: string }[]; minor: number[];
   xLabels: { x: number; lines: string[] }[]; xAngle: number; xLabelY: number;
@@ -736,16 +736,16 @@ export function columnGeometry(raw: Sheet): ColumnGeometry {
     const tw = (s: string) => s.length * fs * 0.56;
     const w = 34 + Math.max(...M.legend.map((l) => tw(l.name))), h = M.legend.length * fs * 1.6;
     const moved = M.legend.some((l) => spec.legendItems?.[l.name]);
-    if (spec.legendBox && !moved) legendBox = { x: L.left + bx - 6, y: L.top + by - fs * 0.9, w: w + 6, h: h + fs * 0.3 };
+    if (spec.legendBox && !moved) legendBox = { x: L.left + L.pad.l + bx - 6, y: L.top + L.pad.t + by - fs * 0.9, w: w + 6, h: h + fs * 0.3 };
     M.legend.forEach((l, i) => {
       const o = spec.legendItems?.[l.name]; const ox = o ? o.x * L.plotW : 0, oy = o ? o.y * L.plotH : 0;
-      legend.push({ x: L.left + bx + ox, y: L.top + by + oy + i * fs * 1.6, name: l.name, kind: l.kind, color: l.color, alpha: spec.seriesStyle?.[l.name]?.fillOpacity ?? spec.fillOpacity,
+      legend.push({ x: L.left + L.pad.l + bx + ox, y: L.top + L.pad.t + by + oy + i * fs * 1.6, name: l.name, kind: l.kind, color: l.color, alpha: spec.seriesStyle?.[l.name]?.fillOpacity ?? spec.fillOpacity,
         border: spec.seriesStyle?.[l.name]?.borderColor ?? (spec.borderColor === 'match' ? darken(l.color, 0.35) : INK), shape: l.shape, fill: l.fill });
     });
   }
   const xLabelY = L.plotH + L.off + L.tickLen + 4;
   return {
-    supported: true, W: L.size.width, H: L.size.height, left: L.left, top: L.top, plotW: L.plotW, plotH: L.plotH, off: L.off, tickLen: L.tickLen, fs, lw,
+    supported: true, W: L.size.width, H: L.size.height, left: L.left + L.pad.l, top: L.top + L.pad.t, padL: L.pad.l, padT: L.pad.t, padB: L.pad.b, plotW: L.plotW, plotH: L.plotH, off: L.off, tickLen: L.tickLen, fs, lw,
     font: spec.fontFamily, boldTitles: spec.boldTitles, axisStyle: spec.axisStyle, axisColor: spec.axisColor || INK,
     domain: [d0, d1], log: yAxis.log, ticks: yAxis.ticks.map((t) => ({ v: t, label: yAxis.fmt(t) })), minor: yAxis.log || spec.yMinor ? yAxis.minor : [],
     xLabels: M.xAxis.labels.map((l, i) => ({ x: l.x, lines: L.xLines[i] ?? [l.text] })), xAngle: L.xAngle, xLabelY,
@@ -753,6 +753,6 @@ export function columnGeometry(raw: Sheet): ColumnGeometry {
     title: spec.title, xTitle: spec.xTitle, yTitle: spec.yTitle, titleStyles: spec.titleStyles,
     type: spec.type, errorBar: spec.errorBar, errorDirection: spec.errorDirection, whiskers: spec.whiskers, baseVal, zero: { on: showZero, dotted: spec.zeroLineStyle === 'dotted' },
     grid: spec.grid, frame: spec.frame, items: geomItems, brackets, marks, letters, valueLabels: spec.valueLabels, legend, legendBox,
-    notes: (spec.notes ?? []).map((n) => ({ x: n.x * L.size.width, y: n.y * L.size.height, text: n.text, size: spec.fontSize * (n.size ?? 1), bold: !!n.bold, italic: !!n.italic, color: n.color ?? INK, anchor: n.anchor ?? 'middle' }))
+    notes: (spec.notes ?? []).map((n) => ({ x: n.x * L.base.width + L.pad.l, y: n.y * L.base.height + L.pad.t, text: n.text, size: spec.fontSize * (n.size ?? 1), bold: !!n.bold, italic: !!n.italic, color: n.color ?? INK, anchor: n.anchor ?? 'middle' }))
   };
 }

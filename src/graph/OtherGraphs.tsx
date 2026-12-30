@@ -3,7 +3,7 @@ import { formatX } from '../model/xdates';
 import type { ContingencyData, MultiVarData, PartsData, PointShape, Selection, Sheet, SurvivalData, XYData } from '../types';
 import { darken, groupColor, isLight } from '../palettes';
 import { clean, errorExtent, formatP, stars, summarize } from '../model/stats';
-import { Frame, Notes, frameLayout, INK, Marker, numAxis, PX_PER_CM, yOpts, type EditTarget, type LegendItem } from './frame';
+import { Frame, Notes, roomFor, Shift, frameLayout, INK, Marker, numAxis, PX_PER_CM, yOpts, type EditTarget, type LegendItem } from './frame';
 
 interface GProps { sheet: Sheet; selection?: Selection; onSelect?: (s: Selection) => void; onEdit?: (t: EditTarget) => void; forExport?: boolean; zoom?: number; onNoteMove?: (id: string, x: number, y: number) => void }
 
@@ -65,7 +65,7 @@ export function xyGeometry(sheet: Sheet) {
   const g = sheet.graph;
   const { series, xAxis, yAxis, yAxis2, right, L } = xyModel(sheet);
   return {
-    left: L.left, top: L.top, plotW: L.plotW, plotH: L.plotH, xDomain: xAxis.domain, yDomain: yAxis.domain, y2Domain: yAxis2?.domain, xLog: xAxis.log, yLog: yAxis.log,
+    left: L.left + L.pad.l, top: L.top + L.pad.t, plotW: L.plotW, plotH: L.plotH, xDomain: xAxis.domain, yDomain: yAxis.domain, y2Domain: yAxis2?.domain, xLog: xAxis.log, yLog: yAxis.log,
     linear: linearInR(sheet) ? { xLog: !!sheet.result.xLog } : null,
     series: series.map((s) => {
       const fill = g.seriesStyle?.[s.name]?.pointColor ?? (g.pointColor === 'white' ? '#fff' : g.pointColor === 'black' ? '#1a1a1a' : g.pointColor === 'custom' && g.pointCustom ? g.pointCustom : s.color);
@@ -155,8 +155,9 @@ function survModel(sheet: Sheet) {
     const ticks = xAxis.ticks.filter((t) => t >= xAxis.domain[0] && t <= xAxis.domain[1]);
     const rows = d.groups.map((name, gi) => ({ name, n: ticks.map((t) => d.time.reduce<number>((acc, tt, r) => acc + (typeof tt === 'number' && tt >= t && typeof d.values[r]?.[gi] === 'number' ? 1 : 0), 0)) })).filter((r) => shown(r.name));
     const lineH = L.fs * 1.35;
-    atRisk = { y0: L.size.height - L.top + L.fs * 0.6, lineH, ticks, rows };
-    L = { ...L, size: { ...L.size, height: L.size.height + lineH * (rows.length + 1) + L.fs * 0.6 } };
+    atRisk = { y0: L.base.height - L.top + L.fs * 0.6, lineH, ticks, rows };
+    const more = lineH * (rows.length + 1) + L.fs * 0.6;
+    L = { ...L, base: { ...L.base, height: L.base.height + more }, size: { ...L.size, height: L.size.height + more } };
   }
   return { curves: curves.filter((c) => shown(c.name)), any: curves.length > 0, k, xAxis, yAxis, legend, L, names: d.groups, atRisk };
 }
@@ -292,7 +293,7 @@ function pieSize(sheet: Sheet) {
 
 export function PieGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, onNoteMove }: GProps) {
   const g = sheet.graph; const d = sheet.data as PartsData;
-  const { width, height, D, pad } = pieSize(sheet);
+  const { width, height, D, pad } = pieSize(sheet), room = roomFor(g, width, height);
   const vals = d.values.map((v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0));
   const tot = vals.reduce((a, b) => a + b, 0) || 1;
   const cx = pad + D / 2, cy = (g.title ? g.fontSize * 2.2 : 0) + pad + D / 2, R = D / 2, r0 = g.donut ? R * 0.55 : 0;
@@ -323,8 +324,9 @@ export function PieGraph({ sheet, selection, onSelect, onEdit, forExport, zoom =
     );
   });
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width={width * zoom} height={height * zoom} viewBox={`0 0 ${width} ${height}`} fontFamily={g.fontFamily} fontSize={g.fontSize} style={{ background: '#fff', display: 'block' }} onClick={interactive ? () => onSelect?.(null) : undefined}>
-      <rect width={width} height={height} fill="#fff" />
+    <svg xmlns="http://www.w3.org/2000/svg" width={room.size.width * zoom} height={room.size.height * zoom} viewBox={`0 0 ${room.size.width} ${room.size.height}`} fontFamily={g.fontFamily} fontSize={g.fontSize} style={{ background: '#fff', display: 'block' }} onClick={interactive ? () => onSelect?.(null) : undefined}>
+      <rect width={room.size.width} height={room.size.height} fill="#fff" />
+      <Shift pad={room.pad}>
       {g.title && <text x={pad + D / 2} y={g.fontSize * 1.4} textAnchor="middle" fontWeight={g.boldTitles ? 700 : 400} fontSize={g.fontSize * 1.3}>{g.title}</text>}
       {slices}
       {g.showLegend && d.categories.map((c, i) => (
@@ -334,6 +336,7 @@ export function PieGraph({ sheet, selection, onSelect, onEdit, forExport, zoom =
         </g>
       ))}
       <Notes spec={g} W={width} H={height} interactive={interactive} selection={selection} onSelect={onSelect} onEdit={onEdit} onNoteMove={onNoteMove} />
+      </Shift>
     </svg>
   );
 }
@@ -410,10 +413,11 @@ export function MultivarGraph({ sheet, selection, onSelect, onEdit, forExport, z
   if (M.heat) {
     const vars: string[] = [].concat(M.heat.vars); const k = vars.length; const cell = Math.min(60, (g.widthCm * PX_PER_CM) / k);
     const lab = Math.max(...vars.map((v) => v.length)) * g.fontSize * 0.56 + 10;
-    const W = lab + k * cell + 70, H0 = lab + k * cell + 20, up = g.title ? g.fontSize * 2 : 0, H = H0 + up;
+    const W = lab + k * cell + 70, H0 = lab + k * cell + 20, up = g.title ? g.fontSize * 2 : 0, H = H0 + up, room = roomFor(g, W, H);
     return (
-      <svg xmlns="http://www.w3.org/2000/svg" width={W * zoom} height={H * zoom} viewBox={`0 0 ${W} ${H}`} fontFamily={g.fontFamily} fontSize={g.fontSize * 0.85} style={{ background: '#fff', display: 'block' }}>
-        <rect width={W} height={H} fill="#fff" />
+      <svg xmlns="http://www.w3.org/2000/svg" width={room.size.width * zoom} height={room.size.height * zoom} viewBox={`0 0 ${room.size.width} ${room.size.height}`} fontFamily={g.fontFamily} fontSize={g.fontSize * 0.85} style={{ background: '#fff', display: 'block' }}>
+        <rect width={room.size.width} height={room.size.height} fill="#fff" />
+        <Shift pad={room.pad}>
         {g.title && <text x={lab + (k * cell) / 2} y={g.fontSize * 1.4} textAnchor="middle" fontSize={g.fontSize * 1.2} fontWeight={g.boldTitles ? 700 : 400}>{g.title}</text>}
         <g transform={`translate(0,${up})`}>
         {vars.map((v, i) => <text key={`r${i}`} x={lab - 6} y={lab + (i + 0.5) * cell} dy="0.34em" textAnchor="end">{v}</text>)}
@@ -429,6 +433,7 @@ export function MultivarGraph({ sheet, selection, onSelect, onEdit, forExport, z
         <text x={lab + k * cell + 34} y={lab + 8}>1</text><text x={lab + k * cell + 34} y={lab + (k * cell) / 2 + 4}>0</text><text x={lab + k * cell + 34} y={lab + k * cell}>−1</text>
         </g>
         <Notes spec={g} W={W} H={H} interactive={!forExport && !!onSelect} selection={selection} onSelect={onSelect} onEdit={onEdit} onNoteMove={onNoteMove} />
+        </Shift>
       </svg>
     );
   }
@@ -472,16 +477,16 @@ export function MultivarGraph({ sheet, selection, onSelect, onEdit, forExport, z
 export function otherPlotOrigin(sheet: Sheet): { left: number; top: number } {
   const L = sheet.data.kind === 'xy' ? xyModel(sheet).L : sheet.data.kind === 'survival' ? survModel(sheet).L : sheet.data.kind === 'contingency' ? contModel(sheet).L
     : sheet.data.kind === 'multivar' && !mvModel(sheet).heat ? mvModel(sheet).L : null;
-  return L ? { left: L.left, top: L.top } : { left: 0, top: 0 };
+  return L ? { left: L.left + L.pad.l, top: L.top + L.pad.t } : { left: 0, top: 0 };
 }
 
 export function otherGraphSize(sheet: Sheet) {
   if (sheet.data.kind === 'xy') return xyModel(sheet).L.size;
   if (sheet.data.kind === 'survival') return survModel(sheet).L.size;
-  if (sheet.data.kind === 'parts') { const p = pieSize(sheet); return { width: p.width, height: p.height }; }
+  if (sheet.data.kind === 'parts') { const p = pieSize(sheet); return roomFor(sheet.graph, p.width, p.height).size; }
   if (sheet.data.kind === 'multivar') {
     const M = mvModel(sheet);
-    if (M.heat) { const vars: string[] = [].concat(M.heat.vars); const k = vars.length; const cell = Math.min(60, (sheet.graph.widthCm * PX_PER_CM) / k); const lab = Math.max(...vars.map((v) => v.length)) * sheet.graph.fontSize * 0.56 + 10; return { width: lab + k * cell + 70, height: lab + k * cell + 20 + (sheet.graph.title ? sheet.graph.fontSize * 2 : 0) }; }
+    if (M.heat) { const vars: string[] = [].concat(M.heat.vars); const k = vars.length; const cell = Math.min(60, (sheet.graph.widthCm * PX_PER_CM) / k); const lab = Math.max(...vars.map((v) => v.length)) * sheet.graph.fontSize * 0.56 + 10; return roomFor(sheet.graph, lab + k * cell + 70, lab + k * cell + 20 + (sheet.graph.title ? sheet.graph.fontSize * 2 : 0)).size; }
     return M.L.size;
   }
   return contModel(sheet).L.size;

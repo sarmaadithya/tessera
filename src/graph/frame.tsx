@@ -152,6 +152,39 @@ function legendSpace(spec: GraphSpec, legend: LegendItem[], fs: number, plotW: n
   return Math.max(0, spec.legendPos.x * plotW + w - plotW);
 }
 
+/** How far a legend or a text that was moved sticks out of the picture. The picture grows by that much on each side, so
+ *  nothing is cut off on screen or in an export; everything else keeps its place around the plot. */
+export interface Pad { l: number; t: number; r: number; b: number }
+function withRoom<T extends { left: number; top: number; right: number; legendW: number; fs: number; size: { width: number; height: number } }>(spec: GraphSpec, legend: LegendItem[], L: T, w: number, h: number): T & { base: { width: number; height: number }; pad: Pad } {
+  const { width: W, height: H } = L.size, fs = L.fs, boxes: Box[] = [];
+  if (spec.showLegend && legend.length) {
+    const pos = spec.legendPos, bx = L.left + (pos ? pos.x * w : w + L.right - L.legendW + 8), by = L.top + (pos ? pos.y * h : 4);
+    legend.forEach((l, i) => {
+      const o = spec.legendItems?.[l.name], x = bx + (o ? o.x * w : 0), y = by + (o ? o.y * h : 0) + i * fs * 1.6;
+      boxes.push([x - (spec.legendBox ? 7 : 1), y - fs * (spec.legendBox ? 0.95 : 0.7), x + fs * 2.1 + textW(l.name, fs), y + fs * 0.8]);
+    });
+  }
+  return { ...L, base: L.size, ...roomFor(spec, W, H, boxes) };
+}
+type Box = [x0: number, y0: number, x1: number, y1: number];
+/** The room that the texts placed on a picture of W by H (and other boxes) need outside it, and the size with that room. */
+export function roomFor(spec: GraphSpec, W: number, H: number, boxes: Box[] = []): { pad: Pad; size: { width: number; height: number } } {
+  const all = [...boxes];
+  for (const n of spec.notes ?? []) {
+    const s = spec.fontSize * (n.size ?? 1), tw = textW(n.text.replace(/[\\^_]/g, ''), s) * (n.bold ? 1.06 : 1), x = n.x * W - (n.anchor === 'end' ? tw : n.anchor === 'start' ? 0 : tw / 2);
+    all.push([x, n.y * H - s * 0.8, x + tw, n.y * H + s * 0.28]);
+  }
+  // less than a pixel is only the rounding of the size or an estimated width of text
+  const out = (v: number) => (v > 1 ? Math.ceil(v + 4) : 0);
+  const pad = { l: 0, t: 0, r: 0, b: 0 };
+  for (const [x0, y0, x1, y1] of all) { pad.l = Math.max(pad.l, out(-x0)); pad.t = Math.max(pad.t, out(-y0)); pad.r = Math.max(pad.r, out(x1 - W)); pad.b = Math.max(pad.b, out(y1 - H)); }
+  return { pad, size: { width: W + pad.l + pad.r, height: H + pad.t + pad.b } };
+}
+/** Moves the drawing by the room added at the left and the top. */
+export function Shift({ pad, children }: { pad: Pad; children: ReactNode }) {
+  return pad.l || pad.t ? <g transform={`translate(${pad.l},${pad.t})`}>{children}</g> : <>{children}</>;
+}
+
 /** Width taken by a second (right-hand) Y axis. */
 function y2Width(spec: GraphSpec, y2: NumAxis | undefined, fs: number, off: number) {
   if (!y2) return 0;
@@ -172,8 +205,8 @@ export function hframeLayout(spec: GraphSpec, yAxis: NumAxis, xAxis: XAxis, lege
   const legendW = legendSpace(spec, legend, fs, valLen);
   const lastTick = yAxis.ticks.length ? textW(yAxis.fmt(yAxis.ticks[yAxis.ticks.length - 1]), fs) / 2 : 0;
   const right = Math.max(16, lastTick + 4) + legendW;
-  return { fs, plotW: catLen, plotH: valLen, off, tickLen, left, top, bottom, right, legendW, xAngle: 0, xLines: cats.map((t) => [t]), xLabH: fs * 1.25, hz: true,
-    size: { width: Math.ceil(left + valLen + right), height: Math.ceil(top + catLen + bottom) } };
+  return withRoom(spec, legend, { fs, plotW: catLen, plotH: valLen, off, tickLen, left, top, bottom, right, legendW, xAngle: 0, xLines: cats.map((t) => [t]), xLabH: fs * 1.25, hz: true,
+    size: { width: Math.ceil(left + valLen + right), height: Math.ceil(top + catLen + bottom) } }, valLen, catLen);
 }
 
 export function frameLayout(spec: GraphSpec, yAxis: NumAxis, xAxis: XAxis, legend: LegendItem[], yAxis2?: NumAxis) {
@@ -205,7 +238,7 @@ export function frameLayout(spec: GraphSpec, yAxis: NumAxis, xAxis: XAxis, legen
   const legendW = legendSpace(spec, legend, fs, plotW);
   const y2W = y2Width(spec, yAxis2, fs, off);
   const right = Math.max(16, xAngle === 0 ? Math.max(...xLines.map((ls) => Math.max(...ls.map((t) => textW(t, fs))))) / 2 : 0, y2W) + legendW;
-  return { fs, plotW, plotH, off, tickLen, left, top, bottom, right, legendW, xAngle, xLines, xLabH, hz: false, y2W, size: { width: Math.ceil(left + plotW + right), height: Math.ceil(top + plotH + bottom) } };
+  return withRoom(spec, legend, { fs, plotW, plotH, off, tickLen, left, top, bottom, right, legendW, xAngle, xLines, xLabH, hz: false, y2W, size: { width: Math.ceil(left + plotW + right), height: Math.ceil(top + plotH + bottom) } }, plotW, plotH);
 }
 
 /** A data point. Shapes ending in "-open" are hollow (white inside, outlined in the point colour). */
@@ -285,8 +318,9 @@ function VFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
 
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={L.size.width * zoom} height={L.size.height * zoom} viewBox={`0 0 ${L.size.width} ${L.size.height}`}
-      fontFamily={spec.fontFamily} fontSize={fs} onClick={interactive ? () => onSelect?.(null) : undefined} style={{ background: '#fff', display: 'block' }}>
+      fontFamily={spec.fontFamily} fontSize={fs} onClick={interactive ? () => onSelect?.(null) : undefined} style={{ background: '#fff', display: 'block', ...(interactive ? { overflow: 'visible' } : {}) }}>
       <rect x={0} y={0} width={L.size.width} height={L.size.height} fill="#ffffff" />
+      <Shift pad={L.pad}>
       {spec.title && (
         <text x={L.left + plotW / 2} y={fs * 1.3} textAnchor="middle" {...titleAttrs(spec, 'title', fs, titleWeight)}
           onClick={interactive ? sel({ kind: 'title' }) : undefined} onDoubleClick={edit('title', spec.title)}>{spec.title}</text>
@@ -365,7 +399,8 @@ function VFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
         {children}
         {spec.showLegend && legend.length > 0 && <Legend spec={spec} legend={legend} L={L} plotW={plotW} plotH={plotH} interactive={interactive} sel={sel} isSel={(q) => !!isSel(q)} onNoteMove={onNoteMove} />}
       </g>
-      <Notes spec={spec} W={L.size.width} H={L.size.height} interactive={interactive} selection={selection} onSelect={onSelect} onEdit={onEdit} onNoteMove={onNoteMove} />
+      <Notes spec={spec} W={L.base.width} H={L.base.height} interactive={interactive} selection={selection} onSelect={onSelect} onEdit={onEdit} onNoteMove={onNoteMove} />
+      </Shift>
     </svg>
   );
 }
@@ -390,8 +425,9 @@ function HFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
   const cats = xAxis.kind === 'cat' ? xAxis.labels : [];
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={L.size.width * zoom} height={L.size.height * zoom} viewBox={`0 0 ${L.size.width} ${L.size.height}`}
-      fontFamily={spec.fontFamily} fontSize={fs} onClick={interactive ? () => onSelect?.(null) : undefined} style={{ background: '#fff', display: 'block' }}>
+      fontFamily={spec.fontFamily} fontSize={fs} onClick={interactive ? () => onSelect?.(null) : undefined} style={{ background: '#fff', display: 'block', ...(interactive ? { overflow: 'visible' } : {}) }}>
       <rect x={0} y={0} width={L.size.width} height={L.size.height} fill="#ffffff" />
+      <Shift pad={L.pad}>
       {spec.title && <text x={L.left + valLen / 2} y={fs * 1.3} textAnchor="middle" {...titleAttrs(spec, 'title', fs, titleWeight)} onClick={interactive ? sel({ kind: 'title' }) : undefined} onDoubleClick={edit('title', spec.title)}>{spec.title}</text>}
       <g transform={`translate(${L.left},${L.top})`}>
         {spec.grid !== 'none' && <g stroke="#dedede" strokeWidth={0.8}>{yAxis.ticks.map((t) => <line key={`g${t}`} x1={vx(t)} x2={vx(t)} y1={0} y2={catLen} />)}</g>}
@@ -418,7 +454,8 @@ function HFrame({ spec, yAxis, xAxis, legend, L, children, selection, onSelect, 
         <g transform={`matrix(0,1,-1,0,${valLen},0)`}>{children}</g>
         {spec.showLegend && legend.length > 0 && <Legend spec={spec} legend={legend} L={L} plotW={valLen} plotH={catLen} interactive={interactive} sel={sel} isSel={(q) => !!selection && JSON.stringify(selection) === JSON.stringify(q)} onNoteMove={onNoteMove} />}
       </g>
-      <Notes spec={spec} W={L.size.width} H={L.size.height} interactive={interactive} selection={selection} onSelect={onSelect} onEdit={onEdit} onNoteMove={onNoteMove} />
+      <Notes spec={spec} W={L.base.width} H={L.base.height} interactive={interactive} selection={selection} onSelect={onSelect} onEdit={onEdit} onNoteMove={onNoteMove} />
+      </Shift>
     </svg>
   );
 }

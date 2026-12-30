@@ -231,7 +231,7 @@ ax <- ${n(yX)}   # the axis line sits ${n(g.off)} px left of the plot (Tessera's
 p <- p + seg(ax, Yv(y_range[1]), ax, Yv(y_range[2]), colour = axis_ink)
 ticks <- ${vec(g.ticks.map((x) => x.v))}; tick_labels <- ${vec(g.ticks.map((x) => plotmath(x.label) ?? rSafe(x.label)))}${g.ticks.some((x) => plotmath(x.label)) ? '  # powers of ten, written as R expressions' : ''}
 for (k in seq_along(ticks)) p <- p + seg(ax - ${n(g.tickLen)}, Yv(ticks[k]), ax, Yv(ticks[k]), colour = axis_ink) + label(ax - ${n(g.tickLen + 4)}, Yv(ticks[k]), tick_labels[k], hjust = 1${g.ticks.some((x) => plotmath(x.label)) ? ', parse = TRUE' : ''})
-${g.minor.length ? `for (m in ${vec(g.minor)}) p <- p + seg(ax - ${n(g.tickLen * 0.55)}, Yv(m), ax, Yv(m), colour = axis_ink, width = lw * 0.8)\n` : ''}${g.yTitle ? `p <- p + label(${n(g.fs * 0.9 - titleSize('y') * 0.35)}, top + plotH / 2, ${ql(g.yTitle)}, size = ${n(titleSize('y'))}, face = ${q(titleFace('y'))}, angle = 90)\n` : ''}`);
+${g.minor.length ? `for (m in ${vec(g.minor)}) p <- p + seg(ax - ${n(g.tickLen * 0.55)}, Yv(m), ax, Yv(m), colour = axis_ink, width = lw * 0.8)\n` : ''}${g.yTitle ? `p <- p + label(${n(g.padL + g.fs * 0.9 - titleSize('y') * 0.35)}, top + plotH / 2, ${ql(g.yTitle)}, size = ${n(titleSize('y'))}, face = ${q(titleFace('y'))}, angle = 90)\n` : ''}`);
   // x axis
   const xAxisY = g.top + g.plotH + g.off;
   const lines = g.xLabels.map((l) => l.lines);
@@ -249,8 +249,8 @@ p <- p + label(left - 8, ${n(g.top + row.y + g.fs * 0.15)}, ${ql(row.label)}, hj
 row_text <- ${vec(row.cells.map((c) => rSafe(c)))}
 for (k in seq_along(row_text)) if (nzchar(row_text[k])) p <- p + label(cat_x[k], ${n(g.top + row.y + g.fs * 0.15)}, row_text[k], vjust = 1)
 `));
-  if (g.xTitle) out.push(`p <- p + label(left + plotW / 2, H - ${n(g.fs * 0.6)}, ${ql(g.xTitle)}, size = ${n(titleSize('x'))}, face = ${q(titleFace('x'))}, vjust = 0)\n`);
-  if (g.title) out.push(`p <- p + label(left + plotW / 2, ${n(g.fs * 1.3)}, ${ql(g.title)}, size = ${n(titleSize('title'))}, face = ${q(titleFace('title'))}, vjust = 0)\n`);
+  if (g.xTitle) out.push(`p <- p + label(left + plotW / 2, H - ${n(g.padB + g.fs * 0.6)}, ${ql(g.xTitle)}, size = ${n(titleSize('x'))}, face = ${q(titleFace('x'))}, vjust = 0)\n`);
+  if (g.title) out.push(`p <- p + label(left + plotW / 2, ${n(g.padT + g.fs * 1.3)}, ${ql(g.title)}, size = ${n(titleSize('title'))}, face = ${q(titleFace('title'))}, vjust = 0)\n`);
   // significance
   if (g.brackets.length || g.marks.length || g.letters.length) {
     out.push(`

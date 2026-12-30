@@ -44,15 +44,15 @@ export default function ResultCards({ sheet, running, open, setOpen, onChangeAna
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const cardMenu = (e: React.MouseEvent, id: string, i: number) => {
-    if (!onReorder || slots.length < 2) return;
     if ((e.target as HTMLElement).closest('.card-detail')) return;
     e.preventDefault();
     openContextMenu(e.clientX, e.clientY, [
-      { heading: 'Order of the results' },
+      ...(!onReorder || slots.length < 2 ? [] : [{ heading: 'Order of the results' },
       { label: 'Move to the top', disabled: i === 0, onClick: () => moveTo(id, 0) },
       { label: 'Move up', disabled: i === 0, onClick: () => moveTo(id, i - 1) },
       { label: 'Move down', disabled: i === slots.length - 1, onClick: () => moveTo(id, i + 1) },
-      { label: 'Move to the bottom', disabled: i === slots.length - 1, onClick: () => moveTo(id, slots.length - 1) }
+      { label: 'Move to the bottom', disabled: i === slots.length - 1, onClick: () => moveTo(id, slots.length - 1) }]),
+      { label: 'Remove analysis', danger: true, onClick: () => onChangeAnalysis(id, null) }
     ]);
   };
   const [symFor, setSymFor] = useState<string | null>(null);
@@ -92,6 +92,7 @@ export default function ResultCards({ sheet, running, open, setOpen, onChangeAna
               )}
               <span style={{ flex: 1 }} />
               <button className={`ghost small card-more${isOpen ? ' open' : ''}`} onClick={() => setOpen(isOpen ? null : l.id)}>{isOpen ? 'Hide details' : 'Details & settings'}<svg width="9" height="9" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+              <button className="card-x" title="Remove this analysis" aria-label={`Remove analysis: ${view.result?.test_label ?? testTitle(view.analysis?.test)}`} onClick={(e) => { if (e.detail < 2) onChangeAnalysis(l.id, null); /* a double click must not remove the next card too */ }}><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg></button>
             </div>
             <div className="card-body">
               <div className="card-main">

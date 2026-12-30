@@ -2,6 +2,16 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.2]
+
+**New**
+
+- Every analysis has an × at the top right of its card, so you can remove it without opening the details first. It is also in the right-click menu, and “Undo” brings the analysis back.
+
+**Fixed**
+
+- A legend or a text that you drag past the edge of a graph is no longer cut off, on any side. The graph makes room for it, on screen, in every export and in the R code.
+
 ## [1.3.1]
 
 The whole app was gone through again, this time on Windows.

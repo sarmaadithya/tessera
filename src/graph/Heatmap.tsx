@@ -1,7 +1,7 @@
 // Heat map of a grouped table: one cell per row × column, coloured by the mean.
 import type { GroupedData, Selection, Sheet } from '../types';
 import { summarize, clean } from '../model/stats';
-import { INK, Notes, PX_PER_CM, type EditTarget } from './frame';
+import { INK, Notes, roomFor, Shift, PX_PER_CM, type EditTarget } from './frame';
 
 const RAMPS: Record<string, string[]> = {
   viridis: ['#440154', '#414487', '#2a788e', '#22a884', '#7ad151', '#fde725'],
@@ -33,7 +33,8 @@ export function heatmapLayout(sheet: Sheet) {
   const angled = colLab > plotW / Math.max(1, d.cols.length) * 0.95;
   const bottom = 8 + (angled ? colLab * 0.72 + fs : fs * 1.4);
   const right = 18 + 14 + 8 + fs * 3.2 + (g.yTitle ? fs * 1.6 : 0);
-  return { fs, plotW, plotH, left, top, bottom, right, angled, size: { width: Math.ceil(left + plotW + right), height: Math.ceil(top + plotH + bottom) } };
+  const base = { width: Math.ceil(left + plotW + right), height: Math.ceil(top + plotH + bottom) };
+  return { fs, plotW, plotH, left, top, bottom, right, angled, base, ...roomFor(g, base.width, base.height) };
 }
 
 export function HeatmapGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, onNoteMove }: P) {
@@ -58,6 +59,7 @@ export function HeatmapGraph({ sheet, selection, onSelect, onEdit, forExport, zo
     <svg xmlns="http://www.w3.org/2000/svg" width={L.size.width * zoom} height={L.size.height * zoom} viewBox={`0 0 ${L.size.width} ${L.size.height}`} fontFamily={g.fontFamily} fontSize={fs}
       onClick={interactive ? () => onSelect?.(null) : undefined} style={{ background: '#fff', display: 'block' }}>
       <rect width={L.size.width} height={L.size.height} fill="#fff" />
+      <Shift pad={L.pad}>
       {g.title && <text x={L.left + plotW / 2} y={fs * 1.3} textAnchor="middle" fontSize={fs * 1.3} fontWeight={g.boldTitles ? 700 : 400} onDoubleClick={edit('title', g.title)}>{g.title}</text>}
       <g transform={`translate(${L.left},${L.top})`}>
         {vals.map((row, r) => row.map((v, c) => {
@@ -81,7 +83,8 @@ export function HeatmapGraph({ sheet, selection, onSelect, onEdit, forExport, zo
           {g.yTitle && <text transform={`translate(${21 + fs * 3.4},${plotH / 2}) rotate(90)`} textAnchor="middle" fill={INK} onDoubleClick={edit('yTitle', g.yTitle)}>{g.yTitle}</text>}
         </g>
       </g>
-      <Notes spec={g} W={L.size.width} H={L.size.height} interactive={interactive} selection={selection} onSelect={onSelect} onEdit={onEdit} onNoteMove={onNoteMove} />
+      <Notes spec={g} W={L.base.width} H={L.base.height} interactive={interactive} selection={selection} onSelect={onSelect} onEdit={onEdit} onNoteMove={onNoteMove} />
+      </Shift>
     </svg>
   );
 }
