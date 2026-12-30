@@ -432,7 +432,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
     if (textEdit?.key.startsWith('letter:')) { patchItem(textEdit.key.slice(7), { label: value.trim() }); setTextEdit(null); return; }
     if (!textEdit || !editSheet) return;
     if (textEdit.key.startsWith('group:')) onSheet(editSheet.id, applyTableChange(editSheet, renameSeries(editSheet.data, Number(textEdit.key.split(':')[1]), value)));
-    else if (textEdit.key.startsWith('note:')) { const id = textEdit.key.slice(5); onSheet(editSheet.id, { graph: { ...editSheet.graph, notes: (editSheet.graph.notes ?? []).map((n) => (n.id === id ? { ...n, text: value } : n)) } }); }
+    else if (textEdit.key.startsWith('note:')) { const id = textEdit.key.slice(5); onSheet(editSheet.id, { graph: { ...editSheet.graph, notes: (editSheet.graph.notes ?? []).flatMap((n) => (n.id !== id ? [n] : value.trim() ? [{ ...n, text: value }] : [])) } }); }
     else onSheet(editSheet.id, { graph: { ...editSheet.graph, [textEdit.key]: value } });
     setTextEdit(null);
   };

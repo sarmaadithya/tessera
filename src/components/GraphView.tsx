@@ -140,7 +140,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
     if (!editing) return;
     if (value === editing.value) { setEditing(null); return; }
     if (editing.key.startsWith('group:')) onRenameGroup(Number(editing.key.split(':')[1]), value);
-    else if (editing.key.startsWith('note:')) { const id = editing.key.slice(5); onGraph({ ...sheet.graph, notes: (sheet.graph.notes ?? []).map((n) => (n.id === id ? { ...n, text: value } : n)) }); }
+    else if (editing.key.startsWith('note:')) { const id = editing.key.slice(5); onGraph({ ...sheet.graph, notes: (sheet.graph.notes ?? []).flatMap((n) => (n.id !== id ? [n] : value.trim() ? [{ ...n, text: value }] : [])) }); }
     else onGraph({ ...sheet.graph, [editing.key]: value });
     setEditing(null);
   };
