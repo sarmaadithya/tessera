@@ -28,3 +28,14 @@ describe('a legend or text moved out of the picture is not cut off', () => {
     expect(g.padT).toBeGreaterThan(5); expect(g.top).toBe(g0.top + g.padT); expect(g.H).toBe(g0.H + g.padT); expect(Math.min(...g.legend.map((l) => l.y))).toBeGreaterThan(g.fs * 0.6);
   });
 });
+
+describe('long titles and names are not cut off', () => {
+  const long = 'Conditioned place preference of the mice in the second cohort after retraining, corrected for distance';
+  it('axis titles, the title and slanted names', () => {
+    const a = make('grouped', {}), a0 = size(a), o0 = plotOrigin(a);
+    expect(plotOrigin(make('grouped', { yTitle: long })).top).toBeGreaterThan(o0.top + 40);
+    expect(size(make('grouped', { title: long })).width).toBeGreaterThan(a0.width + 20);
+    const s = make('grouped', { xLabelAngle: 45 }); const x0 = plotOrigin(s).left; (s.data as { rows: string[] }).rows[0] = long; expect(plotOrigin(s).left).toBeGreaterThan(x0 + 60);
+    for (const q of [make('grouped', { yTitle: long }), make('grouped', { yTitle: long, horizontal: true }), s]) expect(graphSize(q)).toEqual(size(q));
+  });
+});

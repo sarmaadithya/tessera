@@ -17,6 +17,10 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 - The arrow keys, Enter and the first letter of an item work in menus.
 - The arrow beside the significance symbol is easier to hit.
 
+**Long names**
+
+- A long title, axis title or slanted name is no longer cut off at the edge of the graph, on screen or in an export.
+
 **Keyboard and screen readers**
 
 - Tab stays inside an open window instead of moving on to the page behind it.

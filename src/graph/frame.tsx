@@ -176,7 +176,7 @@ function legendSpace(spec: GraphSpec, legend: LegendItem[], fs: number, plotW: n
 /** How far a legend or a text that was moved sticks out of the picture. The picture grows by that much on each side, so
  *  nothing is cut off on screen or in an export; everything else keeps its place around the plot. */
 export interface Pad { l: number; t: number; r: number; b: number }
-function withRoom<T extends { left: number; top: number; right: number; legendW: number; fs: number; size: { width: number; height: number } }>(spec: GraphSpec, legend: LegendItem[], L: T, w: number, h: number): T & { base: { width: number; height: number }; pad: Pad } {
+function withRoom<T extends { left: number; top: number; right: number; legendW: number; fs: number; size: { width: number; height: number } }>(spec: GraphSpec, legend: LegendItem[], L: T, w: number, h: number, names: { text: string; x: number }[] = []): T & { base: { width: number; height: number }; pad: Pad } {
   const { width: W, height: H } = L.size, fs = L.fs, boxes: Box[] = [];
   if (spec.showLegend && legend.length) {
     const pos = spec.legendPos, bx = L.left + (pos ? pos.x * w : w + L.right - L.legendW + 8), by = L.top + (pos ? pos.y * h : 4);
@@ -185,6 +185,13 @@ function withRoom<T extends { left: number; top: number; right: number; legendW:
       boxes.push([x - (spec.legendBox ? 7 : 1), y - fs * (spec.legendBox ? 0.95 : 0.7), x + fs * 2.1 + textW(l.name, fs), y + fs * 0.8]);
     });
   }
+  // titles and slanted names that are longer than the graph (the width of a text is an estimate, so a little over is let go)
+  const long = (t: string, which: 'x' | 'y' | 'title') => Math.max(0, textW(t, titleAttrs(spec, which, fs, 700).fontSize ?? fs) * 0.93 / 2), hz = (L as { hz?: boolean }).hz, ang = (L as { xAngle?: number }).xAngle ?? 0;
+  const across = (c: number, half: number, y: number) => { if (half * 2 > W * 0.6) boxes.push([c - half, y, c + half, y]); }, upright = (c: number, half: number, x: number) => { if (half * 2 > H * 0.6) boxes.push([x, c - half, x, c + half]); };
+  if (spec.title) across(L.left + w / 2, long(spec.title, 'title'), fs);
+  if (spec.xTitle) (hz ? upright(L.top + h / 2, long(spec.xTitle, 'x'), fs) : across(L.left + w / 2, long(spec.xTitle, 'x'), H - fs));
+  if (spec.yTitle) (hz ? across(L.left + w / 2, long(spec.yTitle, 'y'), H - fs) : upright(L.top + h / 2, long(spec.yTitle, 'y'), fs));
+  if (!hz && ang > 0 && ang < 90) for (const n of names) { const l = L.left + n.x - textW(n.text, fs) * 0.93 * Math.cos((ang * Math.PI) / 180); if (l < 0) boxes.push([l, fs, L.left, fs]); }
   return { ...L, base: L.size, ...roomFor(spec, W, H, boxes) };
 }
 type Box = [x0: number, y0: number, x1: number, y1: number];
@@ -259,7 +266,7 @@ export function frameLayout(spec: GraphSpec, yAxis: NumAxis, xAxis: XAxis, legen
   const legendW = legendSpace(spec, legend, fs, plotW);
   const y2W = y2Width(spec, yAxis2, fs, off);
   const right = Math.max(16, xAngle === 0 ? Math.max(...xLines.map((ls) => Math.max(...ls.map((t) => textW(t, fs))))) / 2 : 0, y2W) + legendW;
-  return withRoom(spec, legend, { fs, plotW, plotH, off, tickLen, left, top, bottom, right, legendW, xAngle, xLines, xLabH, hz: false, y2W, size: { width: Math.ceil(left + plotW + right), height: Math.ceil(top + plotH + bottom) } }, plotW, plotH);
+  return withRoom(spec, legend, { fs, plotW, plotH, off, tickLen, left, top, bottom, right, legendW, xAngle, xLines, xLabH, hz: false, y2W, size: { width: Math.ceil(left + plotW + right), height: Math.ceil(top + plotH + bottom) } }, plotW, plotH, xAxis.kind === 'cat' ? xAxis.labels : []);
 }
 
 /** A data point. Shapes ending in "-open" are hollow (white inside, outlined in the point colour). */
