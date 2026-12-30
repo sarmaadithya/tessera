@@ -63,7 +63,7 @@ jobs:
           find build/R -name 'Rscript*' | head; ls build/R/bin | head -20
       - run: |
           export TESSERA_R_HOME=$PWD/build/R
-          [ -x build/R/bin/Rscript ] || { printf '#!/bin/bash\na=(); f=; for x in "$@"; do case "$x" in -e) f=-e; a+=(-e);; --*) a+=("$x");; *) if [ -z "$f" ]; then f=1; a+=("--file=$x" --args); else a+=("$x"); fi;; esac; done; exec "%s/build/R/bin/R" --no-echo --no-restore "${a[@]}"\n' "$PWD" > /tmp/Rscript; chmod +x /tmp/Rscript; export TESSERA_RSCRIPT=/tmp/Rscript; }
+          { printf '#!/bin/bash\na=(); f=; for x in "$@"; do case "$x" in -e) f=-e; a+=(-e);; --*) a+=("$x");; *) if [ -z "$f" ]; then f=1; a+=("--file=$x" --args); else a+=("$x"); fi;; esac; done; exec "%s/build/R/bin/R" --no-echo --no-restore "${a[@]}"\n' "$PWD" > /tmp/Rscript; chmod +x /tmp/Rscript; export TESSERA_RSCRIPT=/tmp/Rscript; }
           export TESSERA_RSCRIPT=${TESSERA_RSCRIPT:-$PWD/build/R/bin/Rscript}
           $TESSERA_RSCRIPT --vanilla -e 'cat(R.version.string, "\n")'
           node tests/engine.test.mjs 2>&1 | grep -E 'FAIL|All checks|rror' || true

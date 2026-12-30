@@ -93,7 +93,7 @@ jobs:
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           mkdir C:\t; tar -xzf app.tgz -C C:\t; tar -xzf old.tgz -C C:\t
-          npm i --no-save --ignore-scripts --prefix tests/e2e playwright-core@1.66.1
+          npm i --no-save --ignore-scripts --prefix tests/e2e playwright-core@1.66.1 https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
       - run: node tests/e2e/run.cjs
         env:
           JOBS: ${{ matrix.job.run }}
