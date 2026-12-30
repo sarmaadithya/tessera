@@ -34,6 +34,7 @@ jobs:
           Get-ItemProperty 'HKCU:\Software\Classes\.tessera' -ErrorAction SilentlyContinue
           Get-ChildItem "$([Environment]::GetFolderPath('Desktop'))\*.lnk", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\*.lnk" -ErrorAction SilentlyContinue | Select-Object FullName
       - run: npm run build
+      - run: node scripts/fix-installer.cjs
       - run: npx electron-builder --win nsis --x64 --publish never
       - shell: pwsh
         run: tar -czf app.tgz -C release win-unpacked; tar -czf old.tgz -C "$env:RUNNER_TEMP" old; Copy-Item release\Tessera-Setup-*.exe setup.exe; Copy-Item old.exe released.exe

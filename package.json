@@ -17,7 +17,7 @@
     "dist:mac:nor": "npm run build && electron-builder --mac dmg --arm64 --publish never",
     "test:engine": "node tests/engine.test.mjs",
     "test": "npm run test:engine && vitest run",
-    "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never",
+    "dist:win": "npm run build && node scripts/fix-installer.cjs && electron-builder --win nsis --x64 --publish never",
     "bundle-r-win": "bash scripts/bundle-r-win.sh",
     "acknowledgements": "node scripts/acknowledgements.mjs",
     "dist:mac:signed": "npm run build && CSC_NAME='Adithya Sarma (YJ27592GJH)' APPLE_KEYCHAIN_PROFILE=tessera-notary electron-builder --mac dmg zip --arm64 --publish never -c.mac.identity='Adithya Sarma (YJ27592GJH)' -c.mac.notarize=true",

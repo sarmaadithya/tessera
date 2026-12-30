@@ -9,6 +9,7 @@ The whole app was gone through again, this time on Windows.
 **Fixed on Windows**
 
 - After the questions “Start a new project?” and “Delete?”, letters no longer arrived in Tessera until you switched to another program and back. The command bar, table cells and titles seemed not to work.
+- On some computers the installer stopped right after the start, without a message, when Tessera was installed for the first time.
 
 **Questions**
 
