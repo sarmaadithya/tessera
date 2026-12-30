@@ -1,6 +1,8 @@
 # Goes through the app on a real Mac (tests/e2e).
 name: Mac app
 
+concurrency: { group: mac, cancel-in-progress: true }
+
 on:
   push:
     branches: [windows-tests]
@@ -9,7 +11,7 @@ on:
 jobs:
   # with R from the last release
   mac:
-    runs-on: macos-15
+    runs-on: ${{ matrix.job.os || 'macos-15' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -17,9 +19,9 @@ jobs:
         job:
           - { name: targets, run: "targets" }
           - { name: safety, run: "safety" }
-          - { name: broad, run: "broad" }
-          - { name: rest2, run: "rest" }
-          - { name: last, run: "last" }
+          - { name: broad, os: macos-14, run: "broad" }
+          - { name: rest2, os: macos-14, run: "rest" }
+          - { name: last, os: macos-14, run: "last" }
           - { name: menus, run: "right-click-menus|Two factors;right-click-menus|Survival" }
           - { name: rest, run: "files;tables;dialogs-commands;figures" }
           - { name: exports, run: "exports-gallery|Two factors;analyses|Two factors;format-panel|Two factors" }
