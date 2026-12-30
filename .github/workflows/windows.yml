@@ -4,6 +4,7 @@ name: Windows app
 on:
   push:
     branches: [windows-tests]
+    paths-ignore: ['.github/workflows/mac.yml']
   workflow_dispatch:
 
 jobs:
@@ -135,39 +136,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "result-installer-${{ strategy.job-index }}", path: pic, retention-days: 7 }
-
-  # the same checks on a Mac, with R from the last release
-  mac:
-    runs-on: macos-14
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        job:
-          - { name: targets, run: "targets" }
-          - { name: menus, run: "right-click-menus|Two factors;right-click-menus|Survival" }
-          - { name: rest, run: "files;tables;dialogs-commands;figures" }
-          - { name: exports, run: "exports-gallery|Two factors;analyses|Two factors;format-panel|Two factors" }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
-      - run: npm ci
-      - run: npm install --no-save playwright-core
-      - name: R from the last release
-        run: |
-          b=https://github.com/sarmaadithya/tessera/releases/latest/download
-          v=$(curl -sL $b/latest-mac.yml | sed -n 's/^version: //p')
-          curl -sL $b/Tessera-$v-arm64-mac.zip -o m.zip && ditto -xk m.zip m && cp -R m/Tessera.app/Contents/Resources/R build/R && ls build/R
-      - run: npx vite build
-      - run: node tests/e2e/run.cjs
-        env:
-          JOBS: ${{ matrix.job.run }}
-          TESSERA_TEST_OUT: ${{ runner.temp }}/out
-          TESSERA_R_HOME: ${{ github.workspace }}/build/R
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mac-${{ matrix.job.name }}
-          path: ${{ runner.temp }}/out
-          retention-days: 3
