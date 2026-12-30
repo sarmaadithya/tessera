@@ -45,3 +45,25 @@ jobs:
           name: mac-${{ matrix.job.name }}
           path: ${{ runner.temp }}/out
           retention-days: 3
+
+  numbers:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: R from the last release
+        run: |
+          b=https://github.com/sarmaadithya/tessera/releases/latest/download
+          v=$(curl -sL $b/latest-mac.yml | sed -n 's/^version: //p')
+          curl -sL $b/Tessera-$v-arm64-mac.zip -o m.zip && ditto -xk m.zip m && cp -R m/Tessera.app/Contents/Resources/R build/R
+          find build/R -name 'Rscript*' | head; ls build/R/bin | head -20
+      - run: |
+          export TESSERA_R_HOME=$PWD/build/R
+          [ -x build/R/bin/Rscript ] || { printf '#!/bin/bash\na=(); f=; for x in "$@"; do case "$x" in -e) f=-e; a+=(-e);; --*) a+=("$x");; *) if [ -z "$f" ]; then f=1; a+=("--file=$x" --args); else a+=("$x"); fi;; esac; done; exec "%s/build/R/bin/R" --no-echo --no-restore "${a[@]}"\n' "$PWD" > /tmp/Rscript; chmod +x /tmp/Rscript; export TESSERA_RSCRIPT=/tmp/Rscript; }
+          export TESSERA_RSCRIPT=${TESSERA_RSCRIPT:-$PWD/build/R/bin/Rscript}
+          $TESSERA_RSCRIPT --vanilla -e 'cat(R.version.string, "\n")'
+          node tests/engine.test.mjs 2>&1 | grep -E 'FAIL|All checks|rror' || true
+          npx vitest run 2>&1 | grep -E 'FAIL|Tests |AssertionError|skipped' || true
