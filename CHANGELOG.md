@@ -2,7 +2,7 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [1.3.3]
 
 **Clicking on the graph**
 
@@ -18,7 +18,6 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 **Menus**
 
 - Right-click an experiment or a figure in the sidebar to rename, duplicate or delete it, or to add it to a figure.
-
 - A submenu stays open while you move towards it.
 - The arrow keys, Enter and the first letter of an item work in menus.
 - The arrow beside the significance symbol is easier to hit.
