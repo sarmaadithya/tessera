@@ -83,7 +83,21 @@ local({
     ex[[i[1]]]
   }
   queue <- function(a) { st$actions[[length(st$actions) + 1]] <- a; invisible(NULL) }
-  exp_ref <- function(experiment) if (is.null(experiment)) NULL else find_exp(experiment)$id
+  # NULL is the experiment on screen when the change is made, so a table made or shown by the same code is meant.
+  # A name given by this same code (tessera_new, tessera_rename ...) is not in the list yet, and is passed on as it is.
+  exp_ref <- function(experiment) {
+    if (is.null(experiment)) return(NULL)
+    if (is.character(experiment) && tolower(experiment) %in% tolower(st$made)) return(experiment)
+    find_exp(experiment)$id
+  }
+  exp_said <- function(experiment) {
+    if (!is.null(experiment)) return(if (is.character(experiment) && tolower(experiment) %in% tolower(st$made)) experiment else find_exp(experiment)$name)
+    if (!is.null(st$showing)) st$showing else find_exp(NULL)$name
+  }
+  made <- function(name, show = TRUE) { st$made <- c(st$made, name); if (show) st$showing <- name; invisible(NULL) }
+  refs <- function(x) if (is.numeric(x)) as.list(as.numeric(x)) else as.list(as.character(x))
+  text1 <- function(x, what) { if (missing(x) || length(x) != 1 || is.na(x) || !nzchar(as.character(x))) stop("Give ", what, call. = FALSE); as.character(x) }
+  full_path <- function(file) normalizePath(path.expand(file), mustWork = FALSE)
   note <- function(...) { cat(..., "\n", sep = ""); invisible(NULL) }
 
   # ---- the functions people use in the console (and agents through it)
@@ -109,17 +123,15 @@ local({
   }
   api$tessera_graph <- function(..., experiment = NULL) {
     patch <- list(...)
-    e <- find_exp(experiment)
-    if (!length(patch)) return(e$graph)
+    if (!length(patch)) return(find_exp(experiment)$graph)
     if (is.null(names(patch)) || any(!nzchar(names(patch)))) stop("Name each setting, for example tessera_graph(type = \"box\", yLog = TRUE)", call. = FALSE)
-    queue(list(type = "graph", experiment = e$id, patch = patch))
-    note("Changing the graph of \u201c", e$name, "\u201d: ", paste(names(patch), collapse = ", "))
+    queue(list(type = "graph", experiment = exp_ref(experiment), patch = patch))
+    note("Changing the graph of \u201c", exp_said(experiment), "\u201d: ", paste(names(patch), collapse = ", "))
   }
   api$tessera_analyse <- function(test, ..., experiment = NULL, add = FALSE) {
-    e <- find_exp(experiment)
     if (missing(test)) stop("Say which analysis, for example tessera_analyse(\"anova1\", posthoc = \"tukey\") or tessera_analyse(\"unpaired_t\")", call. = FALSE)
-    queue(list(type = "analyse", experiment = e$id, analysis = c(list(test = test), list(...)), add = isTRUE(add)))
-    note(if (isTRUE(add)) "Adding" else "Setting", " the analysis of \u201c", e$name, "\u201d. Results appear in Tessera; read them with tessera_results().")
+    queue(list(type = "analyse", experiment = exp_ref(experiment), analysis = c(list(test = test), list(...)), add = isTRUE(add)))
+    note(if (isTRUE(add)) "Adding" else "Setting", " the analysis of \u201c", exp_said(experiment), "\u201d. Results appear in Tessera; read them with tessera_results().")
   }
   api$tessera_analyze <- api$tessera_analyse
   api$tessera_do <- function(request, experiment = NULL) {
@@ -128,29 +140,122 @@ local({
     invisible(NULL)
   }
   api$tessera_select <- function(experiment) {
-    e <- find_exp(experiment)
-    queue(list(type = "select", experiment = e$id))
-    note("Showing \u201c", e$name, "\u201d. It will be in d from the next command.")
+    nm <- exp_said(experiment)
+    queue(list(type = "select", experiment = exp_ref(experiment)))
+    st$showing <- nm
+    note("Showing \u201c", nm, "\u201d. It will be in d from the next command.")
   }
   api$tessera_new <- function(data, name = NULL, type = NULL) {
     nm <- name %||% deparse(substitute(data))[1]
     queue(list(type = "new", name = nm, table = type, columns = df_columns(data)))
+    made(nm)
     note("Creating the experiment \u201c", nm, "\u201d")
   }
   api$tessera_set_data <- function(data, experiment = NULL) {
-    e <- find_exp(experiment)
-    queue(list(type = "set_data", experiment = e$id, columns = df_columns(data)))
-    note("Replacing the data of \u201c", e$name, "\u201d")
+    queue(list(type = "set_data", experiment = exp_ref(experiment), columns = df_columns(data)))
+    note("Replacing the data of \u201c", exp_said(experiment), "\u201d")
   }
-  api$tessera_export <- function(file, experiment = NULL, dpi = 300) {
-    e <- find_exp(experiment)
-    f <- normalizePath(path.expand(file), mustWork = FALSE)
+  api$tessera_export <- function(file, experiment = NULL, dpi = 300, figure = NULL) {
+    f <- full_path(text1(file, "the file, for example tessera_export(\"~/Desktop/graph.pdf\")"))
     ext <- tolower(tools::file_ext(f))
     if (!ext %in% c("pdf", "svg", "png", "tif", "tiff")) stop("Use a file ending in .pdf, .svg, .png or .tiff", call. = FALSE)
     if (!dir.exists(dirname(f))) stop("The folder ", dirname(f), " does not exist", call. = FALSE)
-    queue(list(type = "export", experiment = e$id, file = f, format = ext, dpi = dpi))
-    note("Saving the graph of \u201c", e$name, "\u201d to ", f)
+    if (!is.null(figure)) {
+      queue(list(type = "export_figure", figure = figure, file = f, format = ext, dpi = dpi))
+      return(note("Saving the figure \u201c", figure, "\u201d to ", f))
+    }
+    queue(list(type = "export", experiment = exp_ref(experiment), file = f, format = ext, dpi = dpi))
+    note("Saving the graph of \u201c", exp_said(experiment), "\u201d to ", f)
   }
+  api$tessera_export_all <- function(folder, experiments = NULL, formats = "pdf", data = TRUE, r_code = TRUE, statistics = TRUE, dpi = 300) {
+    f <- full_path(text1(folder, "the folder, for example tessera_export_all(\"~/Desktop\")"))
+    if (!dir.exists(f)) stop("The folder ", f, " does not exist", call. = FALSE)
+    formats <- sub("^tif$", "tiff", tolower(formats))
+    if (!all(formats %in% c("pdf", "svg", "png", "tiff"))) stop("formats can be \"pdf\", \"svg\", \"png\" and \"tiff\"", call. = FALSE)
+    queue(list(type = "export_all", experiments = if (!is.null(experiments)) lapply(experiments, exp_ref), folder = f, formats = as.list(formats), data = isTRUE(data), r_code = isTRUE(r_code), statistics = isTRUE(statistics), dpi = dpi))
+    note("Exporting ", if (is.null(experiments)) "all experiments" else paste(length(experiments), "experiments"), " to a new folder in ", f)
+  }
+
+  # ---- single values, names, tables
+  api$tessera_set_value <- function(value, row, column, experiment = NULL) {
+    if (missing(value) || missing(row) || missing(column)) stop("Give the value, the row and the column, for example tessera_set_value(4.2, row = 3, column = \"Control\")", call. = FALSE)
+    if (length(value) != 1 || !(is.numeric(value) || is.na(value))) stop("The value must be one number, or NA for an empty cell", call. = FALSE)
+    queue(list(type = "set_value", experiment = exp_ref(experiment), value = if (is.na(value)) NULL else as.numeric(value), row = row, column = column))
+    invisible(NULL)
+  }
+  exclude <- function(on) function(row, column = NULL, experiment = NULL) {
+    if (missing(row)) stop("Say which row, for example tessera_exclude(3, \"Control\")", call. = FALSE)
+    queue(list(type = "exclude", experiment = exp_ref(experiment), rows = refs(row), column = column, on = on))
+    invisible(NULL)
+  }
+  api$tessera_exclude <- exclude(TRUE)
+  api$tessera_include <- exclude(FALSE)
+  api$tessera_outliers <- function(exclude = FALSE, method = c("rout", "grubbs"), level = NULL, experiment = NULL) {
+    method <- match.arg(method)
+    queue(list(type = "outliers", experiment = exp_ref(experiment), method = method, level = level %||% (if (method == "rout") 1 else 5), exclude = isTRUE(exclude)))
+    invisible(NULL)
+  }
+  api$tessera_rename <- function(name, column = NULL, experiment = NULL) {
+    nm <- text1(name, "the new name, for example tessera_rename(\"Body weight\")")
+    queue(list(type = "rename", experiment = exp_ref(experiment), name = nm, column = column))
+    if (is.null(column)) made(nm, is.null(experiment))
+    invisible(NULL)
+  }
+  api$tessera_duplicate <- function(name = NULL, experiment = NULL) {
+    nm <- name %||% paste0(exp_said(experiment), " (copy)")
+    queue(list(type = "duplicate", experiment = exp_ref(experiment), name = nm))
+    made(nm)
+    note("Copying \u201c", exp_said(experiment), "\u201d")
+  }
+  api$tessera_delete <- function(experiment = NULL) {
+    queue(list(type = "delete", experiment = exp_ref(experiment)))
+    note("Tessera asks before it deletes \u201c", exp_said(experiment), "\u201d")
+  }
+  api$tessera_notes <- function(text = NULL, add = FALSE, experiment = NULL) {
+    if (is.null(text)) return(cat(find_exp(experiment)$notes %||% "", "\n", sep = ""))
+    queue(list(type = "notes", experiment = exp_ref(experiment), text = paste(text, collapse = "\n"), add = isTRUE(add)))
+    invisible(NULL)
+  }
+
+  # ---- analyses and several graphs of one table
+  api$tessera_remove_analysis <- function(which = 1, experiment = NULL) {
+    queue(list(type = "remove_analysis", experiment = exp_ref(experiment), which = as.numeric(which)))
+    invisible(NULL)
+  }
+  api$tessera_add_graph <- function(look = NULL, name = NULL, experiment = NULL) {
+    queue(list(type = "add_graph", experiment = exp_ref(experiment), look = look, name = name))
+    note("Adding a graph to \u201c", exp_said(experiment), "\u201d")
+  }
+  api$tessera_show_graph <- function(graph, experiment = NULL) { if (missing(graph)) stop("Say which graph, for example tessera_show_graph(\"Graph 2\")", call. = FALSE); queue(list(type = "show_graph", experiment = exp_ref(experiment), graph = graph)); invisible(NULL) }
+  api$tessera_remove_graph <- function(graph, experiment = NULL) { if (missing(graph)) stop("Say which graph, for example tessera_remove_graph(\"Graph 2\")", call. = FALSE); queue(list(type = "remove_graph", experiment = exp_ref(experiment), graph = graph)); invisible(NULL) }
+
+  # ---- calculations: each makes a new table and leaves the old one as it is
+  calc <- function(what, experiment, name, ...) {
+    queue(c(list(type = "calculate", experiment = exp_ref(experiment), name = name, what = what), list(...)))
+    if (!is.null(name)) made(name)
+    note("Making a new table from \u201c", exp_said(experiment), "\u201d")
+  }
+  api$tessera_transform <- function(how = NULL, k = 1, x = NULL, name = NULL, experiment = NULL) {
+    if (is.null(how) && is.null(x)) stop("Say how: \"log10\", \"ln\", \"log2\", \"sqrt\", \"reciprocal\", \"square\", \"zscore\", \"times\" or \"plus\" (with k), or a formula such as \"Y * 100 / K\"", call. = FALSE)
+    calc("transform", experiment, name, how = how %||% "", k = k, x = x)
+  }
+  api$tessera_normalize <- function(how = c("0-100", "first", "fraction"), name = NULL, experiment = NULL) calc("normalize", experiment, name, how = match.arg(how))
+  api$tessera_normalise <- api$tessera_normalize
+  api$tessera_baseline <- function(column = NULL, rows = 1, result = c("subtract", "ratio", "percent"), name = NULL, experiment = NULL) calc("baseline", experiment, name, column = column, rows = rows, result = match.arg(result))
+  api$tessera_curve <- function(how = c("smooth", "derivative", "integral"), k = 2, name = NULL, experiment = NULL) calc("curve", experiment, name, how = match.arg(how), k = k)
+  api$tessera_transpose <- function(name = NULL, experiment = NULL) calc("transpose", experiment, name)
+
+  # ---- figures and the project
+  api$tessera_figure <- function(experiments, name = NULL, columns = 2, width = NULL, height = NULL, add_to = NULL) {
+    if (missing(experiments)) stop("Say which experiments, for example tessera_figure(c(\"Weights\", \"Survival\"), columns = 2)", call. = FALSE)
+    queue(list(type = "figure", experiments = lapply(experiments, exp_ref), name = name, columns = columns, width = width, height = height, add_to = add_to))
+    note(if (is.null(add_to)) "Making a figure with " else "Adding to the figure: ", length(experiments), if (length(experiments) == 1) " graph" else " graphs")
+  }
+  api$tessera_save <- function(file = NULL) {
+    f <- if (!is.null(file)) { f <- full_path(file); if (!grepl("[.]tessera$", f, ignore.case = TRUE)) paste0(f, ".tessera") else f }
+    queue(list(type = "save", file = f)); invisible(NULL)
+  }
+  api$tessera_open <- function(file) { queue(list(type = "open", file = full_path(text1(file, "the project file")))); invisible(NULL) }
   api$tessera_undo <- function() { queue(list(type = "undo")); invisible(NULL) }
   api$tessera_redo <- function() { queue(list(type = "redo")); invisible(NULL) }
   api$tessera_help <- function() {
@@ -167,10 +272,28 @@ local({
       "  tessera_graph(type = \"bar\", yLog = TRUE)   change graph settings (tessera_graph() lists them)\n",
       "  tessera_analyse(\"anova1\", posthoc = \"tukey\")  choose the analysis\n",
       "  tessera_new(df, \"My experiment\")          a new experiment from a data frame\n",
-      "  tessera_set_data(df)                      replace the data on screen\n",
-      "  tessera_select(\"name\")                    show another experiment\n",
-      "  tessera_export(\"~/Desktop/graph.pdf\")     save the graph (pdf, svg, png, tiff)\n",
       "  tessera_undo(), tessera_redo()\n",
+      "\nExperiments and their data\n",
+      "  tessera_select(\"name\")                    show another experiment\n",
+      "  tessera_rename(\"Body weight\")             rename it, or a group: tessera_rename(\"KO\", column = \"Knockout\")\n",
+      "  tessera_duplicate(), tessera_delete()     copy or delete it (Tessera asks before deleting)\n",
+      "  tessera_set_data(df)                      replace the data on screen\n",
+      "  tessera_set_value(4.2, row = 3, column = \"Control\")  change one value (NA empties it)\n",
+      "  tessera_exclude(3, \"Control\")             leave a value out; tessera_include() brings it back\n",
+      "  tessera_outliers()                        find outliers (exclude = TRUE leaves them out)\n",
+      "  tessera_notes(\"Batch 2\", add = TRUE)      write in the notes\n",
+      "\nNew tables made from this one\n",
+      "  tessera_transform(\"log10\")                or a formula: tessera_transform(\"Y * 100 / K\", k = 5)\n",
+      "  tessera_normalize(), tessera_baseline(), tessera_curve(\"smooth\"), tessera_transpose()\n",
+      "\nSeveral analyses and graphs\n",
+      "  tessera_analyse(\"normality\", add = TRUE)   add an analysis; tessera_remove_analysis(2) removes the second\n",
+      "  tessera_add_graph(\"box plot\")             another graph of the same data\n",
+      "  tessera_show_graph(\"Graph 1\"), tessera_remove_graph(\"Graph 2\")\n",
+      "\nFigures, exports and the project\n",
+      "  tessera_figure(c(\"Weights\", \"Survival\"), columns = 2)   put graphs together in a figure\n",
+      "  tessera_export(\"~/Desktop/graph.pdf\")     save the graph (pdf, svg, png, tiff), or figure = \"Figure 1\"\n",
+      "  tessera_export_all(\"~/Desktop\")           graphs, data, R code and statistics of all experiments\n",
+      "  tessera_save(), tessera_open(\"file.tessera\")\n",
       "\nEvery change appears in Tessera straight away and can be undone with \u2318Z (Ctrl+Z on Windows).\n"))
     invisible(NULL)
   }
@@ -241,7 +364,7 @@ local({
 
   evaluate <- function(args) {
     take_state(args$state)
-    st$actions <- list()
+    st$actions <- list(); st$made <- character(); st$showing <- NULL
     code <- args$code %||% ""
     exprs <- tryCatch(parse(text = code, keep.source = FALSE), error = function(e) e)
     if (inherits(exprs, "error")) {

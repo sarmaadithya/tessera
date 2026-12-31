@@ -13,6 +13,17 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 - You can also select experiments in the sidebar with ⌘-click or ⇧-click (Ctrl-click on Windows and Linux) and click **Export…**. **Select all** is new there too.
 - The intro video, the quick tour and the user guide show it.
 
+**More commands in the R console**
+
+- There are now commands for almost everything you do with your work, so you can repeat it, put it in a script, or let an AI agent do it:
+  - change or exclude single values, find outliers, rename, copy and delete experiments, write notes
+  - transform, normalize, remove a baseline, smooth and transpose
+  - add, show and remove graphs of the same data, and remove an analysis
+  - build a figure and export it, export several experiments, save and open projects
+- Type `tessera_help()` in the console for the list. The user guide explains each one.
+- Commands that follow each other in the same code now work on the table that was just made or shown.
+- Tessera asks before a command deletes an experiment or replaces a project file.
+
 ## [1.3.4]
 
 **Statistics**

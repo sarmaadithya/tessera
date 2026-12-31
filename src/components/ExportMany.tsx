@@ -2,10 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Sheet } from '../types';
 import { desktop } from '../engine';
-import { exportRCode, fileProblem, graphFile } from '../export';
-import { allSlots } from '../model/slots';
-import { hasData, planMany, safeForAll, textFiles, type ManyOptions, type PictureFormat } from '../model/exportMany';
-import { statsCsv } from '../model/statsTable';
+import { exportRCode, fileProblem } from '../export';
+import { exportMany } from '../exportMany';
+import { hasData, planMany, safeForAll, type ManyOptions, type PictureFormat } from '../model/exportMany';
 import Tip from './Tip';
 
 const FORMATS: { v: PictureFormat; label: string; title: string }[] = [
@@ -22,8 +21,6 @@ const remembered = (): ManyOptions => {
   } catch { return START; }
 };
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-/** analyses that are still being worked out */
-const waiting = (sheets: Sheet[]) => sheets.some((s) => allSlots(s).some((l) => l.analysis && !l.result && !l.resultError));
 
 type Stage = { at: 'choose' } | { at: 'busy'; done: number; of: number; name: string } | { at: 'done'; dir: string; graphs: number; experiments: number; problems: string[]; stopped: boolean };
 
@@ -49,30 +46,9 @@ export default function ExportMany({ sheets, latest, initial, title, rReady, onC
     try { dir = await d.exportFolder({ name: `${safeForAll(title || 'Tessera')} - export` }); } catch (e) { setErr(`Tessera could not make a folder there: ${fileProblem(e)}.`); return; }
     if (!dir) return;
     stop.current = false;
-    const problems: string[] = []; let graphs = 0, done = 0, experiments = 0;
-    const show = (name: string, of: number) => { if (alive.current) setStage({ at: 'busy', done, of, name }); };
-    // the statistics go into the files, so let R finish first
-    if (rReady) for (let t = 0; t < 600 && !stop.current && waiting(latest().filter((s) => ids.includes(s.id))); t++) { show('Waiting for R to finish the statistics', 0); await new Promise((r) => setTimeout(r, 200)); }
-    const plan = planMany(latest().filter((s) => ids.includes(s.id))), of = plan.reduce((n, e) => n + e.graphs.length, 0);
-    const write = (f: { folder?: string; name: string; content?: string; base64?: string; svg?: string; widthPx?: number; heightPx?: number }) => d.exportFolderWrite!({ dir: dir!, ...f });
-    for (const e of plan) {
-      if (stop.current) break;
-      show(e.sheet.name, of); await new Promise((r) => setTimeout(r, 0)); // let the window show it
-      try { for (const f of textFiles(e, o, title)) await write({ folder: e.folder, ...f }); } catch (x) { problems.push(`${e.sheet.name}, data and R code: ${fileProblem(x)}`); }
-      for (const g of e.graphs) {
-        if (stop.current) break;
-        let good = true;
-        for (const f of o.formats) {
-          try { await write({ folder: e.folder, name: `${g.base}.${f === 'tiff' ? 'tif' : f}`, ...(await graphFile(g.sheet, f, o.dpi)) }); } catch (x) { good = false; problems.push(`${g.base}, ${f.toUpperCase()}: ${fileProblem(x)}`); }
-        }
-        if (good) graphs++; done++; show(e.sheet.name, of);
-      }
-      experiments++;
-    }
-    if (o.stats && !stop.current) try {
-      await write({ name: 'Statistics.csv', content: statsCsv(plan.map((e) => e.sheet), new Map(plan.map((e) => [e.sheet.id, plan.filter((x) => x.sheet.name === e.sheet.name).length > 1 ? e.folder : e.sheet.name]))) });
-    } catch (x) { problems.push(`Statistics.csv: ${fileProblem(x)}`); }
-    if (alive.current) setStage({ at: 'done', dir, graphs, experiments, problems, stopped: stop.current });
+    const r = await exportMany({ get: () => latest().filter((s) => ids.includes(s.id)), options: o, title, rReady, stopped: () => stop.current,
+      write: (f) => d.exportFolderWrite!({ dir: dir!, ...f }), progress: (name, done, of) => { if (alive.current) setStage({ at: 'busy', done, of, name }); } });
+    if (alive.current) setStage({ at: 'done', dir, ...r, stopped: stop.current });
   };
 
   const tick = (label: React.ReactNode, on: boolean, set: (v: boolean) => void, extra: { title?: string; disabled?: boolean } = {}) => <label className="em-tick" title={extra.title}><input type="checkbox" checked={on} disabled={extra.disabled} onChange={(e) => set(e.target.checked)} />{label}</label>;

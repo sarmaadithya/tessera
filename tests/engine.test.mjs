@@ -289,6 +289,10 @@ try {
   check('console: errors are reported', err.error === 'nope' ? 1 : 0, 1);
   const acts = (await ev('tessera_graph(type = "box"); tessera_analyse("anova1", posthoc = "tukey"); tessera_new(data.frame(a = 1:3), "New")')).actions;
   check('console: tessera_*() functions ask the app for changes', acts.map((a) => a.type).join(',') === 'graph,analyse,new' ? 1 : 0, 1);
+  const a2 = (await ev('tessera_new(data.frame(a = 1:3), "New"); tessera_graph(type = "box"); tessera_rename("Newer"); tessera_transform("log10", name = "Logs"); tessera_figure(c("Weights", "Logs")); tessera_set_value(NA, 1, "a"); tessera_exclude(c(1, 2), "a", experiment = "Dose")')).actions;
+  check('console: what the same code makes is meant by the commands after it', JSON.stringify([a2.map((a) => a.type).join(','), a2[1].experiment, a2[4].experiments, a2[5].value, a2[6].rows, a2[6].experiment]) === JSON.stringify(['new,graph,rename,calculate,figure,set_value,exclude', null, ['a', 'Logs'], null, [1, 2], 'b']) ? 1 : 0, 1);
+  const names = (await ev('cat(ls("tessera", pattern = "^tessera_"))')).output.trim().split(' '), help = (await ev('tessera_help()')).output, missing = names.filter((n) => !help.includes(n + '(') && !['tessera_analyze', 'tessera_normalise', 'tessera_help'].includes(n));
+  check(`console: tessera_help() lists every command (${names.length})${missing.length ? ': missing ' + missing.join(', ') : ''}`, missing.length, 0);
   check('console: plots come back as pictures', (await ev('plot(1:10)')).image ? 1 : 0, 1);
   con.stop();
 }

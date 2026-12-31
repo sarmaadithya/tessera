@@ -31,7 +31,7 @@
 - **A second R process** (`engine/console_engine.R`, started by the same bridge with `script: 'console_engine.R'`), so console code can take as long as it likes without holding up analyses. **Stop** and **Restart R** kill and restart only this process.
 - **The workspace is R's global environment**, as in any console. Tessera's own code lives inside a `local()` block and the `tessera_*()` functions are attached on the search path, so `rm(list = ls())` can't break it.
 - **State.** With each command the app sends `state` (from `controlState()` in `src/model/control.ts`): the experiments, their analyses, results and graph settings, and the data of tables that changed since the last command. R rebuilds `d`, `long` and `experiments` only when the data changed.
-- **Actions.** The `tessera_*()` functions don't change anything themselves: they queue actions (`select`, `do`, `graph`, `analyse`, `new`, `set_data`, `export`, `undo`, `redo`) that come back with the command's output. `App.tsx` applies them like any other edit, so they are undoable.
+- **Actions.** The `tessera_*()` functions don't change anything themselves: they queue actions (`select`, `do`, `graph`, `set_value`, `figure`, `export_all` and so on; the list is `ControlAction` in `src/model/control.ts`) that come back with the command's output. `App.tsx` applies them like any other edit, so they are undoable.
 - **Commands:** `console_eval` (also returns `incomplete: true` for unfinished code), `console_complete` (Tab completion through R's own completion code) and `console_vars`.
 
 ## The agent connection

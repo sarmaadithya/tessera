@@ -34,6 +34,9 @@ interface DesktopApi {
   consoleCall?: (cmd: string, args: unknown) => Promise<{ ok: boolean; result?: unknown; error?: string }>;
   consoleRestart?: () => Promise<boolean>;
   writeExport?: (o: { path: string; base64?: string; svg?: string; widthPx?: number; heightPx?: number }) => Promise<{ ok: boolean; error?: string }>;
+  consoleExportFolder?: (o: { parent: string; name: string }) => Promise<{ dir?: string; error?: string }>;
+  consoleSaveProject?: (o: { path: string; content: string; over?: boolean }) => Promise<{ path?: string; exists?: boolean; error?: string }>;
+  consoleOpenProject?: (o: { path: string }) => Promise<{ path?: string; name?: string; base64?: string; error?: string }>;
   agentState?: () => Promise<AgentState>;
   agentSet?: (o: { on: boolean; newToken?: boolean }) => Promise<AgentState>;
   onAgentCall?: (cb: (c: { id: number; tool: string; args: Record<string, unknown> }) => void) => void;

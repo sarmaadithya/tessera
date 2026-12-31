@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { AnalysisRequest, GraphMark, GraphSpec, Project, Sheet, TableData, TableKind, View } from './types';
 import { emptyTable, newSheet, sampleProject, sampleTable, uid } from './model/defaults';
-import { renameSeries, seriesNames } from './model/extract';
+import { cellKey, effectiveData, renameSeries, seriesNames } from './model/extract';
 import { desktop, rCall, rStatus } from './engine';
 import ImportDialog from './components/ImportDialog';
 import { parseProject, serializeProject, copyGraph, openBytes } from './export';
@@ -25,6 +25,12 @@ import { checkGraphPatch, controlState, findSheet, guessKind, tableFromColumns, 
 import { consoleCall, consoleRestart, type AgentState } from './engine';
 import { graphFile } from './export';
 import ExportMany from './components/ExportMany';
+import { exportMany } from './exportMany';
+import { hasData, safeForAll, type PictureFormat } from './model/exportMany';
+import { addView, removeView, renameView, switchView, viewList } from './model/views';
+import { calculate, excludeCells, renameColumn, setCell, type Ref } from './model/commands';
+import { linedUp } from './graph/arrange';
+import { figureFile } from './figureFile';
 import { testTitle } from './components/ResultsView';
 import { shareHTML } from './model/share';
 import { tableFromLinked } from './components/ImportDialog';
@@ -188,8 +194,8 @@ export default function App() {
   }, []);
   // automated tests of the whole app read the project here; nothing else uses it
   useEffect(() => { const t = (window as unknown as { __tesseraTest?: { project?: Project; id?: string } }).__tesseraTest; if (t) { t.project = project; t.id = currentId; } });
-  const undo = () => { const p = past.current.pop(); if (!p) return; future.current.push(project); lastPush.current = 0; setProject(p); setDirty(true); };
-  const redo = () => { const p = future.current.pop(); if (!p) return; past.current.push(project); lastPush.current = 0; setProject(p); setDirty(true); };
+  const undo = () => { const p = past.current.pop(); if (!p) return; future.current.push(latest.current); lastPush.current = 0; setProject(p); setDirty(true); };
+  const redo = () => { const p = future.current.pop(); if (!p) return; past.current.push(latest.current); lastPush.current = 0; setProject(p); setDirty(true); };
 
   useEffect(() => { const f = (e: Event) => notify((e as CustomEvent<string>).detail); window.addEventListener('tessera-notify', f); return () => window.removeEventListener('tessera-notify', f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const toastTimer = useRef<number | undefined>(undefined);
@@ -348,7 +354,7 @@ export default function App() {
     setPane('split');
     setNewOpen(false); setTplOpen(false);
   };
-  const addDerived = (name: string, data: TableData) => {
+  const addDerived = (name: string, data: TableData, sheet: Sheet = project.sheets.find((s) => s.id === currentId) ?? project.sheets[0]) => {
     const s = newSheet(name, data, sheet.graph.yTitle);
     // the same look, without what belongs to the old numbers: axis ranges, dragged brackets, single points and bars, own R picture
     if (data.kind === sheet.data.kind) s.graph = { ...sheet.graph, yMin: null, yMax: null, yTick: null, yBreak: null, xMin: null, xMax: null, xTick: null, y2Min: null, y2Max: null, histBin: null, histStart: null,
@@ -371,10 +377,10 @@ export default function App() {
     go(s.id, 'data');
     notify(`Created “${name}”`);
   };
-  const duplicateSheet = (s: Sheet) => {
+  const duplicateSheet = (s: Sheet, name = `${s.name} (copy)`) => {
     const copy: Sheet = JSON.parse(JSON.stringify(s));
     copy.id = uid();
-    copy.name = `${s.name} (copy)`;
+    copy.name = name;
     commit((p) => ({ ...p, sheets: [...p.sheets, copy] }));
     setCurrentId(copy.id);
   };
@@ -830,6 +836,11 @@ export default function App() {
     throw new Error(`Tessera did not understand “${text}”. Try words like “bar graph”, “SEM”, “log scale”, “one-way ANOVA” or “palette ocean”, as in the command bar (⌘K).`);
   };
 
+  const saveRef = useRef(doSave); saveRef.current = doSave;
+  const fileNameRef = useRef(fileName); fileNameRef.current = fileName;
+  const need = (s: Sheet | null): Sheet => { if (!s) throw new Error('No experiment is open'); return s; };
+  const figureOf = (r: Ref) => { const all = projectRef.current.layouts ?? [], l = typeof r === 'number' ? all[r - 1] : all.find((x) => x.name.toLowerCase() === r.toLowerCase()); if (!l) throw new Error(all.length ? `No figure called “${r}”. The figures are: ${all.map((x) => x.name).join(', ')}` : 'There are no figures yet. Make one with tessera_figure()'); return l; };
+
   const applyActions = async (actions: ControlAction[]): Promise<string[]> => {
     const notes: string[] = [];
     for (const a of actions) {
@@ -885,6 +896,79 @@ export default function App() {
             if (!r.ok) throw new Error(r.error ?? 'Could not save the file');
             break;
           }
+          case 'set_value': { const s = need(target), r = setCell(s, a.column, a.row, a.value); updateSheet(s.id, r.patch); notes.push(r.said); break; }
+          case 'exclude': {
+            const s = need(target), r = excludeCells(s, ([] as Ref[]).concat(a.rows), a.column ?? null, a.on);
+            updateSheet(s.id, r.patch); notes.push(`${r.n} value${r.n === 1 ? '' : 's'} of “${s.name}” ${a.on ? 'left out' : 'brought back'}.`); break;
+          }
+          case 'outliers': {
+            const s = need(target), d = effectiveData(s);
+            if (d.kind !== 'column' || d.summary) throw new Error('Outliers can be found in Groups tables with single values');
+            const r = await rCall<{ groups: { name: string; outliers: number[]; values: number[] }[] }>('outliers', { method: a.method, level: a.level, groups: d.groups.map((name, i) => ({ name, values: d.values[i] ?? [] })) });
+            const found = r.groups.map((g) => ({ name: g.name, at: ([] as number[]).concat(g.outliers), values: ([] as number[]).concat(g.values) }));
+            const keys = found.flatMap((g, i) => g.at.map((q) => cellKey(i, q))), words = found.filter((g) => g.at.length).map((g) => `${g.name}: ${g.values.map((v, i) => `${v} (row ${g.at[i] + 1})`).join(', ')}`).join('; ');
+            if (a.exclude && keys.length) updateSheet(s.id, (q) => ({ excluded: [...new Set([...(q.excluded ?? []), ...keys])] }));
+            notes.push(keys.length ? `Outliers in “${s.name}”: ${words}.${a.exclude ? ' They are now left out.' : ''}` : `No outliers found in “${s.name}”.`); break;
+          }
+          case 'rename': { const s = need(target); updateSheet(s.id, a.column !== null && a.column !== undefined ? renameColumn(s, a.column, a.name) : { name: a.name }); break; }
+          case 'duplicate': { const s = need(target); duplicateSheet(s, a.name ?? undefined); break; }
+          case 'delete': { const s = need(target); await deleteSheets([s.id]); await tick(); if (latest.current.sheets.some((x) => x.id === s.id)) notes.push(`“${s.name}” was not deleted.`); break; }
+          case 'remove_analysis': {
+            const s = need(target), slots = allSlots(s).filter((l) => l.analysis), l = slots[a.which - 1];
+            if (!l) throw new Error(slots.length ? `“${s.name}” has ${slots.length} analys${slots.length === 1 ? 'is' : 'es'}: ${slots.map((x, i) => `${i + 1}. ${x.result?.test_label ?? testTitle(x.analysis!.test)}`).join('; ')}` : `“${s.name}” has no analysis`);
+            updateSheet(s.id, l.id === MAIN ? { analysis: null, result: null, resultError: null } : (q) => patchSlot(q, l.id, { analysis: null })); break;
+          }
+          case 'add_graph': {
+            const s = need(target); updateSheet(s.id, (q) => { const v = addView(q); return a.name ? { ...v, ...renameView({ ...q, ...v } as Sheet, a.name) } : v; }); go(s.id, 'graph'); await tick();
+            if (a.look) doInWords(findSheet(projectRef.current, s.id, s.id)!, a.look); break;
+          }
+          case 'show_graph': case 'remove_graph': {
+            const s = need(target), vs = viewList(s), i = typeof a.graph === 'number' ? a.graph - 1 : vs.findIndex((v) => v.name.toLowerCase() === String(a.graph).toLowerCase());
+            if (!vs[i]) throw new Error(`No graph called “${a.graph}”. The graphs of “${s.name}” are: ${vs.map((v) => v.name).join(', ')}`);
+            if (a.type === 'remove_graph' && vs.length < 2) throw new Error('A table always keeps one graph');
+            const back = Math.min(s.viewIndex ?? 0, vs.length - 1);
+            updateSheet(s.id, (q) => { const at = { ...q, ...switchView(q, i) } as Sheet; if (a.type === 'show_graph') return switchView(q, i); const left = { ...at, ...removeView(at) } as Sheet, keep = back === i ? left.viewIndex! : back > i ? back - 1 : back; return { ...removeView(at), ...switchView(left, keep) }; }); go(s.id, 'graph'); break;
+          }
+          case 'calculate': { const s = need(target), r = calculate(s, a); addDerived(a.name || r.name, r.data, s); break; }
+          case 'notes': { const s = need(target); updateSheet(s.id, (q) => ({ notes: a.add && q.notes?.trim() ? `${q.notes}\n${a.text}` : a.text })); break; }
+          case 'figure': {
+            const list = ([] as string[]).concat(a.experiments).map((r) => { const s = findSheet(p, r, cur); if (!s) throw new Error(`No experiment called “${r}”`); return s; }), all = p.layouts ?? [];
+            const old = a.add_to !== null && a.add_to !== undefined ? figureOf(a.add_to) : null, base = old ?? { ...newLayout(a.name || `Figure ${all.length + 1}`), ...(a.width ? { widthMm: a.width } : {}), ...(a.height ? { heightMm: a.height } : {}) };
+            let fig = { ...base, items: [...base.items, ...list.map((s) => newItem('graph', 6, 6, { sheetId: s.id, w: 80 }))] };
+            const g = linedUp(fig, p.sheets, Math.max(1, Math.round(a.columns || 2))); fig = { ...fig, items: g.items, ...(!a.height && (!old || g.bottom > fig.heightMm) ? { heightMm: Math.ceil(g.bottom) } : {}) };
+            commit((q) => ({ ...q, layouts: old ? (q.layouts ?? []).map((l) => (l.id === old.id ? fig : l)) : [...(q.layouts ?? []), fig] }));
+            setLayoutId(fig.id); setView('layout'); setScreen('project'); notes.push(`“${fig.name}” now has ${fig.items.filter((i) => i.type === 'graph').length} graphs, ${fig.widthMm} × ${fig.heightMm} mm.`); break;
+          }
+          case 'export_figure': {
+            const l = figureOf(a.figure), r = await desktop()?.writeExport?.({ path: a.file, ...(await figureFile(l, p.sheets, a.format, a.dpi ?? 300)) });
+            if (!r) throw new Error('Saving files from the console needs the desktop app');
+            if (!r.ok) throw new Error(r.error ?? 'Could not save the file');
+            break;
+          }
+          case 'export_all': {
+            const d = desktop(), ids = a.experiments ? ([] as string[]).concat(a.experiments).map((r) => { const s = findSheet(p, r, cur); if (!s) throw new Error(`No experiment called “${r}”`); return s.id; }) : null;
+            if (!d?.consoleExportFolder || !d.exportFolderWrite) throw new Error('Saving files from the console needs the desktop app');
+            const title = fileNameRef.current.replace(/\.[^.]+$/, ''), get = () => latest.current.sheets.filter((s) => (ids ? ids.includes(s.id) : hasData(s)));
+            if (!get().length) throw new Error('There is nothing to export yet');
+            const m = await d.consoleExportFolder({ parent: a.folder, name: `${safeForAll(title || 'Tessera')} - export` }); if (!m.dir) throw new Error(m.error ?? 'Could not make a folder there');
+            const r = await exportMany({ get, title, rReady: !!rInfo?.ready, write: (f) => d.exportFolderWrite!({ dir: m.dir!, ...f }), options: { formats: ([] as string[]).concat(a.formats) as PictureFormat[], dpi: a.dpi, data: a.data, rcode: a.r_code, stats: a.statistics } });
+            notes.push(`${r.experiments} experiment${r.experiments === 1 ? '' : 's'} saved in ${m.dir}`, ...r.problems.map((x) => `Error: not saved: ${x}`)); break;
+          }
+          case 'save': {
+            if (!a.file) { if (!await saveRef.current()) notes.push('The project was not saved.'); else notes.push('Project saved.'); break; }
+            const d = desktop(); if (!d?.consoleSaveProject) throw new Error('Saving files from the console needs the desktop app');
+            const content = serializeProject({ ...p, palettes: usedPalettes(p) }), name = a.file.split(/[\\/]/).pop()!;
+            let r = await d.consoleSaveProject({ path: a.file, content });
+            if (r.exists) { if (await ask({ title: `Replace “${name}”?`, text: 'There is already a file with this name in that folder.', buttons: [{ id: 'yes', label: 'Replace', danger: true }] }) !== 'yes') { notes.push('The project was not saved.'); break; } r = await d.consoleSaveProject({ path: a.file, content, over: true }); }
+            if (!r.path) throw new Error(r.error ?? 'Could not save the project');
+            setFilePath(r.path); setFileName(name); if (latest.current === p) setDirty(false); notes.push(`Project saved as ${r.path}`); break;
+          }
+          case 'open': {
+            const d = desktop(); if (!d?.consoleOpenProject) throw new Error('Opening files from the console needs the desktop app');
+            const r = await d.consoleOpenProject({ path: a.file }); if (!r.base64) throw new Error(r.error ?? 'Could not open the project');
+            await openRef.current(openBytes(r.name!, Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0))).project, r.name!, r.path); break;
+          }
+          default: throw new Error(`Tessera does not know “${(a as { type: string }).type}”`);
         }
       } catch (e) { notes.push(`Error: ${(e as Error).message}`); }
     }

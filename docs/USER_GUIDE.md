@@ -673,22 +673,52 @@ They are updated whenever the data changes or you show another experiment. Your 
 
 Functions that change Tessera itself (each one shows up straight away, and ⌘Z undoes it):
 
-| Function | What it does |
+| Look things up | |
 |---|---|
-| `tessera_help()` | lists all of these |
+| `tessera_help()` | lists all commands |
 | `tessera_experiments()` | the experiments, their tables and analyses |
 | `tessera_data("name")` | one experiment's data (`long = TRUE` for long form) |
 | `tessera_results()` | the results of the analyses on screen, as a list you can work with |
+
+| Graphs and analyses | |
+|---|---|
 | `tessera_do("box plot, SEM")` | anything you could type in the command bar |
 | `tessera_graph(type = "bar", yLog = TRUE)` | change graph settings by name; `tessera_graph()` lists them all |
+| `tessera_add_graph("box plot")` | another graph of the same data; `tessera_show_graph("Graph 1")` and `tessera_remove_graph("Graph 2")` show or remove one |
 | `tessera_analyse("anova1", posthoc = "dunnett", control = "Vehicle")` | choose the main analysis (`add = TRUE` adds another) |
+| `tessera_remove_analysis(2)` | remove the second analysis |
+
+| Experiments and data | |
+|---|---|
 | `tessera_new(df, "Simulated", type = "column")` | a new experiment from a data frame |
-| `tessera_set_data(df)` | replace the data on screen |
 | `tessera_select("name")` | show another experiment |
-| `tessera_export("~/Desktop/figure.pdf")` | save the graph as PDF, SVG, PNG or TIFF |
+| `tessera_rename("Body weight")` | a new name; `tessera_rename("KO", column = "Knockout")` renames a group |
+| `tessera_duplicate()`, `tessera_delete()` | copy or delete an experiment; Tessera asks before it deletes |
+| `tessera_set_data(df)` | replace the data on screen |
+| `tessera_set_value(4.2, row = 3, column = "Control")` | change one value; `NA` empties the cell |
+| `tessera_exclude(3, "Control")` | leave a value out of the graph and the analyses; `tessera_include(3, "Control")` brings it back. Without a column, the whole row. |
+| `tessera_outliers()` | find outliers with ROUT (or `method = "grubbs"`); `exclude = TRUE` leaves them out |
+| `tessera_notes("Batch 2", add = TRUE)` | write in the notes of the experiment |
+
+| Calculations (each makes a new table) | |
+|---|---|
+| `tessera_transform("log10")` | also `ln`, `log2`, `sqrt`, `reciprocal`, `square`, `zscore`, `times` and `plus` (with `k = 2`), or a formula such as `"Y * 100 / K"` |
+| `tessera_normalize("0-100")` | also `"first"` and `"fraction"` |
+| `tessera_baseline(result = "percent")` | against the first value, the first rows (`rows = 3`) or a group (`column = "Control"`) |
+| `tessera_curve("smooth")` | also `"derivative"` and `"integral"`, for tables with X values |
+| `tessera_transpose()` | swap rows and columns |
+
+| Figures, exports and the project | |
+|---|---|
+| `tessera_figure(c("Weights", "Survival"), columns = 2)` | put graphs together in a figure with their axes lined up; `add_to = "Figure 1"` adds to one you have |
+| `tessera_export("~/Desktop/graph.pdf")` | save the graph as PDF, SVG, PNG or TIFF, or a figure with `figure = "Figure 1"` |
+| `tessera_export_all("~/Desktop")` | save [several experiments](#103-exporting-several-experiments-at-once) at once; choose with `experiments = `, `formats = c("pdf", "png")`, `r_code`, `data` and `statistics` |
+| `tessera_save()`, `tessera_open("project.tessera")` | save or open a project |
 | `tessera_undo()`, `tessera_redo()` | undo or redo |
 
-Every function takes `experiment = "name"` to work on an experiment that isn't on screen. Changes are made when your code has finished running. Analyses use the same names as everywhere else in Tessera, for example `unpaired_t`, `welch_t`, `paired_t`, `mann_whitney`, `wilcoxon`, `anova1`, `kruskal`, `rm_anova`, `friedman`, `anova2`, `one_sample` (with `mu = 0`), `normality`, `chisq`, `fisher` and `survival`.
+Rows and columns are those of the data frame `d`: use their numbers or their names.
+
+Most functions take `experiment = "name"` to work on an experiment that isn't on screen. Changes are made when your code has finished running. Analyses use the same names as everywhere else in Tessera, for example `unpaired_t`, `welch_t`, `paired_t`, `mann_whitney`, `wilcoxon`, `anova1`, `kruskal`, `rm_anova`, `friedman`, `anova2`, `one_sample` (with `mu = 0`), `normality`, `chisq`, `fisher` and `survival`.
 
 The console runs in an R of its own, so long code never holds up the analyses. **Stop** (while code is running) or **Restart R** start that R again; your experiments are not touched.
 

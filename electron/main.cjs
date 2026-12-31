@@ -195,15 +195,18 @@ ipcMain.handle('file:write-beside', (_e, { basePath, folder, files }) => {
 // Export of several experiments: the user chooses a place once, and Tessera makes a new folder there. Files go into that folder only.
 const exportFolders = new Set();
 const plainName = (n) => String(n ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^\.+/, '').replace(/[. ]+$/, '').slice(0, 120) || 'file';
-ipcMain.handle('export:folder', async (_e, { name }) => {
-  const r = saveDir ? { canceled: false, filePaths: [saveDir] } : await dialog.showOpenDialog(win, { title: 'Choose where to save the exported folder', buttonLabel: 'Export Here', properties: ['openDirectory', 'createDirectory'] });
-  if (r.canceled || !r.filePaths?.[0]) return null;
-  const base = path.join(r.filePaths[0], plainName(name));
+function newExportFolder(parent, name) {
+  const base = path.join(parent, plainName(name));
   for (let k = 1; k < 1000; k++) { // never into a folder that is already there
     const dir = k === 1 ? base : `${base} ${k}`;
     try { fs.mkdirSync(dir); exportFolders.add(dir); return dir; } catch (e) { if (e.code !== 'EEXIST') throw e; }
   }
   return null;
+}
+ipcMain.handle('export:folder', async (_e, { name }) => {
+  const r = saveDir ? { canceled: false, filePaths: [saveDir] } : await dialog.showOpenDialog(win, { title: 'Choose where to save the exported folder', buttonLabel: 'Export Here', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths?.[0]) return null;
+  return newExportFolder(r.filePaths[0], name);
 });
 ipcMain.handle('export:folder-write', async (_e, { dir, folder, name, content, base64, svg, widthPx, heightPx }) => {
   if (!exportFolders.has(dir)) throw new Error('not an export folder');
@@ -515,6 +518,23 @@ ipcMain.handle('console:write-export', async (_e, { path: p, base64, svg, widthP
     fs.writeFileSync(p, /\.pdf$/i.test(p) ? await svgToPdf(svg, widthPx, heightPx) : Buffer.from(base64 || '', 'base64'));
     return { ok: true };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
+});
+
+// tessera_export_all(), tessera_save() and tessera_open(): full paths given in the console
+ipcMain.handle('console:export-folder', (_e, { parent, name }) => {
+  if (typeof parent !== 'string' || !path.isAbsolute(parent) || !fs.existsSync(parent) || !fs.statSync(parent).isDirectory()) return { error: `The folder ${parent} does not exist` };
+  try { const dir = newExportFolder(parent, name); return dir ? { dir } : { error: 'Tessera could not make a folder there' }; } catch (e) { return { error: String(e.message || e) }; }
+});
+ipcMain.handle('console:save-project', (_e, { path: p, content, over }) => {
+  if (typeof p !== 'string' || !path.isAbsolute(p) || !/\.tessera$/i.test(p)) return { error: 'Give a full path ending in .tessera' };
+  if (!fs.existsSync(path.dirname(p))) return { error: `The folder ${path.dirname(p)} does not exist` };
+  if (!over && fs.existsSync(p)) return { exists: true };
+  try { safeWrite(p, content); addRecent(p); projectPaths.add(p); return { path: p }; } catch (e) { return { error: String(e.message || e) }; }
+});
+ipcMain.handle('console:open-project', (_e, { path: p }) => {
+  if (typeof p !== 'string' || !path.isAbsolute(p) || !/\.tessera$/i.test(p)) return { error: 'Give a full path ending in .tessera' };
+  if (!fs.existsSync(p)) return { error: `There is no file ${p}` };
+  try { const base64 = fs.readFileSync(p).toString('base64'); addRecent(p); projectPaths.add(p); return { path: p, name: path.basename(p), base64 }; } catch (e) { return { error: String(e.message || e) }; }
 });
 
 // ---------------------------------------------------------------- agent connection (optional, off by default)

@@ -5,6 +5,7 @@ import type { AnalysisRequest, Cell, GraphSpec, Project, Sheet, TableData, Table
 import { effectiveData } from './extract';
 import { tableForR } from '../components/Tools';
 import { allSlots } from './slots';
+import type { Calc, Ref } from './commands';
 import { testTitle } from '../components/ResultsView';
 import { emptyTable } from './defaults';
 
@@ -18,6 +19,21 @@ export type ControlAction =
   | { type: 'new'; name: string; table?: string | null; columns: RColumn[] }
   | { type: 'set_data'; experiment?: string | null; columns: RColumn[] }
   | { type: 'export'; experiment?: string | null; file: string; format: string; dpi?: number }
+  | { type: 'set_value'; experiment?: string | null; column: Ref; row: Ref; value: number | null }
+  | { type: 'exclude'; experiment?: string | null; rows: Ref[] | Ref; column?: Ref | null; on: boolean }
+  | { type: 'outliers'; experiment?: string | null; method: 'rout' | 'grubbs'; level: number; exclude: boolean }
+  | { type: 'rename'; experiment?: string | null; name: string; column?: Ref | null }
+  | { type: 'duplicate'; experiment?: string | null; name?: string | null }
+  | { type: 'delete'; experiment?: string | null }
+  | { type: 'remove_analysis'; experiment?: string | null; which: number }
+  | { type: 'add_graph'; experiment?: string | null; look?: string | null; name?: string | null }
+  | { type: 'show_graph' | 'remove_graph'; experiment?: string | null; graph: Ref }
+  | ({ type: 'calculate'; experiment?: string | null; name?: string | null } & Calc)
+  | { type: 'figure'; experiments: string[] | string; name?: string | null; columns: number; width?: number | null; height?: number | null; add_to?: Ref | null }
+  | { type: 'export_figure'; figure: Ref; file: string; format: string; dpi?: number }
+  | { type: 'export_all'; experiments?: string[] | string | null; folder: string; formats: string[] | string; data: boolean; r_code: boolean; statistics: boolean; dpi: number }
+  | { type: 'notes'; experiment?: string | null; text: string; add: boolean }
+  | { type: 'save'; file?: string | null } | { type: 'open'; file: string }
   | { type: 'undo' } | { type: 'redo' };
 
 const kindNames: Record<string, TableKind> = {
@@ -66,6 +82,7 @@ export function controlState(project: Project, currentId: string, sentKeys?: Map
         id: s.id, name: s.name, kind: s.data.kind, table: kindTitle[s.data.kind],
         analyses: slots.map((x) => x.result?.test_label ?? testTitle(x.analysis!.test)),
         results: slots.map((x) => ({ label: x.result?.test_label ?? testTitle(x.analysis!.test), analysis: x.analysis, result: x.result ? slim(x.result) : null, error: x.resultError })),
+        notes: s.notes ?? '',
         graph: slim({ ...s.graph, rPlot: undefined, beforeJournal: undefined }),
         ...(t ? { columns: t.columns, long: t.long ?? null } : {})
       };

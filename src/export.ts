@@ -41,7 +41,7 @@ export function withDpi(png: Uint8Array, dpi: number): Uint8Array {
   return out;
 }
 
-async function pngBlob(canvas: HTMLCanvasElement, dpi: number): Promise<Blob> {
+export async function pngBlob(canvas: HTMLCanvasElement, dpi: number): Promise<Blob> {
   const b: Blob | null = await new Promise((res) => canvas.toBlob(res, 'image/png'));
   if (!b) throw new Error(`The picture would be ${canvas.width} × ${canvas.height} pixels, which is too large. Make it smaller, or save it as PDF.`);
   return new Blob([withDpi(new Uint8Array(await b.arrayBuffer()), dpi) as unknown as BlobPart], { type: 'image/png' });
