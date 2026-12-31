@@ -1,6 +1,6 @@
 # Privacy
 
-Tessera is private by design. Your data stays on your computer.
+Tessera is private by design. We collect nothing, and your data stays on your computer, unless you connect an AI agent yourself.
 
 **No data collection.** Tessera has no accounts, no analytics, no telemetry and no crash reporting. It doesn't record what you do in the app, and it never uploads your tables, graphs, figures, notes or files.
 
@@ -10,7 +10,8 @@ Tessera is private by design. Your data stays on your computer.
 
 - Tessera opens a connection that only programs on your own computer can reach (address 127.0.0.1), and only with a secret key that Tessera makes for you. Web pages cannot use it.
 - An agent you connect can read your experiments, data and results, run R code in the console (which, like any R, can read and write files on your computer), and change graphs and analyses. Everything it does is shown in the console, and you can undo its changes.
-- Whatever the agent reads is sent to the company that runs the agent, under that company's terms. Tessera itself still sends nothing. Only connect an agent you would trust with your data.
+- With a service such as Claude or ChatGPT, whatever the agent reads is sent to the company that runs it, under that company's terms. Tessera itself still sends nothing. Only connect an agent you would trust with your data.
+- An agent that runs entirely on your own computer, with a local AI model, can keep your data there. Check this with the maker of the agent: Tessera cannot see or control what an agent does with what it reads.
 
 The R console itself is part of Tessera and runs on your computer; what you type there goes nowhere.
 

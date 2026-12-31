@@ -827,7 +827,7 @@ After an update, **What’s new** opens once. To read it again, choose **Help**,
 
 ![Dark mode](images/dark-mode.png)
 
-**Privacy.** Everything happens on your computer. Tessera has no built-in AI, no accounts and no tracking. The only network request is the check for updates, which you can switch off. See [PRIVACY.md](../PRIVACY.md).
+**Privacy.** We collect nothing, and everything Tessera does happens on your computer. It has no built-in AI, no accounts and no tracking. If you connect an AI agent, what that agent reads goes to the company that runs it (see [section 14](#14-connecting-an-ai-agent-optional)). The only network request is the check for updates, which you can switch off. See [PRIVACY.md](../PRIVACY.md).
 
 ## 18. When something doesn't work
 

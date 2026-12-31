@@ -13,7 +13,7 @@ Tessera is a free desktop app for Mac, Windows and Linux, made for scientists wh
 - **An R console built in.** Type R code with your experiments ready as data frames, and control Tessera itself from R.
 - **Works with your AI agent, if you want.** Tessera has no AI of its own, but you can let an assistant you already use, such as Claude Desktop or the ChatGPT desktop app, work in Tessera. It is off until you switch it on.
 - **Nothing to install.** R and every package Tessera uses ship inside the app.
-- **Private.** Your data never leaves your computer. No built-in AI, no accounts, no tracking ([more below](#privacy)).
+- **We collect nothing.** Tessera works on your computer and never sends your data anywhere. No built-in AI, no accounts, no tracking. If you choose to connect an AI agent, what it reads goes to the company that runs it ([more below](#privacy)).
 
 Tessera is made by Adithya Sarma, with [Claude](https://claude.com) (Anthropic’s AI model) as a contributor to the code, tests and documentation.
 
@@ -92,9 +92,9 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 
 Tessera is private by design.
 
-- **Your data stays on your computer.** Tables, graphs, figures and notes are never uploaded anywhere.
+- **Your data stays on your computer**, unless you connect an AI agent yourself. Tessera never uploads your tables, graphs, figures or notes.
 - **No built-in AI.** Tessera doesn't use AI or machine learning, and it doesn't send anything to an AI service. The statistics are computed by R inside the app, and the command bar works with written rules that run locally.
-- **Agents only if you choose.** The optional agent connection is off until you switch it on. If you connect an AI assistant, what it reads, including your data, goes to the company that runs that assistant, so only connect one you trust with your data.
+- **Agents only if you choose.** The optional agent connection is off until you switch it on. If you connect an AI assistant, what it reads, including your data, goes to the company that runs that assistant, so only connect one you trust with your data. An agent that runs entirely on your own computer can keep your data there.
 - **No data collection.** No accounts, no analytics, no telemetry, no crash reporting.
 - **Works offline.** The only network request is the optional daily check for a new version on GitHub, which sends nothing about you or your data.
 
