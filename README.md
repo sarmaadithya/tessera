@@ -21,7 +21,7 @@ Tessera is made by Adithya Sarma, with [Claude](https://claude.com) (Anthropicâ€
 
 ## See it in action
 
-https://github.com/user-attachments/assets/ba5a6b23-968a-4712-a533-072143e9aee7
+https://github.com/user-attachments/assets/c054df2c-9c0b-44ed-b4fc-4936b3d21eeb
 
 The intro video (under three minutes) shows pasting data from Excel, going to the statistics and choosing a test, formatting the graph, styling the significance brackets, the command bar, several graphs of the same data, exporting with the data and R code, exporting several experiments at once, building a figure, reading the full analysis, and the R console with an AI agent connected. The same video is in the app under **Help**, and you can [download it](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4).
 
