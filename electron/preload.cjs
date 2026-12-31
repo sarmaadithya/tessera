@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('tessera', {
   recentOpen: (p) => ipcRenderer.invoke('recent:open', p),
   recentRemove: (p) => ipcRenderer.invoke('recent:remove', p),
   setTheme: (t) => ipcRenderer.invoke('theme:set', t),
+  windowButtons: (dark) => ipcRenderer.invoke('window:buttons', dark),
+  windowMenu: (at) => ipcRenderer.invoke('window:menu', at),
   linkPick: () => ipcRenderer.invoke('link:pick'),
   linkRead: (p) => ipcRenderer.invoke('link:read', p),
   linkWatch: (p) => ipcRenderer.invoke('link:watch', p),

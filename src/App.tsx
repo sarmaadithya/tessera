@@ -81,6 +81,12 @@ export const kindInfo: { kind: TableKind; icon: string; title: string }[] = [
   { kind: 'nested', icon: '⁂', title: 'Samples per animal' }
 ];
 
+/** The table and the graph together: as the user last chose, and otherwise beside each other in a wide window and below each other in a narrow one. */
+function usualPane(): 'split' | 'stack' {
+  try { const v = localStorage.getItem('tessera.pane'); if (v === 'split') return 'split'; if (v === 'stack' && localStorage.getItem('tessera.paneChosen')) return 'stack'; } catch { /* no storage */ }
+  return window.innerWidth >= 1800 ? 'split' : 'stack';
+}
+
 export default function App() {
   const [project, setProject] = useState<Project>(blankProject);
   const [currentId, setCurrentId] = useState(project.sheets[0].id);
@@ -102,16 +108,9 @@ export default function App() {
   const [recovery, setRecovery] = useState<{ time: string; project: Project } | null>(null);
   const [screen, setScreen] = useState<'home' | 'project'>('home');
   // the graph below the table is the default (easiest to follow); side by side is one click away and remembered
-  const [pane, setPaneRaw] = useState<'split' | 'stack' | 'data' | 'graph'>(() => { try { return localStorage.getItem('tessera.pane') === 'split' ? 'split' : 'stack'; } catch { return 'stack'; } });
-  // "split" means data and graph together: beside each other, or the graph below the table if the user chose that
-  const setPane = (p: 'split' | 'stack' | 'data' | 'graph') => setPaneRaw((cur) => {
-    let next = p;
-    if (p === 'split') { try { next = localStorage.getItem('tessera.pane') === 'split' ? 'split' : 'stack'; } catch { next = 'stack'; } }
-    if (p === 'split' && cur === 'stack') next = 'stack';
-    if (next === 'split' || next === 'stack') { try { localStorage.setItem('tessera.pane', next); } catch { /* ignore */ } }
-    return next;
-  });
-  const setPaneExact = (p: 'split' | 'stack') => { try { localStorage.setItem('tessera.pane', p); } catch { /* ignore */ } setPaneRaw(p); };
+  const [pane, setPaneRaw] = useState<'split' | 'stack' | 'data' | 'graph'>(usualPane);
+  const setPane = (p: 'split' | 'data' | 'graph') => setPaneRaw(p === 'split' ? usualPane() : p); // 'split' here: the table and the graph together, in the usual arrangement
+  const setPaneExact = (p: 'split' | 'stack') => { try { localStorage.setItem('tessera.pane', p); localStorage.setItem('tessera.paneChosen', '1'); } catch { /* ignore */ } setPaneRaw(p); };
   const [cardOpen, setCardOpen] = useState<string | null>(null);
   const [sidebar, setSidebar] = useState(true);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -154,6 +153,7 @@ export default function App() {
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      void (desktop() as any)?.windowButtons?.(dark); // Windows: the colour of the window buttons in the toolbar
     };
     apply();
     try { localStorage.setItem('tessera.theme', theme); } catch { /* ignore */ }
@@ -451,10 +451,17 @@ export default function App() {
   };
   // resizable areas
   const [sideW, setSideW, resetSideW] = useStoredSize('tessera.sidebarW', 250, 150, 520);
-  const [dataW, setDataW, resetDataW] = useStoredSize('tessera.dataW', 420, 220, 1400);
+  const [dataWSet, setDataW, resetDataW] = useStoredSize('tessera.dataW', 420, 220, 1400);
+  const dataW = dataWSet === 420 && window.innerWidth >= 1800 ? 520 : dataWSet; // 420 is the usual width
   const roomForData = () => (document.querySelector('.exp-body')?.clientWidth ?? 1400) - 360; // the graph always keeps a place beside the table
-  const [dataH, setDataH, resetDataH] = useStoredSize('tessera.dataH', 300, 140, 1200);
-  const [graphH, setGraphH, resetGraphH] = useStoredSize('tessera.graphH', 560, 220, 1600);
+  const [dataHSet, setDataH, resetDataH] = useStoredSize('tessera.dataH', 300, 140, 1200);
+  const [graphHSet, setGraphH, resetGraphH] = useStoredSize('tessera.graphH', 560, 220, 1600);
+  // until the user drags the dividers, the table and the graph share the height of a large window (300 and 560 are the usual sizes)
+  const [winH, setWinH] = useState(() => window.innerHeight);
+  useEffect(() => { const f = () => setWinH(window.innerHeight); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+  const large = winH >= 880;
+  const dataH = dataHSet === 300 && large ? Math.round(winH * 0.24) : dataHSet;
+  const graphH = graphHSet === 560 && large ? Math.max(560, Math.min(1100, Math.round(pane === 'stack' ? winH - dataH - 162 : winH * 0.7))) : graphHSet;
   const addSheetToFigure = (which: string | string[], layoutId?: string, open = true) => {
     const list = ([] as string[]).concat(which).map((id) => project.sheets.find((x) => x.id === id)).filter((x): x is Sheet => !!x);
     if (!list.length) return;
@@ -693,7 +700,18 @@ export default function App() {
   }, []);
 
   const icon = (s: Sheet) => kindInfo.find((k) => k.kind === s.data.kind)?.icon ?? '▥';
-  const isMac = desktop()?.platform === 'darwin';
+  const isMac = desktop()?.platform === 'darwin', isWin = desktop()?.platform === 'win32';
+  useEffect(() => {
+    if (desktop()?.platform !== 'win32') return;
+    let alone = false; // Alt pressed and let go, with nothing else in between: opens the menus, as in other Windows programs
+    const down = (e: KeyboardEvent) => { alone = e.key === 'Alt' && !e.ctrlKey && !e.shiftKey && !e.metaKey && !e.repeat; if (alone) e.preventDefault(); };
+    const up = (e: KeyboardEvent) => { if (e.key === 'Alt' && alone) { alone = false; e.preventDefault(); document.querySelector<HTMLElement>('.tb-menu')?.click(); } };
+    const off = () => { alone = false; };
+    window.addEventListener('keydown', down, true); window.addEventListener('keyup', up, true); window.addEventListener('mousedown', off, true); window.addEventListener('blur', off);
+    return () => { window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true); window.removeEventListener('mousedown', off, true); window.removeEventListener('blur', off); };
+  }, []);
+  // Windows: the toolbar is the title bar, and the menus open from this button or with Alt
+  const menuButton = isWin && <button className="tb-icon tb-menu" aria-label="Menu" title="Menu (Alt)" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); void (desktop() as any)?.windowMenu?.({ x: b.left, y: b.bottom + 4 }); }}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" /></svg></button>;
   const nAnalyses = (s: Sheet) => allSlots(s).filter((l) => l.analysis).length;
   const anyRunning = Object.values(running).some(Boolean);
 
@@ -998,10 +1016,10 @@ export default function App() {
 
   return (
     <CodeModeContext.Provider value={codeMode}>
-    <div className={`app${isMac ? ' mac' : ''}${sidebar ? '' : ' no-sidebar'}${codeMode.on ? ' code-mode' : ''}`}>
+    <div className={`app${isMac ? ' mac' : isWin ? ' win' : ''}${sidebar ? '' : ' no-sidebar'}${codeMode.on ? ' code-mode' : ''}`}>
       {screen === 'home' ? (
         <>
-          <div className="home-drag" />
+          <div className="home-drag" />{menuButton}
           <Home onAcknowledgements={() => setAckOpen(true)} onVideo={() => setVideoOpen('intro')} onTemplate={(s) => startTemplate(s, true)} onBlank={() => { freshNext.current = true; setNewOpen(true); }}
             onImport={() => { freshNext.current = true; setImportOpen(true); }} onOpen={doOpen} onOpenRecent={openRecent} onDropFile={(f) => void openDropped(f, true)}
             onExample={async () => { if (!await mayLeave('Open the example project')) return; past.current = []; future.current = []; lastRun.current = {}; const p = blankProject(); setProject(p); setCurrentId(p.sheets[0].id); setFilePath(null); setFileName('Example.tessera'); setDirty(false); setScreen('project'); }}
@@ -1011,6 +1029,7 @@ export default function App() {
       ) : (
         <>
           <header className="toolbar">
+            {menuButton}
             <button className="tb-icon" onClick={() => setSidebar((v) => !v)} title="Show or hide the sidebar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="2" y="3" width="12" height="10" rx="2" /><path d="M6 3v10" /></svg></button>
             <button className="tb-icon" onClick={() => setScreen('home')} title="Home (⇧⌘H)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"><path d="M2.5 7.5L8 3l5.5 4.5V13h-3.5V9.5h-4V13H2.5z" /></svg></button>
             <div className="tb-title"><span className="logo">{logo}</span><div><div className="app-name">{fileName.replace(/\.tessera$/, '')}</div><div className="file">{dirty ? 'Edited' : !filePath && fileName === 'Untitled.tessera' ? 'Not saved yet' : 'Saved'}{anyRunning ? ', running R…' : ''}</div></div></div>

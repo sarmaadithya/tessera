@@ -38,6 +38,10 @@ function savedBounds() {
   } catch { /* first start */ }
   return null;
 }
+/** The corner with Windows' window buttons: see-through, so the toolbar shows behind them. */
+const titleButtons = (dark) => ({ color: '#00000000', symbolColor: dark ? '#e8e8ee' : '#33343c', height: 40 });
+ipcMain.handle('window:buttons', (_e, dark) => { try { if (process.platform === 'win32') win?.setTitleBarOverlay(titleButtons(!!dark)); } catch { /* older Windows */ } });
+ipcMain.handle('window:menu', (_e, at) => { const z = win?.webContents.getZoomFactor() ?? 1; Menu.getApplicationMenu()?.popup({ window: win, x: Math.round((at?.x ?? 8) * z), y: Math.round((at?.y ?? 48) * z) }); });
 function createWindow() {
   const sb = smokeOut ? null : savedBounds();
   win = new BrowserWindow({
@@ -49,7 +53,11 @@ function createWindow() {
     // background is the system's translucent material, which shows through the sidebar and toolbar
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 }, vibrancy: 'sidebar', visualEffectState: 'followWindow', backgroundColor: '#00000000', transparent: false }
-      : { backgroundColor: '#f3f4f7' }),
+      : process.platform === 'win32'
+        // Windows, the same idea: the toolbar is the title bar, with Windows' own minimise, maximise and close buttons in its corner.
+        // The menus open from the menu button (or Alt), and all their shortcuts keep working.
+        ? { titleBarStyle: 'hidden', titleBarOverlay: titleButtons(nativeTheme.shouldUseDarkColors), backgroundColor: '#f3f4f7' }
+        : { backgroundColor: '#f3f4f7' }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

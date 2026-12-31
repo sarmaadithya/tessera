@@ -67,6 +67,7 @@ jobs:
           - { name: choose, run: "choose-test" }
           - { name: real, run: "win-real" }
           - { name: speed, run: "speed" }
+          - { name: window, run: "win-window" }
           - { name: looks, run: "looks" }
           - { name: files-tables, run: "files;tables" }
           - { name: figures, run: "figures" }

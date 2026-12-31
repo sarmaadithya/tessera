@@ -43,6 +43,9 @@ function fitZoom(c: HTMLElement, sz: { width: number; height: number }) {
   return Math.min((c.clientWidth - 120) / sz.width, (c.clientHeight - 120) / sz.height);
 }
 
+/** the largest a graph is drawn on the screen by itself (100% is its printed size) */
+const MAX_FIT = 1.8;
+
 export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, notify, onAnalyze, inspectorSignal = 0, gallerySignal = 0, textSignal = 0 }: Props) {
   const codeMode = useCodeMode();
   const [codePanel, setCodePanel] = useState(false);
@@ -55,7 +58,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
     let sz = { width: 400, height: 300 };
     try { sz = graphSize(sheet); } catch { /* keep default */ }
     const z = fitZoom(c, sz);
-    setZoom(Math.max(0.3, Math.min(1.6, Math.floor(z * 20) / 20)));
+    setZoom(Math.max(0.3, Math.min(MAX_FIT, Math.floor(z * 20) / 20)));
   };
   const [editing, setEditing] = useState<EditTarget | null>(null);
   const [dpi, setDpi] = useState(300);
@@ -66,12 +69,12 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   useEffect(() => {
     const c = canvasRef.current; if (!c || typeof ResizeObserver === 'undefined') return;
     let t = 0;
-    const ro = new ResizeObserver(() => { clearTimeout(t); t = window.setTimeout(() => { if (manualZoom.current) return; try { const sz = graphSize(sheet); const z = fitZoom(c, sz); setZoom(Math.max(0.3, Math.min(1.1, Math.floor(z * 20) / 20))); } catch { /* ignore */ } }, 60); });
+    const ro = new ResizeObserver(() => { clearTimeout(t); t = window.setTimeout(() => { if (manualZoom.current) return; try { const sz = graphSize(sheet); const z = fitZoom(c, sz); setZoom(Math.max(0.3, Math.min(MAX_FIT, Math.floor(z * 20) / 20))); } catch { /* ignore */ } }, 60); });
     ro.observe(c);
     return () => { ro.disconnect(); clearTimeout(t); };
   }, [sheet]);
-  // a graph larger than the space it has is shrunk to fit when it is opened
-  useEffect(() => { const t = setTimeout(() => { const c = canvasRef.current; if (!c) return; try { const sz = graphSize(sheet); if (sz.width * 1.1 > c.clientWidth - 40 || sz.height * 1.1 > c.clientHeight - 40) fit(); else setZoom(1.1); } catch { /* ignore */ } }, 0); return () => clearTimeout(t); }, [sheet.id, inspector]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the graph fills the space it has when it is opened: smaller in a small window, larger on a large screen
+  useEffect(() => { const t = setTimeout(() => { const c = canvasRef.current; if (!c) return; try { fit(); } catch { /* ignore */ } }, 0); return () => clearTimeout(t); }, [sheet.id, inspector]); // eslint-disable-line react-hooks/exhaustive-deps
   // the format panel sits beside the graph (never over it) unless the user pops it out and drags it somewhere
   const [floatAt, setFloatAt] = useState<{ x: number; y: number } | null>(() => { try { const t = localStorage.getItem('tessera.inspectorFloat'); return t ? JSON.parse(t) : null; } catch { return null; } });
   useEffect(() => { try { localStorage.setItem('tessera.inspectorFloat', JSON.stringify(floatAt)); } catch { /* ignore */ } }, [floatAt]);
@@ -407,7 +410,6 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
           {codeMode.on && <button className={`ghost code-btn${codePanel ? ' on' : ''}`} onClick={() => setCodePanel((v) => !v)} title="The R (ggplot2) code for this graph"><b style={{ fontFamily: 'ui-monospace, monospace' }}>{'</>'}</b> R code</button>}
           <button className="ghost" onClick={() => setGallery(true)}><Icon name="graph" size={14} /> Graph type</button>
           <button className="ghost" onClick={() => addText()} title="Add text on the graph (or right-click the graph → Add text here)"><span className="t-icon">T</span> Add text</button>
-          <span className="muted small hint-1">Click any part to format it, or right-click for more</span>
           <div className="menuwrap">
             <button className="ghost" onClick={(e) => { setExportLeft(e.currentTarget.getBoundingClientRect().left < 320); setExportMenu((m) => !m); }}><Icon name="import" size={14} /> Export <Icon name="chevron" size={11} /></button>
             {exportMenu && (
@@ -430,6 +432,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
           </div>
           <button className={`ghost${inspector ? ' on' : ''}`} onClick={() => setInspector((v) => !v)} title="Show formatting options"><Icon name="palette" size={14} /> Format</button>
           {onAnalyze && <button className="ghost" data-tour="analyze" onClick={onAnalyze} title="Go down to the statistics of this table"><Icon name="sigma" size={14} /> Analyze</button>}
+          <span className="muted small hint-1">Click any part to format it, or right-click for more</span>
         </div>
         <div className="canvas" data-tour="graph" ref={canvasRef} onClick={() => setSelection(null)} onContextMenu={onContextMenu}>
           <div className="paper">
