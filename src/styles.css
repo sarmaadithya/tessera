@@ -222,15 +222,6 @@ label.radio input[type=number] { width: 56px; }
 .sample.on { background: var(--accent-soft); }
 .wbtns { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; padding-top: 16px; }
 
-/* ---- graph gallery */
-.gallery { background: #fff; border-radius: 12px; padding: 18px 22px; width: 760px; max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.3); display: flex; flex-direction: column; }
-.gallery h3 { margin: 0 0 12px; }
-.tabs3 { align-self: center; margin-bottom: 12px; }
-.tabs3 button { padding: 5px 16px; }
-.thumbs { display: flex; gap: 10px; padding: 10px; background: #f3f3ef; border-radius: 8px; flex-wrap: wrap; }
-.thumbs button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 112px; padding: 8px 4px; color: #444; font-size: 11px; }
-.thumbs button.on { border: 2px solid var(--accent); background: #fff; color: #173f86; }
-.plotsel { margin: 12px 0 0; display: flex; gap: 8px; align-items: center; }
 .preview { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; display: flex; justify-content: center; padding: 10px; background: #fff; max-height: 380px; overflow: auto; }
 
 /* ---- format panel tabs */
@@ -1509,7 +1500,6 @@ html.calm[data-theme=dark] .modal-bg, html.calm[data-theme=dark] .cmd-bg { backg
 .not-mac .fp-row.three input[type=number], .not-mac .fp-row .measure input[type=number] { appearance: textfield; -moz-appearance: textfield; }
 .not-mac .fp-row.three input[type=number]::-webkit-inner-spin-button, .not-mac .fp-row .measure input[type=number]::-webkit-inner-spin-button { display: none; }
 .fp-row.three select { padding-left: 4px; padding-right: 0; }
-.gallery .tabs3 { flex: none; }
 
 /* remove an analysis straight from its card */
 .card-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px -2px -4px; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: var(--ink-3); cursor: pointer; }
@@ -1599,3 +1589,29 @@ html[data-theme=dark] .results-wrap.draft .analysis-bar { background: none; }
 .pick-bar button.link { padding: 2px 4px; }
 .pick-bar { column-gap: 4px; }
 .pick-bar button:not(.link) { padding: 2px 6px; }
+
+/* graph types beside the graph: the user's own data in every form */
+.look-panel { display: flex; flex-direction: column; min-height: 100%; padding: 10px 14px 0; box-sizing: border-box; }
+.look-line { margin: 0 0 4px; }
+.look-panel h4 { margin: 12px 0 7px; font-size: 12px; font-weight: 650; }
+.look-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; }
+.look-card { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; border-radius: 12px; overflow: hidden; background: #fff; border: 0; box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 3px 10px -4px rgba(20,30,70,.22); transition: transform .16s, box-shadow .16s; white-space: normal; }
+.look-card:hover { transform: translateY(-1px); box-shadow: 0 0 0 .5px rgba(0,0,0,.14), 0 8px 18px -6px rgba(20,30,70,.32); }
+.look-card.on { box-shadow: 0 0 0 2px var(--accent), 0 6px 16px -6px color-mix(in srgb, var(--accent) 55%, transparent); }
+.look-pic { display: block; height: 90px; padding: 5px 3px 0; background: #fff; box-sizing: border-box; pointer-events: none; }
+.look-pic svg { width: 100%; height: 100%; }
+.look-name { padding: 5px 7px 7px; font-size: 11.5px; line-height: 1.25; text-align: center; color: var(--ink); background: linear-gradient(180deg, #fff, rgba(240, 243, 252, .9)); }
+.look-card.on .look-name { color: var(--accent); font-weight: 650; }
+.look-foot { position: sticky; bottom: 0; margin: 14px -14px 0; padding: 10px 14px 12px; background: #fafbfe; z-index: 2; border-top: .5px solid var(--line); display: flex; flex-direction: column; gap: 7px; align-items: flex-start; }
+.look-foot:empty { display: none; }
+.look-spread { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; }
+.look-chips, .who-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.look-chips button, .who-chips button { padding: 3px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 500; }
+.look-chips button.on, .who-chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.who-chips { max-height: 118px; overflow-y: auto; padding: 2px; margin-bottom: 4px; }
+.who-chips button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.who-chips i { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.28); }
+.look-back { padding: 8px 14px 0; }
+html[data-theme=dark] .look-name { background: #3a3a40; } html[data-theme=dark] .look-card { background: #3a3a40; } html[data-theme=dark] .look-foot { background: #2b2b30; }
+.tool-form label { grid-template-columns: 170px minmax(0, 1fr); }
+.tool-form input:not([type=checkbox]):not([type=radio]), .tool-form select { box-sizing: border-box; min-width: 0; max-width: 100%; }

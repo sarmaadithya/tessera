@@ -2,6 +2,18 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.6]
+
+**A new way to choose your graph**
+
+- **Graph type** now opens a panel beside the graph with small pictures of **your own data** in every form. Click one and the graph changes straight away. There is no separate window and no preview any more: your graph is the preview. **Back to …** or ⌘Z undoes it.
+- The kinds of graph have plain names, such as **Dots**, **Bars with dots**, **Paired lines** and **Averages only**, and are sorted by what they show.
+- The error bars are chosen with one click in the same panel.
+- **Format** starts with **Everything** and a button for each group in its own colour, instead of a menu. Its parts are now called **Style**, **Groups**, **Axes** and **Text**.
+- Two factors tables have **Bars** without dots as a graph type of their own.
+- The fields of **Power and Sample Size** no longer stick out of their window.
+- The intro video, the pictures and the user guide show the new panel.
+
 ## [1.3.5]
 
 **Export several experiments at once**

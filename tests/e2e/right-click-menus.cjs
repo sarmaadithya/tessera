@@ -3,7 +3,7 @@ const { TMP, launch, look, diff, start, closeAll, settle } = require('./harness.
 const title = process.argv[2], type = process.argv[3];
 (async () => { const t = await launch({ h: 980 }); const { page } = t; await t.saveTo(TMP + 'out1');
  await start(t, title); await t.menu('Graph and Results Only'); await page.waitForTimeout(500);
- if (type) { await page.click('button:has-text("Graph type")'); for (const tab of await page.locator('.gallery .tabs3 button').all()) { await tab.click(); const b = page.locator(`.thumbs button:has(span:text-is("${type}"))`); if (await b.count()) { await b.click(); break; } } await page.click('.gallery .primary'); await page.waitForTimeout(600); }
+ if (type) { await page.click('button:has-text("Graph type")'); const b = page.locator(`.look-card:has(.look-name:text-is("${type}"))`); if (!(await b.count())) throw new Error('no graph type ' + type); await b.first().click(); await page.waitForTimeout(250); await page.click('.inspector-head .close'); await page.waitForTimeout(600); }
  const paper = page.locator('.canvas .paper svg').first();
  // where to click: the middle of each kind of thing
  const getSpots = () => page.evaluate(() => { const out = []; const seen = new Set(); const svg = document.querySelector('.canvas .paper svg');

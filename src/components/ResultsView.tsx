@@ -162,7 +162,7 @@ function ComparisonTable({ r }: { r: any }) {
           <th>{r.diff_label ?? 'Difference'}</th>
           <th>95% CI of difference</th>
           <th>{multi ? 'Adjusted P' : 'P'}</th>
-          <th>Summary</th>
+          <th>Stars</th>
         </tr>
       </thead>
       <tbody>

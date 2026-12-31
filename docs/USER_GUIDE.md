@@ -34,7 +34,7 @@ On Windows and Linux, use **Ctrl** where this guide says **⌘**, **Shift** for 
 1. Open Tessera. On the home screen, tick **with example data** and click **Compare several groups**.
 2. You see a table, a graph with significance brackets, and a result card. Change a number in the table: the graph and the statistics update.
 3. Click a bar or a group of points. The **Format** panel opens with its colour, size and shape.
-4. Click **Graph type**, choose another one and click **OK**.
+4. Click **Graph type**. A panel shows your data in every form; click one to use it.
 5. Click **Export**, then **PDF**.
 
 With your own data: click **Start from scratch**, choose **Compare groups**, copy your columns in Excel (with the group names in the first row), click the first cell and press ⌘V. Then click **Analyze** above the graph, and the test marked **Suggested**.
@@ -117,8 +117,9 @@ In the same window you can choose:
 
 Every graph starts the same way: make the right table (see [section 3](#3-which-table-do-i-need)), enter your data, and then choose how it looks.
 
-- For **Groups** and **Two factors** tables, click **Graph type** above the graph. Choose a tab, click a graph, look at the preview and click **OK**. Where it applies, **Plot** sets the error bars: SD, SEM, 95% CI, range, median with interquartile range, or mean only.
-- For **the other tables**, the graph follows from the table and its analysis. Change how it looks in **Format**, under **Appearance**.
+- Click **Graph type** above the graph. A panel opens beside it with a small picture of **your own data** in every form this table can have. Click one, and the graph changes straight away. **Back to …** at the bottom, or ⌘Z, undoes it.
+- At the bottom of the panel you choose the **Error bars**: SEM, SD, 95% CI, median with quartiles, range or none.
+- Some graphs follow from the analysis, such as a PCA or a correlation matrix. Choose the analysis first. The rest of their look is in **Format**, under **Style**.
 - You can also press ⌘K and type the graph's name, such as `violin` or `heat map`.
 
 ### Several graphs of the same data
@@ -126,7 +127,7 @@ Every graph starts the same way: make the right table (see [section 3](#3-which-
 One table can have as many graphs as you like, so you don't have to copy your data to show it in another way.
 
 1. Click **＋** beside **Graph 1**, above the graph. **Graph 2** appears, and starts as a copy of the graph you were looking at.
-2. Click **Graph type**, choose another kind of graph and click **OK**. **Graph 1** stays as it was.
+2. Click **Graph type** and choose another kind of graph. **Graph 1** stays as it was.
 3. Click a name to switch between the graphs. Double-click a name to change it, for example to “Box plot”.
 
 Each graph keeps its own colours, titles and other formatting. They all share the table and its analyses, so when you change a value, every graph follows. **−** beside the names deletes the graph you are looking at, not the data.
@@ -135,99 +136,95 @@ Each graph keeps its own colours, titles and other formatting. They all share th
 
 Table: **Compare groups**.
 
-#### Individual values
+#### Every value
 
-| <img src="images/graphs/scatter-dot.png" alt="Scatter dot plot" width="270"> | <img src="images/graphs/scatter-bar.png" alt="Scatter with bar" width="270"> | <img src="images/graphs/before-after.png" alt="Before-after" width="270"> |
+| <img src="images/graphs/scatter-dot.png" alt="Dots" width="270"> | <img src="images/graphs/scatter-bar.png" alt="Bars with dots" width="270"> | <img src="images/graphs/before-after.png" alt="Paired lines" width="270"> |
 |---|---|---|
-| **Scatter dot plot** | **Scatter with bar** | **Before-after** |
+| **Dots** | **Bars with dots** | **Paired lines** |
 
-| <img src="images/graphs/before-after-mean.png" alt="Before-after with group mean" width="270"> |
+| <img src="images/graphs/before-after-mean.png" alt="Paired lines and averages" width="270"> |
 |---|
-| **Before-after with group mean** |
+| **Paired lines and averages** |
 
-**Scatter dot plot.** Every value as a point, with a line at the mean and error bars. This is the best choice for small groups.
-1. **Graph type**, then **Individual values**, then **Scatter dot plot**.
-2. In **Format**, **Spread** sets whether points spread out without overlap or stay in a narrow column.
+**Dots** (also called a scatter dot plot). Every value as a point, with a line at the mean and error bars. This is the best choice for small groups. In **Format**, **Spread** sets whether points spread out without overlap or stay in a narrow column.
 
-**Scatter with bar.** The same points on top of a bar at the mean. Choose **Scatter with bar** in the same tab.
+**Bars with dots.** The same points on top of a bar at the mean.
 
-**Before-after.** A line joins the values of each subject.
+**Paired lines** (a before-after graph). A line joins the values of each subject.
 1. Enter each subject in one row.
-2. **Graph type**, then **Individual values**, then **Before-after**.
+2. Click **Graph type**, then **Paired lines**.
 3. Click **Analyze** and add a **Paired t test** or **Wilcoxon** test (two columns), or a **repeated-measures ANOVA** (three or more). The one that fits is marked **Suggested**.
 
-**Before-after with group mean.** Connected points together with each group's mean and error bar.
-1. Choose **Before-after with group mean** and set **Plot** to SEM, SD or 95% CI.
+**Paired lines and averages.** Connected points together with each group's mean and error bar.
+1. Choose **Paired lines and averages**, and the **Error bars** you want.
 2. In **Format**, **Group mean** places the mean **Beside points** or **On points**.
 3. **Separate equal points** moves nearly equal values apart so that none is hidden.
 
-#### Box plots and violins
+#### Spread of the values
 
-| <img src="images/graphs/box.png" alt="Box & whiskers" width="270"> | <img src="images/graphs/violin.png" alt="Violin" width="270"> |
+| <img src="images/graphs/box.png" alt="Box plot" width="270"> | <img src="images/graphs/violin.png" alt="Violin plot" width="270"> |
 |---|---|
-| **Box & whiskers** | **Violin** |
+| **Box plot** | **Violin plot** |
 
-**Box & whiskers.** The box runs from the 25th to the 75th percentile with a line at the median. In **Format**, **Whiskers** sets whether they reach the smallest and largest value (**Min–max**) or follow **Tukey** (1.5 times the interquartile range, with outliers as points).
+**Box plot.** The box runs from the 25th to the 75th percentile with a line at the median. In **Format**, **Whiskers** sets whether they reach the smallest and largest value (**Min–max**) or follow **Tukey** (1.5 times the interquartile range, with outliers as points).
 
-**Violin.** Shows the shape of the distribution. It needs a fair number of values per group; with fewer than about 15, a scatter dot plot is more honest.
+**Violin plot.** Shows the shape of the distribution. It needs a fair number of values per group; with fewer than about 15, dots are more honest.
 
-Both are under **Graph type**, **Box and violin**. **Show points** in **Format** adds or hides the individual values.
+**Show points** in **Format** adds or hides the individual values.
 
-#### Means with error bars
+#### Averages
 
-| <img src="images/graphs/bar.png" alt="Column bar graph" width="270"> | <img src="images/graphs/mean-error.png" alt="Mean with error" width="270"> |
+| <img src="images/graphs/bar.png" alt="Bars" width="270"> | <img src="images/graphs/mean-error.png" alt="Averages only" width="270"> |
 |---|---|
-| **Column bar graph** | **Mean with error** |
+| **Bars** | **Averages only** |
 
-Both are under **Graph type**, **Mean/median & error**. In **Format** you can choose **Error bars** both ways or above only, and **Connect means** to join the groups with a line. Say in your figure legend whether the error bars are SD, SEM or 95% CI.
+In **Format** you can choose **Error bars** both ways or above only, and **Connect means** to join the groups with a line. Say in your figure legend whether the error bars are SD, SEM or 95% CI.
 
-#### Distributions and differences
+#### A closer look
 
-| <img src="images/graphs/histogram.png" alt="Frequency histogram" width="270"> | <img src="images/graphs/qq.png" alt="Normal QQ plot" width="270"> | <img src="images/graphs/estimation.png" alt="Estimation plot" width="270"> |
+| <img src="images/graphs/histogram.png" alt="Histogram" width="270"> | <img src="images/graphs/qq.png" alt="QQ plot" width="270"> | <img src="images/graphs/estimation.png" alt="Estimation plot" width="270"> |
 |---|---|---|
-| **Frequency histogram** | **Normal QQ plot** | **Estimation plot** |
+| **Histogram** | **QQ plot** | **Estimation plot** |
 
-These are under **Graph type**, **Distribution & estimation**.
-
-- **Frequency histogram.** How many values fall in each range. In **Format**, set the **Bin width** and **First bin**, and show **Counts**, **Percent** or **Cumulative %**.
-- **Normal QQ plot.** If the values are normally distributed, the points lie on the diagonal line.
+- **Histogram.** How many values fall in each range. In **Format**, set the **Bin width** and **First bin**, and show **Counts**, **Percent** or **Cumulative %**.
+- **QQ plot.** If the values are normally distributed, the points lie on the diagonal line.
 - **Estimation plot.** For two groups: the values, and beside them the difference between the means with its 95% confidence interval. If the interval does not include 0, the groups differ.
 
-#### Horizontal graphs and rasters
+#### Sideways graphs and rasters
 
-| <img src="images/graphs/horizontal-bars.png" alt="Horizontal bars" width="270"> | <img src="images/graphs/horizontal-dots.png" alt="Horizontal dots" width="270"> | <img src="images/graphs/raster.png" alt="Raster" width="270"> |
+| <img src="images/graphs/horizontal-bars.png" alt="Sideways bars" width="270"> | <img src="images/graphs/horizontal-dots.png" alt="Sideways dots" width="270"> | <img src="images/graphs/raster.png" alt="Raster" width="270"> |
 |---|---|---|
-| **Horizontal bars** | **Horizontal dots** | **Raster** |
+| **Sideways bars** | **Sideways dots** | **Raster plot** |
 
-These are under **Graph type**, **Horizontal & raster**. Horizontal graphs suit long group names.
+Sideways graphs suit long group names.
 
-**Raster** shows events over time, such as spikes or licks. Make one column per trial and enter the times of the events in it.
+**Raster plot** shows events over time, such as spikes or licks. Make one column per trial and enter the times of the events in it.
 
 ### 5.2 Graphs with two factors
 
 Table: **Two factors**.
 
-| <img src="images/graphs/grouped-bars.png" alt="Grouped bars" width="270"> | <img src="images/graphs/grouped-points.png" alt="Grouped points" width="270"> | <img src="images/graphs/grouped-lines.png" alt="Points & connecting lines" width="270"> |
+| <img src="images/graphs/grouped-bars.png" alt="Bars with dots" width="270"> | <img src="images/graphs/grouped-points.png" alt="Dots" width="270"> | <img src="images/graphs/grouped-lines.png" alt="Lines" width="270"> |
 |---|---|---|
-| **Grouped bars** | **Grouped points** | **Points & connecting lines** |
+| **Bars with dots** | **Dots** | **Lines** |
 
-| <img src="images/graphs/grouped-horizontal.png" alt="Horizontal grouped bars" width="270"> | <img src="images/graphs/stacked.png" alt="Stacked bars" width="270"> | <img src="images/graphs/stacked-100.png" alt="Stacked to 100%" width="270"> |
+| <img src="images/graphs/grouped-horizontal.png" alt="Sideways bars" width="270"> | <img src="images/graphs/stacked.png" alt="Stacked bars" width="270"> | <img src="images/graphs/stacked-100.png" alt="Stacked to 100%" width="270"> |
 |---|---|---|
-| **Horizontal grouped bars** | **Stacked bars** | **Stacked to 100%** |
+| **Sideways bars** | **Stacked bars** | **Stacked to 100%** |
 
 | <img src="images/graphs/heatmap.png" alt="Heat map" width="270"> |
 |---|
 | **Heat map** |
 
-| Graph | Where in Graph type | Good for |
-|---|---|---|
-| **Grouped bars** | Mean & error | comparing groups within each row, with or without the points |
-| **Grouped points** | Mean & error | the same, showing every value |
-| **Points & connecting lines** | Mean & error | learning curves and other changes over days or trials |
-| **Horizontal grouped bars** | Mean & error | long row names |
-| **Stacked bars** | Stacked | parts that add up, such as time in each state |
-| **Stacked to 100%** | Stacked | the same as percentages of each row's total |
-| **Heat map** | Heat map | many rows and columns; each cell shows the mean |
+| Graph | Good for |
+|---|---|
+| **Bars with dots** and **Bars** | comparing groups within each row, with or without every value |
+| **Dots** | the same, showing every value without bars |
+| **Lines** | learning curves and other changes over days or trials |
+| **Sideways bars** | long row names |
+| **Stacked bars** | parts that add up, such as time in each state |
+| **Stacked to 100%** | the same as percentages of each row's total |
+| **Heat map** | many rows and columns; each cell shows the mean |
 
 For a heat map, **Format** has the **Colour scale** (Viridis, Magma, Blues or Blue–red) and **Values in cells**.
 
@@ -348,7 +345,7 @@ Table: **Many measures per animal**.
 
 - **A preference or discrimination index tested against 0.** Start from **Groups vs 0 and each other** on the home screen. # marks a group that differs from 0, and * marks a difference between groups.
 - **Four groups in pairs with a “Drug − − + +” row.** Start from **2 × 2 with a drug**. In **Format**, **Axes** you can edit the **label row under the axis** and the **gap after a column**.
-- **Journal style.** **Format**, **Appearance**, **Journal style** sets mean ± SEM, small black points and thin lines in one click. Click it again to go back.
+- **Journal style.** **Format**, **Style**, **Journal style** sets mean ± SEM, small black points and thin lines in one click. Click it again to go back.
 
 ## 6. Formatting a graph
 
@@ -360,23 +357,23 @@ Table: **Many measures per animal**.
 
 **Exact sizes.** Every slider has a number beside it. Drag the slider, or type the size you want and press Return. Beside a size you choose the unit: mm, cm, pt or px. It then counts for all sizes. They are the sizes on paper when the graph is printed or exported at its own size; a graph you scale in a figure scales along. In dot plots, **Centre line** is the length of the line at the mean or median.
 
-With nothing selected, **Format** has these parts:
+At the top of **Format** you choose what to change: **Everything**, or one group by its name and colour. The panel has these parts:
 
 | Part | What you can set |
 |---|---|
-| **Appearance** | graph type, error bars, points, column width, bar direction, colours and palettes, fill, borders, opacity, symbol shapes and sizes, line width |
+| **Style** | graph type, error bars, points, column width, bar direction, colours and palettes, fill, borders, opacity, symbol shapes and sizes, line width |
 | **Significance & labels** | brackets or letters, stars or P values, cut-offs, the mean, median or n above each column |
-| **Data sets** | order, colour, and showing or hiding each one |
+| **Groups** | order, colour, and showing or hiding each one |
 | **Axes** | length in cm, range, ticks, log scale, decimals, a prefix or suffix such as %, breaks, grid, frame, label angle, extra label rows |
-| **Titles & fonts** | titles, legend, text on the graph, font, sizes, bold |
+| **Text** | titles, legend, text on the graph, font, sizes, bold |
 
 **How do I…**
 
 | I want to… | Do this |
 |---|---|
 | change one group's colour | click the group, then choose a colour |
-| use colour-blind safe colours | **Appearance**, **Colours**, **Colour-blind safe (Okabe–Ito)** |
-| make my own palette | **Appearance**, **Colours**, **New palette…** |
+| use colour-blind safe colours | **Style**, **Colours**, **Colour-blind safe (Okabe–Ito)** |
+| make my own palette | **Style**, **Colours**, **New palette…** |
 | make a bar striped | right-click the bar, then **Pattern** |
 | start the Y axis at another value | click the Y axis and set the minimum |
 | cut a piece out of the Y axis | click the Y axis and fill in the break, from and to |

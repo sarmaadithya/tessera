@@ -18,7 +18,7 @@ import { applyTableChange } from '../model/tableChange';
 import { Splitter, resizer, useStoredSize } from './Splitter';
 import { exportPPTX } from '../model/pptx';
 import FormatPanel from './FormatPanel';
-import GraphGallery from './GraphGallery';
+import LookPanel from './LookPanel';
 import Tip from './Tip';
 import NumInput from './NumInput';
 import { Percent } from './Measure';
@@ -533,7 +533,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
         <aside className="side-panel format-panel edit-panel" style={{ width: sideW }}>
           <div className="inspector-head">
             <b>Editing “{editSheet.name}”</b>
-            <button className="primary small" onClick={() => { setEditId(null); setElSel(null); }}>Done</button>
+            <button className="primary small" onClick={() => { setEditId(null); setElSel(null); setGallery(false); }}>Done</button>
           </div>
           <div style={{ padding: '0 16px' }}><Tip line="Click to format, click text to retype">Click any part of the panel to format it, click a title or a name to retype it, drag the legend or text to move them. Changes also apply to the experiment’s own graph.</Tip></div>
           {(() => {
@@ -555,11 +555,10 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
               </section>
             );
           })()}
-          <FormatPanel sheet={editSheet} selection={elSel} onSelect={setElSel} onOpenGallery={() => setGallery(true)}
+          {gallery ? <><div className="look-back"><button className="link" onClick={() => setGallery(false)}>‹ Back to Format</button></div><LookPanel sheet={editSheet} onChange={(g) => onSheet(editSheet.id, { graph: g })} /></> : <FormatPanel sheet={editSheet} selection={elSel} onSelect={setElSel} onOpenGallery={() => setGallery(true)}
             onChange={(g) => onSheet(editSheet.id, { graph: g })}
             onRenameGroup={(i, n) => onSheet(editSheet.id, applyTableChange(editSheet, renameSeries(editSheet.data, i, n)))}
-            onSheet={(patch) => onSheet(editSheet.id, patch)} />
-          {gallery && <GraphGallery sheet={editSheet} onApply={(g) => onSheet(editSheet.id, { graph: g })} onClose={() => setGallery(false)} />}
+            onSheet={(patch) => onSheet(editSheet.id, patch)} />}
         </aside>
       ) : (
       <aside className="side-panel format-panel" style={{ width: sideW }}>

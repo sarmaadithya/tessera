@@ -72,7 +72,7 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 - simulation and Monte Carlo power analysis
 - a suggested test for each table, worked out from its layout and names, or a list of all tests to choose from. Nothing runs until you say so
 
-**Graphs:** several graphs of the same data in one experiment, for example bars and a box plot. Scatter dot plots, before-after graphs (with each group's mean and error if you like), bars, box and violin plots, grouped and stacked bars, XY curves, survival curves, heat maps, histograms and QQ plots. Significance brackets and symbols come straight from the results; you set what each symbol means (by default * P ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001, **** ≤ 0.0001), and tests against a value can use a different symbol (#) from comparisons between groups.
+**Graphs:** several graphs of the same data in one experiment, for example bars and a box plot. Dots, paired before-after lines (with each group's mean and error if you like), bars, box and violin plots, grouped and stacked bars, XY curves, survival curves, heat maps, histograms and QQ plots. Significance brackets and symbols come straight from the results; you set what each symbol means (by default * P ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001, **** ≤ 0.0001), and tests against a value can use a different symbol (#) from comparisons between groups.
 
 **Figures:** multi-panel layouts with automatic panel letters on graphs and images, journal presets, smart guides, image cropping and calibrated scale bars, preflight checks for small text and red-green colours, and export of the source data behind each panel.
 

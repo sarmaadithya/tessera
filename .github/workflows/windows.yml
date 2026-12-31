@@ -75,11 +75,11 @@ jobs:
           - { name: figures, run: "figures" }
           - { name: dialogs, run: "dialogs-commands" }
           - { name: menus-1, run: "right-click-menus|Compare several groups;right-click-menus|Two factors;right-click-menus|Survival" }
-          - { name: menus-2, run: "right-click-menus|Compare several groups|Violin;right-click-menus|new:Several samples per animal;right-click-menus|Dose–response curve" }
+          - { name: menus-2, run: "right-click-menus|Compare several groups|Violin plot;right-click-menus|new:Several samples per animal;right-click-menus|Dose–response curve" }
           - { name: menus-3, run: "right-click-menus|new:Counts of outcomes;right-click-menus|new:Many measures per animal;right-click-menus|new:Shares of a whole;right-click-menus|Two factors|Heat map" }
           - { name: format-1, run: "format-panel|2 × 2 with a drug;format-panel|new:Shares of a whole" }
           - { name: format-2, run: "format-panel|Two factors;format-panel|new:Many measures per animal" }
-          - { name: format-3, run: "format-panel|Compare several groups|Horizontal bars;format-panel|Dose–response curve" }
+          - { name: format-3, run: "format-panel|Compare several groups|Sideways bars;format-panel|Dose–response curve" }
           - { name: format-4, run: "format-panel|new:Several samples per animal;format-selection|Two factors;format-selection|Compare several groups" }
           - { name: analyses-1, run: "analyses|Compare several groups;analyses|Survival;analyses|new:Counts of outcomes;analyses|new:Shares of a whole" }
           - { name: analyses-2, run: "analyses|Dose–response curve;analyses|Two factors" }

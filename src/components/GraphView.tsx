@@ -13,7 +13,7 @@ import { journalStyle, undoJournalStyle } from './FormatPanel';
 import { Splitter, resizer, useStoredSize } from './Splitter';
 import GraphSVG, { graphSize, type EditTarget } from '../graph/GraphSVG';
 import FormatPanel, { newNote } from './FormatPanel';
-import GraphGallery from './GraphGallery';
+import LookPanel from './LookPanel';
 import Icon from './Icon';
 import type { GraphSpec, Selection, Sheet } from '../types';
 import { copyGraph, fileProblem, exportPDF, exportPNG, exportSheetTIFF, exportSVG, exportRCode, setExportRCode, saveScriptsBeside } from '../export';
@@ -63,7 +63,10 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   const [editing, setEditing] = useState<EditTarget | null>(null);
   const [dpi, setDpi] = useState(300);
   const [gallery, setGallery] = useState(false);
-  const [inspector, setInspector] = useState(false);
+  const [inspector, setInspector0] = useState(false);
+  const setInspector = (v: boolean | ((o: boolean) => boolean)) => { setGallery(false); setInspector0(v); }; // Format and Graph type share the place beside the graph
+  const openLooks = () => { window.clearTimeout(opening.current); setSelection(null); setGallery(true); };
+  const beside = inspector || gallery;
   const [inspW, setInspW, resetInspW] = useStoredSize('tessera.inspectorW', 330, 270, 620);
   // keep the graph fitted when the space around it changes (panels resized), unless the user zoomed by hand
   useEffect(() => {
@@ -74,7 +77,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
     return () => { ro.disconnect(); clearTimeout(t); };
   }, [sheet]);
   // the graph fills the space it has when it is opened: smaller in a small window, larger on a large screen
-  useEffect(() => { const t = setTimeout(() => { const c = canvasRef.current; if (!c) return; try { fit(); } catch { /* ignore */ } }, 0); return () => clearTimeout(t); }, [sheet.id, inspector]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = setTimeout(() => { const c = canvasRef.current; if (!c) return; try { fit(); } catch { /* ignore */ } }, 0); return () => clearTimeout(t); }, [sheet.id, beside]); // eslint-disable-line react-hooks/exhaustive-deps
   // the format panel sits beside the graph (never over it) unless the user pops it out and drags it somewhere
   const [floatAt, setFloatAt] = useState<{ x: number; y: number } | null>(() => { try { const t = localStorage.getItem('tessera.inspectorFloat'); return t ? JSON.parse(t) : null; } catch { return null; } });
   useEffect(() => { try { localStorage.setItem('tessera.inspectorFloat', JSON.stringify(floatAt)); } catch { /* ignore */ } }, [floatAt]);
@@ -109,7 +112,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   useEffect(() => { setSelection(null); setEditing(null); }, [sheet.id]);
   useEffect(() => { if (editing) inputRef.current?.select(); }, [editing]);
   useEffect(() => { if (inspectorSignal) setInspector(true); }, [inspectorSignal]);
-  useEffect(() => { if (gallerySignal) setGallery(true); }, [gallerySignal]);
+  useEffect(() => { if (gallerySignal) openLooks(); }, [gallerySignal]);
 
   // a new text goes where it was asked for (right-click → Add text here) or in a free spot near the top, and opens for typing
   const [editNote, setEditNote] = useState<string | null>(null);
@@ -122,6 +125,12 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
     onGraph({ ...sheet.graph, notes: [...notes, n] });
     setSelection({ kind: 'note', id: n.id }); setInspector(true); setEditNote(n.id);
   };
+  // Escape closes the graph types, like a menu
+  useEffect(() => {
+    if (!gallery) return;
+    const f = (e: KeyboardEvent) => { if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.modal-bg, .dropmenu, .ctx-menu, .cmd-bg, .inline-edit')) return; const a = document.activeElement?.tagName; if (a === 'INPUT' || a === 'TEXTAREA' || a === 'SELECT') return; setGallery(false); setInspector0(false); };
+    window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f);
+  }, [gallery]);
   // open the inline editor on a text once it is drawn
   useEffect(() => {
     if (!editNote) return;
@@ -155,7 +164,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   // with the panel closed, wait a moment before opening it: the graph moves when it opens, and the second click of a double-click would miss
   const opening = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(opening.current), []);
-  const select = (s: Selection) => { setSelection(s); selRef.current = s; if (s && !quiet.current && !inspector) { window.clearTimeout(opening.current); opening.current = window.setTimeout(() => setInspector(true), 280); } };
+  const select = (s: Selection) => { setSelection(s); selRef.current = s; if (s && !quiet.current && (!inspector || gallery)) { window.clearTimeout(opening.current); opening.current = window.setTimeout(() => setInspector(true), 280); } };
   const commitEdit = (value: string) => {
     if (!editing) return;
     const named = editing.key.startsWith('group:') || editing.key.startsWith('row:');
@@ -207,7 +216,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
     const open = (s: Selection) => { select(s); setInspector(true); };
     const common: MenuItem[] = [
       { label: 'Add text here', onClick: () => addText(here) },
-      { label: 'Change graph type…', onClick: () => setGallery(true) },
+      { label: 'Change graph type…', onClick: openLooks },
       { label: 'Format graph…', onClick: () => { setSelection(null); setInspector(true); } },
       g.beforeJournal ? { label: 'Journal style', checked: true, onClick: () => onGraph(undoJournalStyle(g)) } : { label: 'Journal style', checked: false, onClick: () => onGraph(journalStyle(g)) },
       'sep',
@@ -389,7 +398,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   const stale = (sheet.analysis && !sheet.result && !sheet.resultError) || (sheet.extra ?? []).some((e) => !e.result && !e.resultError);
 
   return (
-    <div className={`graph-view${inspector ? ' with-inspector' : ''}${codeMode.on && codePanel ? ' with-code' : ''}`}>
+    <div className={`graph-view${beside ? ' with-inspector' : ''}${codeMode.on && codePanel ? ' with-code' : ''}`}>
       <div className="canvas-col">
         <div className="canvas-toolbar" data-tour="graph-tools">
           <div className="zoom">
@@ -408,7 +417,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
             {viewList(sheet).length > 1 && <button className="vt-add" title="Delete this graph" onClick={() => onSheet(removeView(sheet))}>−</button>}
           </div>
           {codeMode.on && <button className={`ghost code-btn${codePanel ? ' on' : ''}`} onClick={() => setCodePanel((v) => !v)} title="The R (ggplot2) code for this graph"><b style={{ fontFamily: 'ui-monospace, monospace' }}>{'</>'}</b> R code</button>}
-          <button className="ghost" onClick={() => setGallery(true)}><Icon name="graph" size={14} /> Graph type</button>
+          <button className={`ghost${gallery ? ' on' : ''}`} title="See your data as another kind of graph" onClick={() => (gallery ? (setGallery(false), setInspector0(false)) : openLooks())}><Icon name="graph" size={14} /> Graph type</button>
           <button className="ghost" onClick={() => addText()} title="Add text on the graph (or right-click the graph → Add text here)"><span className="t-icon">T</span> Add text</button>
           <div className="menuwrap">
             <button className="ghost" onClick={(e) => { setExportLeft(e.currentTarget.getBoundingClientRect().left < 320); setExportMenu((m) => !m); }}><Icon name="import" size={14} /> Export <Icon name="chevron" size={11} /></button>
@@ -430,7 +439,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
               </div>
             )}
           </div>
-          <button className={`ghost${inspector ? ' on' : ''}`} onClick={() => setInspector((v) => !v)} title="Show formatting options"><Icon name="palette" size={14} /> Format</button>
+          <button className={`ghost${inspector && !gallery ? ' on' : ''}`} onClick={() => setInspector((v) => gallery || !v)} title="Show formatting options"><Icon name="palette" size={14} /> Format</button>
           {onAnalyze && <button className="ghost" data-tour="analyze" onClick={onAnalyze} title="Go down to the statistics of this table"><Icon name="sigma" size={14} /> Analyze</button>}
           <span className="muted small hint-1">Click any part to format it, or right-click for more</span>
         </div>
@@ -488,22 +497,21 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
             onBlur={(e) => commitEdit(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') commitEdit(e.currentTarget.value); if (e.key === 'Escape') setEditing(null); }} />, document.body)}
       </div>
-      {inspector && !floatAt && <Splitter onDrag={resizer(() => inspW, setInspW, -1)} onReset={resetInspW} title="Drag to make the format panel wider or narrower" />}
-      {inspector && (
+      {beside && !floatAt && <Splitter onDrag={resizer(() => inspW, setInspW, -1)} onReset={resetInspW} title="Drag to make this panel wider or narrower" />}
+      {beside && (
         <aside className={`inspector ${floatAt ? 'floating' : 'docked'}`} style={floatAt ? { left: `min(${floatAt.x}px, calc(100% - 160px))`, top: `min(${floatAt.y}px, calc(100% - 80px))`, width: inspW } : { width: inspW }}>
           <div className="inspector-head" onPointerDown={dragPanel} title="Drag to move this panel anywhere">
             <span className="grip">⠿</span>
-            <b>Format</b>
-            {selection && <button className="link" onClick={() => setSelection(null)}>Whole graph</button>}
+            <b>{gallery ? 'Graph type' : 'Format'}</b>
+            {selection && !gallery && <button className="link" onClick={() => setSelection(null)}>Whole graph</button>}
             {floatAt && <button className="link" onClick={() => setFloatAt(null)} title="Put the panel back beside the graph">Dock</button>}
             <button className="close" onClick={() => { setInspector(false); setSelection(null); }} title="Close">×</button>
           </div>
           <div className="inspector-body">
-            <FormatPanel sheet={sheet} selection={selection} onChange={onGraph} onRenameGroup={onRenameGroup} onSelect={setSelection} onOpenGallery={() => setGallery(true)} onSheet={onSheet} />
+            {gallery ? <LookPanel sheet={sheet} onChange={onGraph} /> : <FormatPanel sheet={sheet} selection={selection} onChange={onGraph} onRenameGroup={onRenameGroup} onSelect={setSelection} onOpenGallery={openLooks} onSheet={onSheet} />}
           </div>
         </aside>
       )}
-      {gallery && <GraphGallery sheet={sheet} onApply={onGraph} onClose={() => setGallery(false)} />}
     </div>
   );
 }

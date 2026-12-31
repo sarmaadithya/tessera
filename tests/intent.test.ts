@@ -9,7 +9,7 @@ const labels = (q: string, s = col) => parseIntents(q, s).map((i) => i.label);
 
 describe('command bar', () => {
   const cases: [string, RegExp][] = [
-    ['bar graph', /Bar graph/], ['show individual points', /Scatter dot|Show the individual points/], ['violin', /Violin/], ['box and whiskers', /Box/],
+    ['bar graph', /Bars/], ['show individual points', /Dots|Show the individual points/], ['violin', /Violin/], ['box and whiskers', /Box/],
     ['make it horizontal', /Horizontal/], ['mean and sem', /SEM/], ['median with iqr', /interquartile/], ['no error bars', /No error bars/],
     ['hide the points', /Hide the individual points/], ['triangles', /Points: triangle/], ['open circles', /open/], ['bigger points', /Bigger points/],
     ['log scale', /Logarithmic Y/], ['y axis 0 to 100', /Y axis range: 0 to 100/], ['ticks every 20', /Y ticks: 20/], ['rotate labels', /45/],

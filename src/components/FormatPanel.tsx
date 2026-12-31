@@ -1,4 +1,5 @@
 // Format panel: graph, data sets, axes and text, as tabs beside the graph.
+import { SPREADS } from './LookPanel';
 import { useState, type ReactNode, useEffect, useRef } from 'react';
 import type { BarOverride, FillPattern, GraphMark, GraphNote, GraphSpec, PointShape, Selection, Sheet } from '../types';
 import { columnGeometry, columnWidthFrom, columnWidthPx, FillPatternDef, hasMeanLine } from '../graph/GraphSVG';
@@ -70,7 +71,7 @@ function ShapePicker({ value, onChange, color = '#333' }: { value: PointShape; o
 
 let noteSeq = 0;
 export const newNote = (text = 'Text', x = 0.5, y = 0.12): GraphNote => ({ id: `n${Date.now().toString(36)}${noteSeq++}`, text, x, y, size: 1 });
-const typeName: Record<string, string> = { histogram: 'Frequency histogram', qq: 'Normal QQ plot', estimation: 'Estimation plot', lines: 'Points & connecting lines', heatmap: 'Heat map', raster: 'Raster plot', bar: 'Bars', dot: 'Scatter dot plot', box: 'Box & whiskers', violin: 'Violin', meanerr: 'Mean with error', paired: 'Before-after', xy: 'XY', survival: 'Survival curves', contingency: 'Contingency bars', pie: 'Pie / donut', multivar: 'Scatter / heatmap', nested: 'Nested scatter' };
+const typeName: Record<string, string> = { histogram: 'Histogram', qq: 'QQ plot', estimation: 'Estimation plot', lines: 'Lines', heatmap: 'Heat map', raster: 'Raster plot', bar: 'Bars', dot: 'Dots', box: 'Box plot', violin: 'Violin plot', meanerr: 'Averages only', paired: 'Paired lines', xy: 'XY', survival: 'Survival curves', contingency: 'Contingency bars', pie: 'Pie / donut', multivar: 'Scatter / heatmap', nested: 'Nested scatter' };
 
 function LegendPlace({ g, set }: { g: GraphSpec; set: <K extends keyof GraphSpec>(k: K, v: GraphSpec[K]) => void }) {
   const at = g.legendPos;
@@ -135,7 +136,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
   return (
     <div className="format-panel" ref={panel}>
       <div className="fp-tabs">
-        {([['graph', 'Appearance'], ['sets', 'Data sets'], ['axes', 'Axes'], ['text', 'Titles & fonts']] as const).map(([k, l]) => (
+        {([['graph', 'Style'], ['sets', 'Groups'], ['axes', 'Axes'], ['text', 'Text']] as const).map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -216,14 +217,10 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
 
       {tab === 'graph' && (
         <>
-          <Section title="Data set">
-            <div className="dsrow">
-              <select value={sel ?? -1} onChange={(e) => onSelect(Number(e.target.value) < 0 ? null : { kind: 'group', index: Number(e.target.value) })}>
-                <option value={-1}>Global (all data sets)</option>
-                {names.map((n, i) => <option key={i} value={i}>{n}</option>)}
-              </select>
-              <button title="Previous" onClick={() => onSelect({ kind: 'group', index: sel === null ? names.length - 1 : (sel - 1 + names.length) % names.length })}>←</button>
-              <button title="Next" onClick={() => onSelect({ kind: 'group', index: sel === null ? 0 : (sel + 1) % names.length })}>→</button>
+          <Section title="Change the look of">
+            <div className="who-chips">
+              <button className={sel === null ? 'on' : ''} aria-pressed={sel === null} onClick={() => onSelect(null)}>Everything</button>
+              {names.map((n, i) => <button key={i} className={sel === i ? 'on' : ''} aria-pressed={sel === i} title={n} onClick={() => onSelect({ kind: 'group', index: i })}><i style={{ background: groupColor(g.palette, g.colorOverrides, n, i) }} />{n}</button>)}
             </div>
             {selName !== null && sel !== null && (
               <>
@@ -252,17 +249,16 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
 
           {categorical && (
             <Section title="Graph type">
-              <div className="typebtn"><span>{typeName[g.type] ?? g.type}</span><button onClick={onOpenGallery}>Change graph type…</button></div>
+              <div className="typebtn"><span>{typeName[g.type] ?? g.type}</span><button onClick={onOpenGallery}>See all types</button></div>
               {g.beforeJournal
                 ? <button className="style-preset on" onClick={() => onChange(undoJournalStyle(g))} title="Put back the settings that Journal style replaced">✓ Journal style is on — switch off</button>
                 : <button className="style-preset" onClick={() => onChange(journalStyle(g))} title="Mean ± SEM, small black points in a narrow column, thin black outlines, a line at zero">✦ Journal style</button>}
               {g.type === 'paired' && <Row label="Group mean"><Seg value={g.pairedMean ?? 'none'} options={[{ v: 'none', label: 'Off' }, { v: 'beside', label: 'Beside points' }, { v: 'on', label: 'On points' }]} onChange={(v) => set('pairedMean', v as GraphSpec['pairedMean'])} /></Row>}
               {g.type === 'paired' && <Row label="Separate equal points"><input type="checkbox" checked={!!g.pairedNudge} title="Moves points of nearly equal value sideways so none hides another" onChange={(e) => set('pairedNudge', e.target.checked)} /></Row>}
               {!stacked && (g.type === 'bar' || g.type === 'dot' || g.type === 'meanerr' || g.type === 'lines' || (g.type === 'paired' && (g.pairedMean ?? 'none') !== 'none') || kind === 'nested') && (
-                <Row label="Plot">
+                <Row label="Show">
                   <select value={g.errorBar} onChange={(e) => set('errorBar', e.target.value as GraphSpec['errorBar'])}>
-                    <option value="sd">Mean with SD</option><option value="sem">Mean with SEM</option><option value="ci95">Mean with 95% CI</option>
-                    <option value="range">Mean with range</option><option value="iqr">Median with interquartile range</option><option value="none">Mean only</option>
+                    {SPREADS.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}
                   </select>
                 </Row>
               )}
@@ -444,7 +440,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
       )}
 
       {tab === 'sets' && (
-        <Section title={categorical ? 'Data sets on graph (left to right)' : 'Data sets on graph'}>
+        <Section title={categorical ? 'Order, left to right' : 'Order'}>
           <div className="setlist">
             {order.map((n, i) => {
               const idx = names.indexOf(n);
