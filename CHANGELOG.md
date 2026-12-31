@@ -2,6 +2,19 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.7]
+
+**Important if you type or let an agent choose your test**
+
+- Typing **“unpaired t test”** in the command bar (⌘K, on Windows and Linux Ctrl+K), in `tessera_do()` or through a connected AI agent ran a **paired** t test instead. The same happened with “not paired” and “unmatched”, and with “unpaired t tests per row” in tables with two factors. Now they run the unpaired test. If you asked for a test in this way, please check the name of the test above its results. Tests chosen with **Analyze** were always right.
+- “ANOVA, not repeated measures” now runs an ordinary ANOVA.
+- “Unpaired nonparametric test” now runs the Mann-Whitney test, “paired nonparametric test” the Wilcoxon test, and “t test with unequal variances” Welch’s t test.
+- Group names are only names when you ask to compare them. A group called Normal, Paired, Range or Star maze no longer brings up something else, and a group with “drug” in its name no longer turns the graph into a raster plot.
+
+**Clearer about your privacy**
+
+- The Home screen and the About window now say it exactly: we collect no data, and your data stays on your computer unless you connect an AI agent.
+
 ## [1.3.6]
 
 **A new way to choose your graph**

@@ -27,10 +27,10 @@ const TESTS: TestRule[] = [
   { re: /two[\s-]?way|2[\s-]?way|interaction/, test: 'anova2', label: 'Two-way ANOVA', kinds: ['grouped'] },
   { re: /multiple t|t tests? per row|row by row/, test: 'multiple_t', label: 'Multiple t tests (one per row)', kinds: ['grouped'] },
   { re: /one[\s-]?way|anova|tukey|dunnett|several groups|all groups/, test: 'anova1', label: 'One-way ANOVA', kinds: ['column'] },
-  { re: /mann|whitney|u[\s-]?test|rank[\s-]?sum/, test: 'mann_whitney', label: 'Mann-Whitney test', kinds: ['column'], needsPair: true },
-  { re: /wilcoxon/, test: 'wilcoxon', label: 'Wilcoxon matched-pairs test', kinds: ['column'], needsPair: true },
-  { re: /paired|before.*after|matched/, test: 'paired_t', label: 'Paired t test', kinds: ['column'], needsPair: true },
-  { re: /welch/, test: 'welch_t', label: "Welch's t test", kinds: ['column'], needsPair: true },
+  { re: /mann|whitney|\bu[\s-]?test|rank[\s-]?sum|unpaired.*non[\s-]?param|non[\s-]?param.*unpaired/, test: 'mann_whitney', label: 'Mann-Whitney test', kinds: ['column'], needsPair: true },
+  { re: /wilcoxon|(?<!un)paired.*non[\s-]?param|non[\s-]?param.*(?<!un)paired/, test: 'wilcoxon', label: 'Wilcoxon matched-pairs test', kinds: ['column'], needsPair: true },
+  { re: /(?<!un)(?<!un-)paired|before.*after|matched/, test: 'paired_t', label: 'Paired t test', kinds: ['column'], needsPair: true },
+  { re: /welch|(unequal|different) (variances?|sds?)/, test: 'welch_t', label: "Welch's t test", kinds: ['column'], needsPair: true },
   { re: /\bt[\s-]?test|student|unpaired|compare|versus|\bvs\b/, test: 'unpaired_t', label: 'Unpaired t test', kinds: ['column'], needsPair: true },
   { re: /\broc\b|sensitivity|specificity|diagnostic/, test: 'roc', label: 'ROC curve', kinds: ['column'], needsPair: true },
   { re: /bland|altman|agreement/, test: 'bland_altman', label: 'Bland-Altman method comparison', kinds: ['column'], needsPair: true },
@@ -46,9 +46,9 @@ const TESTS: TestRule[] = [
 const GROUPED: { re: RegExp; a: (t: string, cols: string[]) => AnalysisRequest; label: string }[] = [
   { re: /(art|aligned rank|non[\s-]?parametric).*(two[\s-]?way|anova)|two[\s-]?way.*non[\s-]?parametric|\bart\b/, a: (t) => ({ test: 'art', rm: /repeated|rm\b|within|over time|same (mice|animals|subjects)/.test(t) || undefined }), label: 'Aligned rank transform ANOVA (nonparametric two-way)' },
   { re: /(two[\s-]?way|2[\s-]?way).*(repeated|rm\b|within)|(repeated|rm).*(two[\s-]?way|2[\s-]?way|anova)|mixed[\s-]?design|split[\s-]?plot/, a: (t) => ({ test: 'anova2', rm: true, rmBoth: /both/.test(t) || undefined, posthoc: /tukey/.test(t) ? 'tukey' : 'sidak' }), label: 'Two-way repeated-measures ANOVA' },
-  { re: /wilcoxon.*(per|each) row|multiple wilcoxon|paired.*non[\s-]?param.*row/, a: () => ({ test: 'multiple_t', paired: true, nonparametric: true, correction: 'holm_sidak' }), label: 'Multiple Wilcoxon tests (one per row)' },
-  { re: /mann.*(per|each) row|multiple mann/, a: () => ({ test: 'multiple_t', nonparametric: true, correction: 'holm_sidak' }), label: 'Multiple Mann-Whitney tests (one per row)' },
-  { re: /paired.*(per|each|every) row|paired t tests|multiple paired/, a: () => ({ test: 'multiple_t', paired: true, correction: 'holm_sidak' }), label: 'Paired t tests per row' },
+  { re: /wilcoxon.*(per|each) row|multiple wilcoxon|(?<!un)paired.*non[\s-]?param.*row/, a: () => ({ test: 'multiple_t', paired: true, nonparametric: true, correction: 'holm_sidak' }), label: 'Multiple Wilcoxon tests (one per row)' },
+  { re: /mann.*(per|each) row|multiple mann|unpaired.*non[\s-]?param.*row/, a: () => ({ test: 'multiple_t', nonparametric: true, correction: 'holm_sidak' }), label: 'Multiple Mann-Whitney tests (one per row)' },
+  { re: /(?<!un)paired.*(per|each|every) row|(?<!un)paired t tests|multiple paired/, a: () => ({ test: 'multiple_t', paired: true, correction: 'holm_sidak' }), label: 'Paired t tests per row' },
   { re: /one[\s-]?sample.*wilcoxon|wilcoxon.*(vs|against)|signed[\s-]?rank/, a: (t) => ({ test: 'one_sample_wilcoxon', mu: num(t.replace(/one[\s-]?sample/, '')) ?? 0 }), label: 'Wilcoxon signed-rank test vs a value (each cell)' },
   { re: /one[\s-]?sample|vs\.?\s*-?\d|against\s*-?\d|from zero|chance|different from\s*-?\d/, a: (t) => ({ test: 'one_sample', mu: num(t.replace(/one[\s-]?sample/, '')) ?? 0 }), label: 'One sample t test (each cell)' },
   { re: /normal|shapiro|gaussian|qq/, a: () => ({ test: 'normality', tests: ['dagostino', 'anderson', 'shapiro', 'ks'] }), label: 'Normality of each group' }
@@ -80,11 +80,26 @@ function namedColumns(text: string, names: string[]): number[] {
 }
 
 export function parseIntents(text: string, sheet: Sheet): Intent[] {
-  const t = text.toLowerCase().trim();
-  if (t.length < 2) return [];
+  // "not paired", "non-paired", "unmatched" are all unpaired; "not repeated measures" is an ordinary ANOVA
+  const t = text.toLowerCase().trim().replace(/\b(?:un|non|not)[\s-]*(?:paired|matched)\b/g, 'unpaired').replace(/\b(?:not|non|no|without)[\s-]*(?:repeated(?:[\s-]*measures?)?|rm)\b/g, ' ');
+  if (t.trim().length < 2) return [];
   const out: Intent[] = [];
   const kind = sheet.data.kind;
   const names = seriesNames(sheet.data);
+  // "compare Normal and Red light": the names of two groups are only names there. They are taken out before the rules look at the words,
+  // so that a group called Normal, Paired or Star maze asks for nothing by itself
+  const both = namedColumns(text, names);
+  if (both.length >= 2 && /\b(compare|versus|vs|between|against|test|anova)\b/.test(t)) {
+    const own = both.map((i) => names[i]).sort((a, b) => b.length - a.length), rest = own.reduce((x, n) => x.replace(n.toLowerCase(), ' '), t).replace(/\s+/g, ' ').trim();
+    const its = parseIntents(rest, { ...sheet, data: { ...sheet.data } }).filter((i) => i.kind !== 'graph' || !own.some((n) => i.label.includes(n)));
+    const a = its.find((i) => i.kind === 'analysis');
+    if (a && a.kind === 'analysis' && kind === 'column') {
+      const rule = TESTS.find((x) => x.test === a.analysis.test);
+      if (rule?.needsPair) { a.analysis = { ...a.analysis, columns: both.slice(0, 2) }; a.label = `${rule.label}: ${names[both[0]]} vs ${names[both[1]]}`; }
+      else if (['anova1', 'kruskal', 'one_sample', 'normality'].includes(a.analysis.test)) a.analysis = { ...a.analysis, columns: both };
+      return its;
+    }
+  }
 
   // ---- analyses
   if (/mixed[\s-]?model|\blmm\b|\bglmm?\b|linear model|generali[sz]ed linear|random effect|\blme4\b|negative binomial|poisson|logistic model/.test(t) && ['column', 'grouped', 'nested', 'multivar'].includes(kind)) {
@@ -159,7 +174,7 @@ const G: GRule[] = [
   { re: /estimation|gardner|altman plot|effect size plot|difference plot/, label: 'Estimation plot', patch: { type: 'estimation' }, kinds: ['column'] },
   { re: /histogram|frequency (distribution|plot|graph)/, label: 'Histogram', patch: { type: 'histogram' }, kinds: ['column'] },
   { re: /\bqq\b|q-q|quantile/, label: 'QQ plot', patch: { type: 'qq' }, kinds: ['column'] },
-  { re: /raster|spike|event plot|rug/, label: 'Raster plot', patch: { type: 'raster' }, kinds: ['column'] },
+  { re: /raster|spike|event plot|\brug\b/, label: 'Raster plot', patch: { type: 'raster' }, kinds: ['column'] },
   { re: /heat ?map/, label: 'Heat map', patch: { type: 'heatmap' }, kinds: ['grouped'] },
   { re: /^lines?$|line (graph|plot|chart)|lines? (over|across) (time|days|rows)|time ?course|connect(ing)? (the )?means? across/, label: 'Lines', patch: { type: 'lines' }, kinds: ['grouped'] },
   { re: /\bpie\b/, label: 'Pie chart', patch: { donut: false }, kinds: ['parts'] },
