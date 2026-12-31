@@ -34,6 +34,8 @@ https://github.com/user-attachments/assets/2f1fc221-d6cd-4dab-8f45-9adafd226b48
 |---|---|
 | ![Clicking a bracket opens its settings: tip length, line weight, spacing and label size](docs/images/brackets.png) | ![The full analysis: ANOVA table, multiple comparisons, descriptive statistics, normality tests and the R code](docs/images/analysis.png) |
 | **Style anything by clicking it.** Here, the significance brackets. | **See exactly how the analysis was done**, with the R code to rerun it. |
+| ![A panel beside the graph with the same data as dots, bars, paired lines, box plot and violin plot](docs/images/graph-types.png) | ![The window for exporting several experiments](docs/images/export-many.png) |
+| **See your own data in every form**, and click the one you want. | **Export everything at once:** graphs, data, R code and statistics. |
 | ![The command bar turning “bar graph with SEM” into graph settings](docs/images/command-bar.png) | ![A multi-panel figure at journal size with panel letters and print checks](docs/images/figure.png) |
 | **Type what you want** in plain words. | **Build the figure** for your paper in the same app. |
 | ![The R console below a graph: summary(d) and a command that turned the graph into a box plot](docs/images/console.png) | ![Dark mode](docs/images/dark-mode.png) |

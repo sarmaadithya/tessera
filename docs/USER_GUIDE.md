@@ -122,6 +122,8 @@ Every graph starts the same way: make the right table (see [section 3](#3-which-
 - Some graphs follow from the analysis, such as a PCA or a correlation matrix. Choose the analysis first. The rest of their look is in **Format**, under **Style**.
 - You can also press ⌘K and type the graph's name, such as `violin` or `heat map`.
 
+![Graph type shows your own data in every form](images/graph-types.png)
+
 ### Several graphs of the same data
 
 One table can have as many graphs as you like, so you don't have to copy your data to show it in another way.
