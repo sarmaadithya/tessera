@@ -630,7 +630,7 @@ ipcMain.handle('agent:add-claude', async () => {
 });
 
 app.whenReady().then(() => {
-  app.setAboutPanelOptions({ applicationName: 'Tessera', applicationVersion: app.getVersion(), copyright: 'Made by Adithya Sarma. Free software under the GPL-3.0-or-later. Your data stays on your computer: no built-in AI, no accounts, no data collection.', credits: 'Statistics by R (R Core Team) and its packages, with Electron, React and other open-source software. Full list: Acknowledgements in the Tessera menu.' });
+  app.setAboutPanelOptions({ applicationName: 'Tessera', applicationVersion: app.getVersion(), copyright: 'Made by Adithya Sarma. Free software under the GPL-3.0-or-later. We collect no data: no built-in AI, no accounts, no tracking.', credits: 'Statistics by R (R Core Team) and its packages, with Electron, React and other open-source software. Full list: Acknowledgements in the Tessera menu.' });
   engine.start().catch(() => {}); // warm up R in the background
   buildMenu();
   createWindow();
