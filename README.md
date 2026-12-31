@@ -4,7 +4,7 @@
 
 ![An experiment in Tessera: the data table, the graph below it with significance brackets, and the results](docs/images/experiment.png)
 
-Tessera is a free desktop app for Mac, Windows and Linux, made for scientists who want to analyse data and make figures without writing code, and without giving up the rigour of R. You paste your data into a table, Tessera suggests a test and runs it, and you get a graph you can style by clicking on it. Every result comes with the R code that reproduces it, and every export can include your data file and an R script that reads it, so nothing is a black box.
+Tessera is a free desktop app for Mac, Windows and Linux, made for scientists who want to analyse data and make figures without writing code, and without giving up the rigour of R. You paste your data into a table, Tessera suggests a test and runs the one you choose, and you get a graph you can style by clicking on it. Every result comes with the R code that reproduces it, and every export can include your data file and an R script that reads it, so nothing is a black box.
 
 - **Statistics in R.** Every test runs in a copy of R bundled inside the app, from t tests and ANOVA to mixed models and curve fitting.
 - **Graphs you edit directly.** Click any part of a graph to change it, drag labels, brackets and legends, and type exact sizes in mm, cm, pt or px.
