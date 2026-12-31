@@ -246,6 +246,9 @@
     }
   },
   "author": "Adithya Sarma",
+  "contributors": [
+    "Claude (Anthropic)"
+  ],
   "homepage": "https://github.com/sarmaadithya/tessera",
   "repository": {
     "type": "git",
