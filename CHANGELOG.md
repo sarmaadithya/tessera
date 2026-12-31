@@ -11,6 +11,7 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 - Tessera makes a new folder with one folder for each experiment. If a table has several graphs, all of them are exported, each with its own R script. Nothing that is already there is overwritten.
 - **Statistics.csv** holds every test, comparison, effect size and P value of these experiments in one table, for Excel or R.
 - You can also select experiments in the sidebar with ⌘-click or ⇧-click (Ctrl-click on Windows and Linux) and click **Export…**. **Select all** is new there too.
+- The intro video, the quick tour and the user guide show it.
 
 ## [1.3.4]
 
