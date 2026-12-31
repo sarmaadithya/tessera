@@ -8,6 +8,7 @@ Tessera is a free desktop app for Mac, Windows and Linux, made for scientists wh
 
 - **Statistics in R.** Every test runs in a copy of R bundled inside the app, from t tests and ANOVA to mixed models and curve fitting.
 - **Graphs you edit directly.** Click any part of a graph to change it, drag labels, brackets and legends, and type exact sizes in mm, cm, pt or px.
+- **Export everything at once.** Save the graphs, data tables, R scripts and statistics of as many experiments as you like, sorted into folders.
 - **Figures in the same app.** Combine graphs, microscopy images, text and shapes into multi-panel figures, then export them as vector PDF, SVG, PNG, TIFF or editable PowerPoint.
 - **An R console built in.** Type R code with your experiments ready as data frames, and control Tessera itself from R.
 - **Works with your AI agent, if you want.** Tessera has no AI of its own, but you can let an assistant you already use, such as Claude Desktop or the ChatGPT desktop app, work in Tessera. It is off until you switch it on.

@@ -192,6 +192,27 @@ ipcMain.handle('file:write-beside', (_e, { basePath, folder, files }) => {
   for (const f of files || []) { const p = path.join(dir, clean(f.name)); fs.writeFileSync(p, String(f.content ?? '')); written.push(p); }
   return { dir, written };
 });
+// Export of several experiments: the user chooses a place once, and Tessera makes a new folder there. Files go into that folder only.
+const exportFolders = new Set();
+const plainName = (n) => String(n ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^\.+/, '').replace(/[. ]+$/, '').slice(0, 120) || 'file';
+ipcMain.handle('export:folder', async (_e, { name }) => {
+  const r = saveDir ? { canceled: false, filePaths: [saveDir] } : await dialog.showOpenDialog(win, { title: 'Choose where to save the exported folder', buttonLabel: 'Export Here', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths?.[0]) return null;
+  const base = path.join(r.filePaths[0], plainName(name));
+  for (let k = 1; k < 1000; k++) { // never into a folder that is already there
+    const dir = k === 1 ? base : `${base} ${k}`;
+    try { fs.mkdirSync(dir); exportFolders.add(dir); return dir; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  return null;
+});
+ipcMain.handle('export:folder-write', async (_e, { dir, folder, name, content, base64, svg, widthPx, heightPx }) => {
+  if (!exportFolders.has(dir)) throw new Error('not an export folder');
+  const to = folder ? path.join(dir, plainName(folder)) : dir;
+  fs.mkdirSync(to, { recursive: true });
+  fs.writeFileSync(path.join(to, plainName(name)), svg ? await svgToPdf(svg, widthPx, heightPx) : base64 !== undefined ? Buffer.from(base64, 'base64') : String(content ?? ''));
+  return true;
+});
+ipcMain.handle('export:folder-show', (_e, dir) => { if (exportFolders.has(dir)) void shell.openPath(dir); return true; });
 ipcMain.handle('clipboard:read-text', () => clipboard.readText());
 ipcMain.handle('clipboard:write-text', (_e, t) => { clipboard.writeText(String(t ?? '')); return true; });
 ipcMain.handle('clipboard:image', (_e, b64) => { clipboard.writeImage(nativeImage.createFromBuffer(Buffer.from(b64, 'base64'))); return true; });
@@ -237,6 +258,7 @@ function buildMenu() {
       { label: 'Save', accelerator: 'CmdOrCtrl+S', click: send('save') },
       { label: 'Save As…', accelerator: 'CmdOrCtrl+Shift+S', click: send('save-as') },
       { label: 'Import CSV or Excel…', accelerator: 'CmdOrCtrl+I', click: send('import') },
+      { label: 'Export Experiments…', accelerator: 'CmdOrCtrl+Shift+E', click: send('export-many') },
       { label: 'Share as Read-Only Web Page…', click: send('share') },
       { type: 'separator' },
       { label: 'Copy Graph as Picture', accelerator: 'CmdOrCtrl+Shift+C', click: send('copy-graph') },

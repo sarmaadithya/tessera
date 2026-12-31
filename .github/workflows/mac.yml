@@ -23,6 +23,7 @@ jobs:
           - { name: broad, run: "broad" }
           - { name: last, run: "last" }
           - { name: choose, run: "choose-test" }
+          - { name: many, run: "export-many" }
           - { name: menus, run: "right-click-menus|Two factors;right-click-menus|Survival" }
           - { name: rest, run: "files;tables;dialogs-commands;figures" }
           - { name: exports, run: "exports-gallery|Two factors;analyses|Two factors;format-panel|Two factors" }

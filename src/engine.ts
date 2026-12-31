@@ -22,6 +22,9 @@ interface DesktopApi {
   recentList?: () => Promise<{ path: string; name: string; time: number; modified: number }[]>;
   recentOpen?: (p: string) => Promise<{ path?: string; name: string; base64: string } | null>;
   recentRemove?: (p: string) => Promise<boolean>;
+  exportFolder?: (o: { name: string }) => Promise<string | null>;
+  exportFolderWrite?: (o: { dir: string; folder?: string; name: string; content?: string; base64?: string; svg?: string; widthPx?: number; heightPx?: number }) => Promise<boolean>;
+  exportFolderShow?: (dir: string) => Promise<boolean>;
   writeBeside?: (o: { basePath: string; folder?: string; files: { name: string; content: string }[] }) => Promise<{ dir?: string; written?: string[]; error?: string }>;
   readClipboard?: () => Promise<string>;
   updateCheck?: () => Promise<void>;

@@ -158,13 +158,13 @@ tessera_run <- function(label, code) {
 }
 
 /** The files that reproduce one graph: the R script and the data it reads. */
-export function graphFiles(sheet: Sheet, base: string, opts: { project?: string; panel?: string } = {}): { name: string; content: string }[] {
-  return [{ name: `${base}.R`, content: graphScript(sheet, { ...opts, base }) }, { name: dataFileName(base), content: dataCsv(sheet) }];
+export function graphFiles(sheet: Sheet, base: string, opts: { project?: string; panel?: string; dataBase?: string } = {}): { name: string; content: string }[] {
+  return [{ name: `${base}.R`, content: graphScript(sheet, { ...opts, base }) }, { name: dataFileName(opts.dataBase ?? base), content: dataCsv(sheet) }];
 }
 
 /** One graph: data, statistics and ggplot2 code, saving the graph as a PDF when run on its own. */
-export function graphScript(sheet: Sheet, opts: { project?: string; panel?: string; base?: string } = {}): string {
-  const base = opts.base ?? fileSafe(sheet.name);
+export function graphScript(sheet: Sheet, opts: { project?: string; panel?: string; base?: string; /** when several graphs of one table share its data file */ dataBase?: string } = {}): string {
+  const base = opts.base ?? fileSafe(sheet.name), data = dataFileName(opts.dataBase ?? base);
   const view = viewList(sheet)[sheet.viewIndex ?? 0]?.name ?? 'Graph 1';
   const edited = editedCode(sheet);
   const plain: Sheet = { ...sheet, graph: { ...sheet.graph, rPlot: undefined } };
@@ -183,13 +183,13 @@ ${graph.trim()}`;
 # Reproducible R script exported from Tessera ${VERSION} on ${new Date().toISOString().slice(0, 10)}${opts.project ? ` (project: ${opts.project})` : ''}.
 #
 # Run it in R 4.0 or later. It needs ggplot2 (install.packages("ggplot2")); the analyses may need the packages they load.
-# It reads the data from "${dataFileName(base)}", which was saved with it: keep the two files together.
+# It reads the data from "${data}", which was saved with it: keep the two files together.
 # Running it reads the data, repeats the statistics shown in Tessera and draws the graph as "p".
 # Values excluded in Tessera are still in the data file, and are left out in part 1. Fine touches added by hand in Tessera (text boxes, single
 # bars recoloured, dragged brackets) may look slightly different; the data, statistics and design are the same.
 
 ## 1. Data, read from the file ----------------------------------------------------
-${dataCode(sheet, dataFileName(base))}
+${dataCode(sheet, data)}
 ## 2. Statistics shown with the graph -------------------------------------------
 ${statsCode(sheet)}
 ${section}

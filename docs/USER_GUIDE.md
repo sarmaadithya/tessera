@@ -46,7 +46,7 @@ You can also take the **Quick Tour** (in the **Help** menu; on Windows, click **
 | Part | What it is |
 |---|---|
 | **Project** | One file (`.tessera`) with everything in it. Save with ⌘S; **Save As…** (⇧⌘S) makes a second file. |
-| **Experiment** | One data table with its analyses, graphs and notes. Experiments are listed in the sidebar; drag them to change the order. |
+| **Experiment** | One data table with its analyses, graphs and notes. Experiments are listed in the sidebar; drag them to change the order. To select several, use ⌘-click or ⇧-click (Ctrl-click on Windows and Linux); then add them all to a figure, [export them](#103-exporting-several-experiments-at-once) or delete them. |
 | **Graph** | One table can have several graphs, for example bars in one and a box plot in the other. Click **＋** beside **Graph 1** above the graph to add one. See [section 5](#several-graphs-of-the-same-data). |
 | **Result card** | One analysis of the table. A table can have several. |
 | **Figure** | A page that combines graphs from any experiment with images and text. |
@@ -564,7 +564,43 @@ Values you excluded are still in the data file. The script leaves them out in li
 
 If you change the CSV file later, the statistics in the script follow the new numbers, and so do bar, dot, box, mean-with-error and XY graphs. Before-after graphs, violins, survival curves, heat maps, pies and fitted curves keep the shapes Tessera drew, and the script warns you about that. Change the data in Tessera and export again instead.
 
-### 10.3 Sharing a project
+### 10.3 Exporting several experiments at once
+
+To save many graphs together with their data and R code:
+
+1. Choose **File**, **Export Experiments…** (⇧⌘E), or click the small export button beside **Experiments** in the sidebar.
+2. Tick the experiments you want. **Select all** ticks every one that has numbers in it.
+3. Tick what to save: graphs as **PDF**, **SVG**, **PNG** or **TIFF** (you can tick more than one), **R code**, **Data tables** and **Statistics**. Tessera remembers these choices.
+4. Click **Choose where to save…** and pick a place, such as your Documents folder.
+
+![The window for exporting several experiments](images/export-many.png)
+
+If you have already selected experiments in the sidebar, click **Export…** there, or right-click one of them. The window then opens with those ticked.
+
+Tessera makes a new folder named after your project, with a folder for each experiment:
+
+```
+My project - export
+├── Body weight
+│   ├── Body weight.pdf
+│   ├── Body weight - Tessera data.csv
+│   └── Body weight.R
+├── Training
+│   ├── Training - Graph 1.pdf
+│   ├── Training - Graph 1.R
+│   ├── Training - Graph 2.pdf
+│   ├── Training - Graph 2.R
+│   └── Training - Tessera data.csv
+└── Statistics.csv
+```
+
+- **Several graphs of one table** are all exported, each with its own script. They read the same data table, so keep the files of an experiment together.
+- **Nothing is overwritten.** If there is already a folder with that name, the new one gets a number.
+- **Statistics.csv** holds the results of every analysis, one result in each row: overall tests, effects, comparisons, effect sizes and fitted values, with confidence intervals and P values. The numbers are not rounded. It opens in Excel.
+- **Names.** Signs that Windows or a Mac doesn't allow in file names, such as `/` and `:`, become a hyphen. Long names are shortened.
+- Figures are not included. Export them from the figure itself.
+
+### 10.4 Sharing a project
 
 - **Send the `.tessera` file** to someone who has Tessera. It holds the data, analyses, graphs and figures.
 - **File, Share as Read-Only Web Page…** saves one HTML file that opens in any browser, for people without Tessera.
@@ -736,6 +772,7 @@ This works with fixed rules on your computer, without AI and without internet.
 |---|---|
 | ⌘N, ⌘O, ⌘S, ⇧⌘S | new experiment, open, save, save as |
 | ⌘I | import CSV or Excel |
+| ⇧⌘E | export several experiments |
 | ⇧⌘H | home screen |
 | ⌘Z, ⇧⌘Z | undo, redo |
 | ⌘V, ⇧⌘V | paste, paste transposed |

@@ -2,6 +2,16 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.5]
+
+**Export several experiments at once**
+
+- Save the graphs, data tables, R code and statistics of many experiments in one go. Choose **File**, **Export Experiments…** (⇧⌘E, on Windows and Linux Ctrl+Shift+E), or click the small export button beside **Experiments** in the sidebar.
+- Tick the experiments and what you want: graphs as PDF, SVG, PNG or TIFF (more than one if you like), data tables, R code and statistics. You choose the place once.
+- Tessera makes a new folder with one folder for each experiment. If a table has several graphs, all of them are exported, each with its own R script. Nothing that is already there is overwritten.
+- **Statistics.csv** holds every test, comparison, effect size and P value of these experiments in one table, for Excel or R.
+- You can also select experiments in the sidebar with ⌘-click or ⇧-click (Ctrl-click on Windows and Linux) and click **Export…**. **Select all** is new there too.
+
 ## [1.3.4]
 
 **Statistics**

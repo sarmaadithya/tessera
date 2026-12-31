@@ -65,6 +65,7 @@ jobs:
           - { name: rest, run: "rest" }
           - { name: last, run: "last" }
           - { name: choose, run: "choose-test" }
+          - { name: many, run: "export-many" }
           - { name: real, run: "win-real" }
           - { name: speed, run: "speed" }
           - { name: window, run: "win-window" }

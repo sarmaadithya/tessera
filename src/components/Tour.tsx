@@ -61,7 +61,7 @@ const Demo = {
 
 const STEPS: Step[] = [
   { title: 'Welcome to Tessera', body: <>A quick tour of the parts you will use most. Use the arrow keys or the buttons; press Esc to stop. You can see it again any time from <b>Help → Quick Tour</b>.</> },
-  { target: '[data-tour="experiments"]', place: 'right', title: 'Your experiments', body: <>Each experiment is a table with its graph and its analyses. <b>＋</b> starts a new one; drag them to change the order.</> },
+  { target: '[data-tour="experiments"]', place: 'right', title: 'Your experiments', body: <>Each experiment is a table with its graph and its analyses. <b>＋</b> starts a new one; drag them to change the order. The small export button saves the graphs, data tables, R code and statistics of <b>several experiments at once</b>.</> },
   { target: '[data-tour="table"]', place: 'right', title: 'Type or paste your data', body: <>Copy cells in Excel and press <b>{key('⌘V')}</b> in the first cell. Numbers with a decimal comma (4,5) are read correctly.</>, demo: Demo.paste },
   { target: '[data-tour="table"]', place: 'right', title: 'Paste transposed', body: <>If your columns should be rows, press <b>{key('⇧⌘V')}</b> instead, or right-click a cell → <b>Paste transposed</b>. Right-click a value to exclude it without deleting it.</>, demo: Demo.transpose },
   { target: '[data-tour="graph"]', place: 'left', title: 'Format anything by clicking it', body: <>Click a bar to select its data set, click it again to format just that bar. Click axes, titles, the legend or the stars to change them; drag text and brackets to move them.</>, demo: Demo.bar },

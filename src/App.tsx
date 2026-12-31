@@ -24,6 +24,7 @@ import AgentDialog from './components/AgentDialog';
 import { checkGraphPatch, controlState, findSheet, guessKind, tableFromColumns, tableKind, type ControlAction } from './model/control';
 import { consoleCall, consoleRestart, type AgentState } from './engine';
 import { graphFile } from './export';
+import ExportMany from './components/ExportMany';
 import { testTitle } from './components/ResultsView';
 import { shareHTML } from './model/share';
 import { tableFromLinked } from './components/ImportDialog';
@@ -418,6 +419,8 @@ export default function App() {
   const [dropFig, setDropFig] = useState<string | null>(null);
   // several experiments picked in the sidebar (⌘-click adds one, ⇧-click adds a range)
   const [picked, setPicked] = useState<string[]>([]);
+  const [exportIds, setExportIds] = useState<string[] | null>(null); // the window that exports several experiments
+  const openExport = (ids?: string[]) => { setScreen('project'); setExportIds(ids ?? latest.current.sheets.map((x) => x.id)); };
   const anchor = useRef<string | null>(null);
   const pickSheet = (e: React.MouseEvent, id: string) => {
     if (e.metaKey || e.ctrlKey) {
@@ -627,6 +630,7 @@ export default function App() {
       case 'whats-new': setNews({ from: null, all: true }); break;
       case 'rconsole': setConsoleOpen((v) => !v); break;
       case 'agent': setAgentOpen(true); break;
+      case 'export-many': openExport(picked.length > 1 ? picked : undefined); break;
       case 'share': doShare(); break;
       case 'theme-light': setTheme('light'); break;
       case 'theme-dark': setTheme('dark'); break;
@@ -757,6 +761,7 @@ export default function App() {
     { id: 'exp-svg', group: 'Export', title: 'Export graph as SVG', keywords: 'save vector illustrator', run: () => exportGraph('svg') },
     { id: 'exp-png', group: 'Export', title: 'Export graph as PNG (300 dpi)', keywords: 'save picture image', run: () => exportGraph('png') },
     { id: 'exp-tif', group: 'Export', title: 'Export graph as TIFF (300 dpi)', keywords: 'save picture image', run: () => exportGraph('tiff') },
+    { id: 'exp-many', group: 'Export', title: 'Export several experiments…', keywords: 'all everything batch graphs data tables csv r code statistics folder save', run: () => openExport(picked.length > 1 ? picked : undefined) },
     { id: 'copy', group: 'Export', title: 'Copy graph as a picture', keywords: 'clipboard powerpoint keynote word', run: () => copyGraph(sheet).then(() => notify('Graph copied')).catch((e) => notify(String(e))) },
     { id: 'fig-new', group: 'Figures', title: 'New figure', keywords: 'layout panels multi illustrator', run: addLayout },
     { id: 'fig-add', group: 'Figures', title: 'Add this graph to a figure', keywords: 'layout panel', run: addToFigure },
@@ -1053,6 +1058,7 @@ export default function App() {
                   <button onClick={() => { setMore(false); doSave(); }}>Save <kbd>⌘S</kbd></button>
                   <button onClick={() => { setMore(false); doSave(true); }}>Save as… <kbd>⇧⌘S</kbd></button>
                   <button onClick={() => { setMore(false); setImportOpen(true); }}>Import CSV or Excel… <kbd>⌘I</kbd></button>
+                  <button onClick={() => { setMore(false); openExport(picked.length > 1 ? picked : undefined); }}>Export experiments… <kbd>⇧⌘E</kbd></button>
                   <button onClick={() => { setMore(false); doShare(); }}>Share as a read-only web page…</button>
                   <div className="dm-sec">Analyze</div>
                   <button onClick={() => { setMore(false); chooseTest(); }}>Add an analysis…</button>
@@ -1101,21 +1107,24 @@ export default function App() {
           <div className="body">
             {sidebar && (
               <nav className="sidebar" data-tour="experiments" style={{ width: sideW }} tabIndex={-1}
-                onKeyDown={(e) => { if ((e.key === 'Backspace' || e.key === 'Delete') && picked.length && !(e.target as HTMLElement).closest('input,textarea')) { e.preventDefault(); deleteSheets(picked); } if (e.key === 'Escape') setPicked([]); if ((e.metaKey || e.ctrlKey) && e.key === 'a' && !(e.target as HTMLElement).closest('input,textarea')) { e.preventDefault(); setPicked(project.sheets.map((x) => x.id)); } }}>
+                onKeyDown={(e) => { if (document.querySelector('.modal-bg')) return; if ((e.key === 'Backspace' || e.key === 'Delete') && picked.length && !(e.target as HTMLElement).closest('input,textarea')) { e.preventDefault(); deleteSheets(picked); } if (e.key === 'Escape') setPicked([]); if ((e.metaKey || e.ctrlKey) && e.key === 'a' && !(e.target as HTMLElement).closest('input,textarea')) { e.preventDefault(); setPicked(project.sheets.map((x) => x.id)); } }}>
                 <div className="nav-scroll">
-                  <div className="side-head"><span>Experiments</span><button className="side-add" title="New experiment (⌘N)" onClick={() => setTplOpen(true)}><Icon name="plus" size={12} /></button></div>
+                  <div className="side-head"><span>Experiments</span><button className="side-add side-export" title="Export experiments: graphs, data tables and R code (⇧⌘E)" aria-label="Export experiments" onClick={() => openExport(picked.length > 1 ? picked : undefined)}><Icon name="import" size={12} /></button><button className="side-add" title="New experiment (⌘N)" onClick={() => setTplOpen(true)}><Icon name="plus" size={12} /></button></div>
                   {picked.length > 1 && (
                     <div className="pick-bar">
                       <b>{picked.length} selected</b>
-                      <button onClick={() => { addSheetToFigure(project.sheets.filter((x) => picked.includes(x.id)).map((x) => x.id)); setPicked([]); }} title="Add them all to the last figure">Add to figure</button>
-                      <button className="danger" onClick={() => deleteSheets(picked)}>Delete</button>
+                      {picked.length < project.sheets.length && <button className="link" title="Select all experiments (⌘A)" onClick={() => setPicked(project.sheets.map((x) => x.id))}>Select all</button>}
                       <button className="link" onClick={() => setPicked([])}>Clear</button>
+                      <span className="pick-break" />
+                      <button onClick={() => { addSheetToFigure(project.sheets.filter((x) => picked.includes(x.id)).map((x) => x.id)); setPicked([]); }} title="Add them all to the last figure">Add to figure</button>
+                      <button onClick={() => openExport(picked)} title="Save their graphs, data tables and R code in one go">Export…</button>
+                      <button className="danger" onClick={() => deleteSheets(picked)}>Delete</button>
                     </div>
                   )}
                   {project.sheets.map((s) => (
                     <div key={s.id} className={`exp-item${s.id === currentId && !layout ? ' current' : ''}${picked.includes(s.id) ? ' picked' : ''}${dropAt?.id === s.id ? (dropAt.after ? ' drop-after' : ' drop-before') : ''}`} onClick={(e) => { if (!pickSheet(e, s.id)) go(s.id, 'graph'); }} onContextMenu={(e) => { if ((e.target as HTMLElement).closest('input')) return; e.preventDefault(); const many = picked.length > 1 && picked.includes(s.id), ids = many ? picked : [s.id]; openContextMenu(e.clientX, e.clientY, [
                         ...(many ? [{ heading: `${ids.length} experiments` }] : [{ label: 'Rename', onClick: () => setRenaming(s.id) }, { label: 'Duplicate', onClick: () => duplicateSheet(s) }]),
-                        { label: 'Add to figure', onClick: () => { addSheetToFigure(ids); setPicked([]); } }, 'sep', { label: many ? `Delete ${ids.length} experiments` : 'Delete', danger: true, onClick: () => { void deleteSheets(ids); } }]); }} onDoubleClick={() => setRenaming(s.id)}
+                        { label: 'Add to figure', onClick: () => { addSheetToFigure(ids); setPicked([]); } }, { label: many ? `Export ${ids.length} experiments…` : 'Export…', onClick: () => openExport(ids) }, ...(project.sheets.length > 1 && ids.length < project.sheets.length ? [{ label: 'Select all experiments', onClick: () => setPicked(project.sheets.map((x) => x.id)) }] : []), 'sep', { label: many ? `Delete ${ids.length} experiments` : 'Delete', danger: true, onClick: () => { void deleteSheets(ids); } }]); }} onDoubleClick={() => setRenaming(s.id)}
                       draggable onDragStart={(e) => { e.dataTransfer.setData('application/x-tessera-sheet', s.id); e.dataTransfer.effectAllowed = 'copyMove'; dragSheet.current = s.id; }}
                       onDragEnd={() => { dragSheet.current = null; setDropAt(null); }}
                       // drop on another experiment to move it there (above or below, by where the pointer is)
@@ -1220,6 +1229,7 @@ export default function App() {
       <ContextMenuHost />
       <AskHost />
       <UpdateBanner notify={notify} quiet={screen !== 'home' || !!news || tourOn || newOpen || !!videoOpen || ackOpen} />
+      {exportIds && <ExportMany sheets={project.sheets} latest={() => latest.current.sheets} initial={exportIds} title={fileName.replace(/\.[^.]+$/, '')} rReady={!!rInfo?.ready} onClose={() => setExportIds(null)} />}
       {news && <WhatsNew {...news} onGuide={() => window.open(GUIDE_URL, '_blank')} onClose={() => setNews(null)} />}
       {tourOn && <Tour onClose={() => { setTourOn(false); markTourSeen(); }} onVideo={() => setVideoOpen('intro')} />}
       {videoOpen && <VideoDialog which={videoOpen} onClose={() => setVideoOpen(false)} />}
