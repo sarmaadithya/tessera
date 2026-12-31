@@ -39,7 +39,7 @@ On Windows and Linux, use **Ctrl** where this guide says **⌘**, **Shift** for 
 
 With your own data: click **Start from scratch**, choose **Compare groups**, copy your columns in Excel (with the group names in the first row), click the first cell and press ⌘V. Then click **Analyze** above the graph, and the test marked **Suggested**.
 
-You can also take the **Quick Tour** (in the **Help** menu), or watch the [intro video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4) and the [R code video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4).
+You can also take the **Quick Tour** (in the **Help** menu; on Windows, click **☰** first), or watch the [intro video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4) and the [R code video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4).
 
 ## 2. How Tessera is organised
 
@@ -53,7 +53,9 @@ You can also take the **Quick Tour** (in the **Help** menu), or watch the [intro
 
 **The home screen** (⇧⌘H) has ready-made starting points, your recent projects, **Open…**, **Import a spreadsheet…** and **Explore the example project**, which holds nine example experiments. You can also drop a file onto it.
 
-**Layout.** The buttons at the top right (⌘1 to ⌘4) show the table beside the graph, only the table, only the graph and results, or the graph below the table.
+**Layout.** The buttons at the top right (⌘1 to ⌘4) show the table beside the graph, only the table, only the graph and results, or the graph below the table. Until you choose one, Tessera puts the table beside the graph in a wide window, and above it in a narrow one. Drag the dividers between the parts to change their size, and double-click a divider for the usual size.
+
+**Menus.** On a Mac, the menus are at the top of the screen. On Windows, click **☰** at the top left or press **Alt**. On Linux, they are at the top of the window.
 
 **Notes** (⇧⌘N) keeps a lab-notebook text with each experiment.
 

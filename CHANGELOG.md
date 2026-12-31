@@ -10,6 +10,14 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 - **Choose a test…** no longer runs a test that you then have to change. It shows a list of all tests for your table. Pick one, check its settings and press **Run**. The same goes for **Add an analysis** in the menus.
 - A new table for repeated measurements no longer starts with a repeated-measures ANOVA. The test that fits is marked **Suggested**, and nothing runs until you click it. With two columns, that is a paired t test.
 
+**Large windows and Windows**
+
+- Graphs use the space they have. On a large screen a graph is drawn larger, and the table, the graph and the results share the height of the window. Exports keep the size you set.
+- In a wide window the table stands beside the graph, with the results under it. Choose another arrangement at the top right and Tessera remembers it.
+- **Windows:** the toolbar is now the title bar, as on a Mac, so there is more room for your work. The menus (**File**, **Edit** and so on) open from the **☰** button at the top left, or with **Alt**.
+- The buttons above the graph stay together instead of spreading over a wide window.
+- With the R code open, the graph is no longer drawn very small.
+
 **Help**
 
 - The intro video, the quick tour and the user guide show how to make several graphs of the same data: click **＋** beside **Graph 1**, then choose another **Graph type**.
