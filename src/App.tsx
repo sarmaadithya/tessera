@@ -38,8 +38,6 @@ import { useMenuClose } from './components/menuClose';
 import { useEffects } from './effects';
 import AskHost, { ask } from './components/Ask';
 import SheetThumb, { sharedLook } from './components/SheetThumb';
-import { defaultAnalysis } from './model/defaults';
-import { suggestTests } from './model/suggest';
 import Acknowledgements from './components/Acknowledgements';
 import { onStarScale, setStarScale } from './model/starScale';
 import DataGrid from './components/DataGrid';
@@ -380,18 +378,16 @@ export default function App() {
     setCurrentId(copy.id);
   };
   /** Add another analysis of the current table (e.g. a one-sample test next to a comparison between groups). */
-  const addSlot = (given?: AnalysisRequest, quiet = false) => {
-    const k = sheet.data.kind;
-    // no fixed default (it used to be a two-way ANOVA for every grouped table): take the best guess for this table, opened so it can be changed
-    const a: AnalysisRequest | null = given ?? suggestTests(sheet)[0]?.a ?? defaultAnalysis(k);
-    if (!a) return;
+  const addSlot = (a: AnalysisRequest, quiet = false) => {
     if (pane === 'data') setPane('split');
-    if (!sheet.analysis) { updateSheet(sheet.id, { analysis: a }); setScreen('project'); setLayoutId(null); if (!given || !quiet) setCardOpen(given ? null : MAIN); return; }
+    setScreen('project'); setLayoutId(null);
+    if (!sheet.analysis) { updateSheet(sheet.id, { analysis: a }); if (!quiet) setCardOpen(null); return; }
     const sl = newSlot(a);
     updateSheet(sheet.id, (s) => ({ extra: [...(s.extra ?? []), sl] }));
-    setScreen('project'); setLayoutId(null);
-    if (!given) setCardOpen(sl.id);
   };
+  /** The experiment for which the list of tests is open. Tessera never picks one: nothing runs until the user presses Run. */
+  const [choosing, setChoosing] = useState<string | null>(null);
+  const chooseTest = () => { if (pane === 'data') setPane('split'); setScreen('project'); setLayoutId(null); setChoosing(sheet.id); };
   const changeSlot = (slot: string, analysis: AnalysisRequest | null) => {
     if (!analysis) {
       lastPush.current = 0; // a step of its own in the undo history
@@ -711,7 +707,7 @@ export default function App() {
     { id: 'home', group: 'Go to', title: 'Home', keywords: 'start recent templates', run: () => setScreen('home') },
     ...project.sheets.map((s) => ({ id: `go-${s.id}`, group: 'Go to', title: s.name, hint: 'experiment', keywords: 'open experiment table', run: () => go(s.id, 'graph') })),
     ...layouts.map((l) => ({ id: `fig-${l.id}`, group: 'Go to', title: l.name, hint: 'figure', keywords: 'figure layout', run: () => { setLayoutId(l.id); setView('layout'); setScreen('project'); } })),
-    { id: 'add-analysis', group: 'Analyze', title: 'Add an analysis of this table…', keywords: 'test statistics compare new', run: () => addSlot() },
+    { id: 'add-analysis', group: 'Analyze', title: 'Add an analysis of this table…', keywords: 'test statistics compare new', run: chooseTest },
     { id: 'transform', group: 'Analyze', title: 'Transform values…', keywords: 'log normalize process', run: () => setProcess('transform') },
     { id: 'normalize', group: 'Analyze', title: 'Normalize / fraction of total…', keywords: 'percent', run: () => setProcess('normalize') },
     { id: 'simulate', group: 'Analyze', title: 'Simulate data / Monte Carlo power…', keywords: 'simulate random fake monte carlo power sample size', run: () => setSimOpen(true) },
@@ -1039,7 +1035,7 @@ export default function App() {
                   <button onClick={() => { setMore(false); setImportOpen(true); }}>Import CSV or Excel… <kbd>⌘I</kbd></button>
                   <button onClick={() => { setMore(false); doShare(); }}>Share as a read-only web page…</button>
                   <div className="dm-sec">Analyze</div>
-                  <button onClick={() => { setMore(false); addSlot(); }}>Add an analysis…</button>
+                  <button onClick={() => { setMore(false); chooseTest(); }}>Add an analysis…</button>
                   <button onClick={() => { setMore(false); setProcess('transform'); }}>Transform…</button>
                   <button onClick={() => { setMore(false); setProcess('normalize'); }}>Normalize / fraction of total…</button>
                   <button onClick={() => { setMore(false); setProcess('baseline'); }}>Remove baseline…</button>
@@ -1184,7 +1180,7 @@ export default function App() {
                           inspectorSignal={inspectorSig} gallerySignal={gallerySig} textSignal={textSig} />
                         <Splitter dir="y" onDrag={resizer(() => graphH, setGraphH)} onReset={resetGraphH} title="Drag to give the graph or the results more room. Double-click for the usual size." />
                         <ResultCards sheet={sheet} running={running} open={cardOpen} setOpen={setCardOpen}
-                          onChangeAnalysis={changeSlot} onMark={markSlot} onAdd={(a) => addSlot(a)} onReorder={(cardOrder) => updateSheet(sheet.id, { cardOrder })}
+                          onChangeAnalysis={changeSlot} onMark={markSlot} onAdd={(a) => addSlot(a)} choosing={choosing === sheet.id} setChoosing={(on) => setChoosing(on ? sheet.id : null)} onReorder={(cardOrder) => updateSheet(sheet.id, { cardOrder })}
                           onRun={(id) => { lastRun.current[`${sheet.id}:${id}`] = ''; runSlot(sheet, id); }} />
                       </section>
                     )}

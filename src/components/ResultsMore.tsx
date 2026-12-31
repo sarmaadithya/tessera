@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { TestSelect } from './TestSelect';
 // Results for the remaining analyses, plus small result charts (ROC, Bland-Altman, volcano, scree).
 import type { AnalysisRequest, Sheet } from '../types';
 import { fmt, formatP, stars } from '../model/stats';
@@ -212,34 +213,31 @@ export function MultivarPicker({ sheet, a, set }: { sheet: Sheet; a: AnalysisReq
   const vars = md ? md.vars : [];
   const an = a?.analysis ?? 'correlation_matrix';
   const xs = a?.x ?? vars.map((_, i) => i);
+  const pick = (
+    <TestSelect label="Analysis" value={a ? an : ''} onPick={(v) => (v === 'mixed' ? set({ ...startModel(sheet), test: 'multivar', analysis: 'mixed' }) : set({ test: 'multivar', analysis: v, ...(v === 'multiple_regression' || v === 'logistic' ? { y: a?.y ?? vars.length - 1 } : {}) }))}
+      groups={[{ items: [
+        { v: 'correlation_matrix', label: 'Correlation matrix (Pearson)' },
+        { v: 'correlation_matrix_s', label: 'Correlation matrix (Spearman)' },
+        { v: 'multiple_regression', label: 'Multiple linear regression' },
+        { v: 'logistic', label: 'Multiple logistic regression (Y = 0/1)' },
+        { v: 'pca', label: 'Principal component analysis' },
+        { v: 'kmeans', label: 'K-means clustering' },
+        { v: 'hclust', label: 'Hierarchical clustering' },
+        { v: 'mixed', label: 'Linear / mixed model (LM, GLM, LMM, GLMM)…' },
+      ] }]} />
+  );
+  if (!a) return pick;
   if (an === 'mixed') {
     return (
       <>
-        <label>Analysis
-          <select value={an} onChange={(e) => set({ test: 'multivar', analysis: e.target.value })}>
-            <option value="mixed">Linear / mixed model (LM, GLM, LMM, GLMM)</option>
-            <option value="correlation_matrix">Correlation matrix (Pearson)</option>
-            <option value="multiple_regression">Multiple linear regression</option>
-          </select>
-        </label>
+        {pick}
         <ModelBuilder sheet={sheet} a={a} set={(p) => set({ ...p, test: 'multivar', analysis: 'mixed' })} />
       </>
     );
   }
   return (
     <>
-      <label>Analysis
-        <select value={an} onChange={(e) => e.target.value === 'mixed' ? set({ ...startModel(sheet), test: 'multivar', analysis: 'mixed' }) : set({ test: 'multivar', analysis: e.target.value, ...(e.target.value === 'multiple_regression' || e.target.value === 'logistic' ? { y: a?.y ?? vars.length - 1 } : {}) })}>
-          <option value="correlation_matrix">Correlation matrix (Pearson)</option>
-          <option value="correlation_matrix_s">Correlation matrix (Spearman)</option>
-          <option value="multiple_regression">Multiple linear regression</option>
-          <option value="logistic">Multiple logistic regression (Y = 0/1)</option>
-          <option value="pca">Principal component analysis</option>
-          <option value="kmeans">K-means clustering</option>
-          <option value="hclust">Hierarchical clustering</option>
-          <option value="mixed">Linear / mixed model (LM, GLM, LMM, GLMM)…</option>
-        </select>
-      </label>
+      {pick}
       {(an === 'multiple_regression' || an === 'logistic') && (
         <label>Dependent (Y)<select value={a?.y ?? vars.length - 1} onChange={(e) => set({ y: Number(e.target.value) })}>{vars.map((v, i) => <option key={i} value={i}>{v}</option>)}</select></label>
       )}

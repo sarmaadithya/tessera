@@ -1,6 +1,7 @@
 // Results views for XY, contingency and survival tables.
 import FitOptions, { ResidualPlot } from './FitOptions';
 import Tip from './Tip';
+import { RunButtons, TestSelect } from './TestSelect';
 import { useState } from 'react';
 import type { AnalysisRequest, Sheet } from '../types';
 import { fmt, formatP, stars } from '../model/stats';
@@ -46,18 +47,16 @@ export function RCode({ code, sheet, analysis, onChange }: { code: string; sheet
 function XYPicker({ a, set }: { a: AnalysisRequest | null; set: (p: Partial<AnalysisRequest>) => void }) {
   return (
     <>
-      <label>Analysis
-        <select value={a?.analysis ?? ''} onChange={(e) => set({ test: 'xy', analysis: e.target.value, model: e.target.value === 'nonlinear' ? a?.model ?? 'fpl' : undefined, constraints: undefined, compare: undefined })}>
-          <option value="" disabled>Choose an analysis…</option>
-          <option value="linear">Simple linear regression</option>
-          <option value="nonlinear">Nonlinear regression (curve fit)</option>
-          <option value="correlation">Correlation (Pearson and Spearman)</option>
-          <option value="deming">Deming (Model II) linear regression</option>
-          <option value="logistic">Simple logistic regression (Y = 0 or 1)</option>
-          <option value="lowess">Fit LOWESS smoothing curve</option>
-          <option value="auc">Area under the curve</option>
-        </select>
-      </label>
+      <TestSelect label="Analysis" value={a?.analysis ?? ''} onPick={(v) => set({ test: 'xy', analysis: v, model: v === 'nonlinear' ? a?.model ?? 'fpl' : undefined, constraints: undefined, compare: undefined })}
+        groups={[{ items: [
+          { v: 'linear', label: 'Simple linear regression' },
+          { v: 'nonlinear', label: 'Nonlinear regression (curve fit)' },
+          { v: 'correlation', label: 'Correlation (Pearson and Spearman)' },
+          { v: 'deming', label: 'Deming (Model II) linear regression' },
+          { v: 'logistic', label: 'Simple logistic regression (Y = 0 or 1)' },
+          { v: 'lowess', label: 'Fit LOWESS smoothing curve' },
+          { v: 'auc', label: 'Area under the curve' },
+        ] }]} />
       {(a?.analysis === 'linear' || a?.analysis === 'nonlinear') && (
         <label>Interpolate unknown Y values
           <input placeholder="e.g. 25, 50, 75" defaultValue={(a.unknowns ?? []).join(', ')} key={(a.unknowns ?? []).join(',')}
@@ -204,21 +203,14 @@ export default function OtherResults({ sheet, running, onChangeAnalysis, onRun }
         {kind === 'xy' && a?.analysis === 'nonlinear' && <FitOptions sheet={sheet} a={a} set={set} />}
         {kind === 'contingency' && (
           <>
-            <label>Test
-              <select value={a?.test ?? 'fisher'} onChange={(e) => set({ test: e.target.value })}>
-                <option value="fisher">Fisher's exact test</option>
-                <option value="chisq">Chi-square test</option>
-              </select>
-            </label>
+            <TestSelect label="Test" value={a?.test ?? ''} onPick={(test) => set({ test })} groups={[{ items: [{ v: 'fisher', label: 'Fisher\'s exact test' }, { v: 'chisq', label: 'Chi-square test' }] }]} />
             {a?.test === 'chisq' && <label className="check"><input type="checkbox" checked={!!a.yates} onChange={(e) => set({ yates: e.target.checked })} /> Yates' continuity correction (2×2)</label>}
           </>
         )}
-        {kind === 'survival' && <label>Analysis<select value="survival" onChange={() => set({ test: 'survival' })}><option value="survival">Kaplan-Meier survival analysis</option></select></label>}
-        <button className="primary" onClick={() => (a ? onRun() : set({}))} disabled={running || (kind === 'xy' && !a?.analysis)}>{running ? 'Running…' : a ? 'Re-run' : 'Analyze'}</button>
-        {a && <button className="link" onClick={() => onChangeAnalysis(null)}>Remove analysis</button>}
+        {kind === 'survival' && <TestSelect label="Analysis" value={a ? 'survival' : ''} onPick={() => set({ test: 'survival' })} groups={[{ items: [{ v: 'survival', label: 'Kaplan-Meier survival analysis' }] }]} />}
+        <RunButtons a={a} running={running} ready={kind !== 'xy' || !!a?.analysis} onRun={onRun} onRemove={() => onChangeAnalysis(null)} />
       </div>
       {sheet.resultError && <div className="error-box"><b>R could not run this analysis.</b> {sheet.resultError}</div>}
-      {!a && <div className="empty">Choose an analysis above. Results update automatically whenever you change the data.</div>}
       {r && !sheet.resultError && r.kind === kind && (
         <div className="results-body">
           <h3>{r.test_label}</h3>

@@ -1,3 +1,4 @@
+import { useContext } from 'react';
 import type { AnalysisRequest, Comparison, Sheet } from '../types';
 import { fmt, formatP, stars } from '../model/stats';
 import { seriesNames } from '../model/extract';
@@ -8,6 +9,7 @@ import { autoPairs } from '../model/suggest';
 import { COLUMN_TESTS, groupedAsColumns } from '../model/extract';
 import { MixedResults, MultipleTResults, MultivarPicker, MultivarResults, NestedResults, PartsResults, QQPlot, SpecialColumnResults } from './ResultsMore';
 import Tip from './Tip';
+import { Draft, RunButtons, TestSelect } from './TestSelect';
 
 interface Props {
   sheet: Sheet;
@@ -15,6 +17,34 @@ interface Props {
   onChangeAnalysis: (a: AnalysisRequest | null) => void;
   onRun: () => void;
 }
+
+const groupedTests = [
+  { group: 'Two-way tests', items: [
+    { v: 'anova2', label: 'Two-way ANOVA' },
+    { v: 'anova2_rm', label: 'Two-way repeated-measures ANOVA (subcolumns = same subjects across rows)' },
+    { v: 'anova2_rm_both', label: 'Two-way RM ANOVA, both factors repeated (each subject in every row and data set)' },
+    { v: 'anova3', label: 'Three-way ANOVA (name groups “B level / C level”)' },
+  ] },
+  { group: 'Two-way tests, nonparametric', items: [
+    { v: 'art', label: 'Aligned rank transform ANOVA — nonparametric two-way' },
+    { v: 'art_rm', label: 'Aligned rank transform ANOVA — nonparametric, repeated measures across rows' },
+    { v: 'art_rm_both', label: 'Aligned rank transform ANOVA — nonparametric, both factors repeated' },
+  ] },
+  { group: 'One comparison per row', items: [
+    { v: 'multiple_t', label: 'Multiple t tests — one per row' },
+    { v: 'multiple_t_paired', label: 'Multiple paired t tests — one per row (subcolumns = same subject)' },
+    { v: 'multiple_mw', label: 'Multiple Mann-Whitney tests — one per row (nonparametric)' },
+    { v: 'multiple_wilcoxon', label: 'Multiple Wilcoxon matched-pairs tests — one per row (nonparametric, paired)' },
+  ] },
+  { group: 'Each group on its own', items: [
+    { v: 'one_sample', label: 'One-sample t test — each group in each row vs a value' },
+    { v: 'one_sample_wilcoxon', label: 'Wilcoxon signed-rank test — each group in each row vs a value (nonparametric)' },
+    { v: 'normality', label: 'Normality — each group in each row' },
+  ] },
+  { group: 'Models', items: [
+    { v: 'mixed', label: 'Linear / mixed model (LMM, GLM, GLMM)…' },
+  ] },
+];
 
 const columnTests = [
   { group: 'Compare two columns', items: [
@@ -209,6 +239,8 @@ function EffectSizes({ r }: { r: any }) {
 export default function ResultsView(props: Props) {
   const k = props.sheet.data.kind;
   const inner = props.sheet.analysis?.test === 'mixed' && k !== 'multivar' ? <ModelPanel {...props} /> : k === 'column' || k === 'grouped' ? <ColumnResults {...props} /> : k === 'nested' || k === 'multivar' || k === 'parts' ? <MorePanel {...props} /> : <OtherResults {...props} />;
+  const draft = useContext(Draft);
+  if (draft) return <div className="results-wrap draft">{inner}</div>;
   return <div className="results-wrap">{inner}<EffectSizes r={props.sheet.result} /></div>;
 }
 
@@ -216,13 +248,13 @@ export default function ResultsView(props: Props) {
 /** Linear / generalized / mixed model on a column, grouped or nested table (one row per value). */
 function ModelPanel({ sheet, running, onChangeAnalysis, onRun }: Props) {
   const a = sheet.analysis!, r = sheet.result, k = sheet.data.kind;
-  const back = (): AnalysisRequest => (k === 'column' ? { test: 'anova1', posthoc: 'tukey' } : k === 'grouped' ? { test: 'anova2', posthoc: 'sidak' } : { test: 'nested' });
+  const draft = useContext(Draft);
+  const back = (): AnalysisRequest | null => (draft ? null : k === 'column' ? { test: 'anova1', posthoc: 'tukey' } : k === 'grouped' ? { test: 'anova2', posthoc: 'sidak' } : { test: 'nested' });
   return (
     <div className="results-view">
       <div className="analysis-bar">
         <label>Analysis<select value="mixed" onChange={() => onChangeAnalysis(back())}><option value="mixed">Linear / mixed model (LM, GLM, LMM, GLMM)</option><option value="back">← Back to {k === 'nested' ? 'the nested test' : 'the standard tests'}</option></select></label>
-        <button className="primary" onClick={onRun} disabled={running}>{running ? 'Running…' : 'Re-run'}</button>
-        <button className="link" onClick={() => onChangeAnalysis(null)}>Remove analysis</button>
+        <RunButtons a={a} running={running} onRun={onRun} onRemove={() => onChangeAnalysis(null)} />
       </div>
       <ModelBuilder sheet={sheet} a={a} set={(p) => onChangeAnalysis({ ...a, ...p, test: 'mixed' })} />
       {sheet.resultError && <div className="error-box"><b>R could not fit this model.</b> {sheet.resultError}</div>}
@@ -244,13 +276,12 @@ function MorePanel({ sheet, running, onChangeAnalysis, onRun }: Props) {
     <div className="results-view">
       <div className="analysis-bar">
         {k === 'multivar' && <MultivarPicker sheet={sheet} a={a} set={set} />}
-        {k === 'nested' && <label>Analysis<select value="nested" onChange={(e) => (e.target.value === 'mixed' ? onChangeAnalysis(startModel(sheet)) : set({ test: 'nested' }))}><option value="nested">{sheet.data.kind === 'nested' && sheet.data.groups.length > 2 ? 'Nested one-way ANOVA' : 'Nested t test'} (mixed model)</option><option value="mixed">Linear / mixed model (LMM, GLM, GLMM)…</option></select></label>}
-        {k === 'parts' && <label>Analysis<select value="fraction" onChange={() => set({ test: 'fraction' })}><option value="fraction">Fraction of total</option></select></label>}
-        <button className="primary" onClick={() => (a ? onRun() : set({}))} disabled={running}>{running ? 'Running…' : a ? 'Re-run' : 'Analyze'}</button>
-        {a && <button className="link" onClick={() => onChangeAnalysis(null)}>Remove analysis</button>}
+        {k === 'nested' && <TestSelect label="Analysis" value={a ? 'nested' : ''} onPick={(v) => (v === 'mixed' ? onChangeAnalysis(startModel(sheet)) : set({ test: 'nested' }))}
+          groups={[{ items: [{ v: 'nested', label: `${sheet.data.kind === 'nested' && sheet.data.groups.length > 2 ? 'Nested one-way ANOVA' : 'Nested t test'} (mixed model)` }, { v: 'mixed', label: 'Linear / mixed model (LMM, GLM, GLMM)…' }] }]} />}
+        {k === 'parts' && <TestSelect label="Analysis" value={a ? 'fraction' : ''} onPick={() => set({ test: 'fraction' })} groups={[{ items: [{ v: 'fraction', label: 'Fraction of total' }] }]} />}
+        <RunButtons a={a} running={running} onRun={onRun} onRemove={() => onChangeAnalysis(null)} />
       </div>
       {sheet.resultError && <div className="error-box"><b>R could not run this analysis.</b> {sheet.resultError}</div>}
-      {!a && <div className="empty">Choose an analysis above.</div>}
       {r && !sheet.resultError && (
         <div className="results-body">
           <h3>{r.test_label}</h3>
@@ -293,13 +324,8 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
       <div className="analysis-bar">
         {columnLike ? (
           <>
-            <label>Test
-              <select value={a && COLUMN_TESTS.includes(a.test) ? a.test : ''} onChange={(e) => pickTest(e.target.value)}>
-                <option value="" disabled>Choose an analysis…</option>
-                {columnTests.map((g) => <optgroup key={g.group} label={g.group}>{g.items.filter((t) => !asCol || t.v !== 'mixed').map((t) => <option key={t.v} value={t.v}>{t.label}</option>)}</optgroup>)}
-                {asCol && <optgroup label="Two factors table"><option value="mixed">Linear / mixed model (LMM, GLM, GLMM)…</option></optgroup>}
-              </select>
-            </label>
+            <TestSelect label="Test" value={a && COLUMN_TESTS.includes(a.test) ? a.test : ''} onPick={pickTest}
+              groups={[...columnTests.map((g) => ({ ...g, items: g.items.filter((t) => !asCol || t.v !== 'mixed') })).filter((g) => g.items.length), ...(asCol ? [{ group: 'Two factors table', items: [{ v: 'mixed', label: 'Linear / mixed model (LMM, GLM, GLMM)…' }] }] : [])]} />
             {asCol && <Tip line={asCol.along === 'cols' ? 'Compares the data sets of this one row' : 'Compares the rows of this one data set'}>This Two factors table has {asCol.along === 'cols' ? 'one row' : 'one data set (column)'}, so it is analysed like a Groups table: each {asCol.along === 'cols' ? 'data set' : 'row'} is one group and the k-th subcolumn is the same subject everywhere — that pairing is what paired t tests and repeated-measures ANOVA use.</Tip>}
             {a && twoSample.includes(a.test) && (
               <>
@@ -340,9 +366,7 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
           </>
         ) : (
           <>
-            <label>Test
-              <select value={a?.test === 'multiple_t' ? (a.nonparametric ? (a.paired ? 'multiple_wilcoxon' : 'multiple_mw') : a.paired ? 'multiple_t_paired' : 'multiple_t') : a?.test === 'anova3' ? 'anova3' : a?.test === 'one_sample' ? 'one_sample' : a?.test === 'one_sample_wilcoxon' ? 'one_sample_wilcoxon' : a?.test === 'normality' ? 'normality' : a?.test === 'art' ? (a.rm ? (a.rmBoth ? 'art_rm_both' : 'art_rm') : 'art') : a?.rm ? (a.rmBoth ? 'anova2_rm_both' : 'anova2_rm') : 'anova2'} onChange={(e) => {
-                const v = e.target.value;
+            <TestSelect label="Test" groups={groupedTests} value={!a ? '' : a?.test === 'multiple_t' ? (a.nonparametric ? (a.paired ? 'multiple_wilcoxon' : 'multiple_mw') : a.paired ? 'multiple_t_paired' : 'multiple_t') : a?.test === 'anova3' ? 'anova3' : a?.test === 'one_sample' ? 'one_sample' : a?.test === 'one_sample_wilcoxon' ? 'one_sample_wilcoxon' : a?.test === 'normality' ? 'normality' : a?.test === 'art' ? (a.rm ? (a.rmBoth ? 'art_rm_both' : 'art_rm') : 'art') : a?.rm ? (a.rmBoth ? 'anova2_rm_both' : 'anova2_rm') : 'anova2'} onPick={(v) => {
                 if (v === 'mixed') return onChangeAnalysis(startModel(sheet));
                 // whole new request, so settings of the previous test don't leak into this one
                 if (v.startsWith('multiple_')) return onChangeAnalysis({ test: 'multiple_t', paired: v === 'multiple_t_paired' || v === 'multiple_wilcoxon', nonparametric: v === 'multiple_wilcoxon' || v === 'multiple_mw' || undefined, correction: 'holm_sidak', pairs: a?.test === 'multiple_t' && a.pairs?.length ? a.pairs : sheet.data.kind === 'grouped' ? autoPairs(sheet.data.cols) : undefined });
@@ -351,24 +375,7 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
                 if (v === 'anova3') return onChangeAnalysis({ test: 'anova3' });
                 if (v.startsWith('art')) return onChangeAnalysis({ test: 'art', rm: v !== 'art' || undefined, rmBoth: v === 'art_rm_both' || undefined });
                 onChangeAnalysis({ test: 'anova2', rm: v.startsWith('anova2_rm'), rmBoth: v === 'anova2_rm_both' || undefined, posthoc: 'sidak' });
-              }}>
-                <option value="anova2">Two-way ANOVA</option>
-                <option value="anova2_rm">Two-way repeated-measures ANOVA (subcolumns = same subjects across rows)</option>
-                <option value="anova2_rm_both">Two-way RM ANOVA, both factors repeated (each subject in every row and data set)</option>
-                <option value="multiple_t">Multiple t tests — one per row</option>
-                <option value="multiple_t_paired">Multiple paired t tests — one per row (subcolumns = same subject)</option>
-                <option value="art">Aligned rank transform ANOVA — nonparametric two-way</option>
-                <option value="art_rm">Aligned rank transform ANOVA — nonparametric, repeated measures across rows</option>
-                <option value="art_rm_both">Aligned rank transform ANOVA — nonparametric, both factors repeated</option>
-                <option value="multiple_wilcoxon">Multiple Wilcoxon matched-pairs tests — one per row (nonparametric, paired)</option>
-                <option value="multiple_mw">Multiple Mann-Whitney tests — one per row (nonparametric)</option>
-                <option value="one_sample">One-sample t test — each group in each row vs a value</option>
-                <option value="one_sample_wilcoxon">Wilcoxon signed-rank test — each group in each row vs a value (nonparametric)</option>
-                <option value="normality">Normality — each group in each row</option>
-                <option value="anova3">Three-way ANOVA (name groups “B level / C level”)</option>
-                <option value="mixed">Linear / mixed model (LMM, GLM, GLMM)…</option>
-              </select>
-            </label>
+              }} />
             {a?.test === 'multiple_t' && sheet.data.kind === 'grouped' && sheet.data.cols.length > 2 && (() => {
               const cols = sheet.data.cols;
               const cur = a.pairs?.length ? a.pairs : [[0, 1] as [number, number]];
@@ -398,7 +405,7 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
                 </select>
               </label>
             )}
-            {a?.test !== 'multiple_t' && a?.test !== 'anova3' && a?.test !== 'art' && a?.test !== 'one_sample' && a?.test !== 'one_sample_wilcoxon' && a?.test !== 'normality' && <label>Compare
+            {a && a.test !== 'multiple_t' && a?.test !== 'anova3' && a?.test !== 'art' && a?.test !== 'one_sample' && a?.test !== 'one_sample_wilcoxon' && a?.test !== 'normality' && <label>Compare
               <select value={a?.family ?? 'within_rows'} onChange={(e) => setA({ family: e.target.value })}>
                 <option value="within_rows">groups within each row ({sheet.data.kind === 'grouped' ? sheet.data.rowFactor : ''})</option>
                 <option value="within_cols">rows within each group</option>
@@ -424,12 +431,10 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
             </select>
           </label>
         )}
-        <button className="primary" onClick={() => (a ? onRun() : setA({}))} disabled={running}>{running ? 'Running…' : a ? 'Re-run' : 'Analyze'}</button>
-        {a && <button className="link" onClick={() => onChangeAnalysis(null)}>Remove analysis</button>}
+        <RunButtons a={a} running={running} onRun={onRun} onRemove={() => onChangeAnalysis(null)} />
       </div>
 
       {sheet.resultError && <div className="error-box"><b>R could not run this analysis.</b> {sheet.resultError}</div>}
-      {!a && <div className="empty">Choose a test above. Results update automatically whenever you change the data.</div>}
 
       {r && !sheet.resultError && r.special && r.special !== 'rm2' && (
         <div className="results-body">

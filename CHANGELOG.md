@@ -2,6 +2,10 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+- **Choose a test…** no longer runs a test that you then have to change. It shows a list of all tests for your table. Pick one, check its settings and press **Run**. The same goes for **Add an analysis** in the menus.
+
 ## [1.3.3]
 
 **Clicking on the graph**

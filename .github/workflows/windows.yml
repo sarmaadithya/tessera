@@ -64,6 +64,7 @@ jobs:
           - { name: broad, run: "broad" }
           - { name: rest, run: "rest" }
           - { name: last, run: "last" }
+          - { name: choose, run: "choose-test" }
           - { name: real, run: "win-real" }
           - { name: speed, run: "speed" }
           - { name: looks, run: "looks" }

@@ -381,7 +381,7 @@ With nothing selected, **Format** has these parts:
 ### 7.1 Running a test
 
 1. Look at the **Add an analysis** card under the graph. The best guess for your table is marked **Suggested**, with the reason. Nothing runs until you click.
-2. Click a test, or **Choose a test…** for all of them.
+2. Click a suggested test to run it. Or click **Choose a test…** for a list of all tests for this table: pick one, check its settings and press **Run**. Nothing runs before that.
 3. Read the result card: a plain sentence such as “The groups differ”, and the main numbers.
 4. Click **Details & settings** for the options, the full tables, the checks and the R code.
 

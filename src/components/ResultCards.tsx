@@ -1,7 +1,8 @@
 // Results as cards: a plain-language headline first, the reporting line underneath, and the full tables,
 // settings and R code one click away.
 import { suggestTests } from '../model/suggest';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Draft } from './TestSelect';
 import type { AnalysisRequest, GraphMark, Sheet } from '../types';
 import { allSlots, MAIN, markable, slotSheet } from '../model/slots';
 import { plainSummary } from '../model/plain';
@@ -26,14 +27,17 @@ interface Props {
   onChangeAnalysis: (slotId: string, a: AnalysisRequest | null) => void;
   onMark: (slotId: string, m: Partial<GraphMark>) => void;
   onRun: (slotId: string) => void;
-  onAdd: (a?: AnalysisRequest) => void;
+  onAdd: (a: AnalysisRequest) => void;
+  /** the list of all tests is open: a new analysis is being set up, and nothing has run yet */
+  choosing: boolean;
+  setChoosing: (on: boolean) => void;
   /** the user moved a card: the new order of analysis ids */
   onReorder?: (ids: string[]) => void;
 }
 
 const SYMBOLS = ['*', '#', '†', '‡', '§', '$', '&', 'p'];
 
-export default function ResultCards({ sheet, running, open, setOpen, onChangeAnalysis, onMark, onRun, onAdd, onReorder }: Props) {
+export default function ResultCards({ sheet, running, open, setOpen, onChangeAnalysis, onMark, onRun, onAdd, choosing, setChoosing, onReorder }: Props) {
   const all = allSlots(sheet).filter((l) => l.analysis);
   // cards in the order the user arranged them (new analyses go at the end)
   const order = sheet.cardOrder ?? [];
@@ -60,6 +64,10 @@ export default function ResultCards({ sheet, running, open, setOpen, onChangeAna
   const graphable = kind === 'column' || kind === 'grouped' || kind === 'nested';
   // best guesses for this table, best first; nothing runs until one is clicked
   const quick = suggestTests(sheet);
+  // a new analysis: first the test, then its settings, and only then Run
+  const [draft, setDraft] = useState<AnalysisRequest | null>(null);
+  const addCard = useRef<HTMLDivElement>(null);
+  useEffect(() => { setDraft(null); if (choosing) requestAnimationFrame(() => addCard.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); }, [choosing, sheet.id]);
 
   return (
     <div className="cards" data-tour="results">
@@ -115,14 +123,26 @@ export default function ResultCards({ sheet, running, open, setOpen, onChangeAna
           </div>
         );
       })}
-      <div className="card add-card">
-        <div className="card-top"><span className="card-test"><Icon name="plus" size={12} /> Add an analysis</span></div>
-        <div className="quick">
-          {quick.map((q, i) => <button key={q.label} className={i === 0 && q.why ? 'suggested' : ''} title={q.why} onClick={() => onAdd(q.a)}>{i === 0 && q.why && <span className="sug-tag">Suggested</span>}{q.label}</button>)}
-          <button onClick={() => onAdd()}>Choose a test…</button>
+      <div className={`card add-card${choosing ? ' choosing' : ''}`} ref={addCard}>
+        <div className="card-top">
+          <span className="card-test">{!choosing && <Icon name="plus" size={12} />} {!choosing ? 'Add an analysis' : draft ? 'New analysis' : 'Choose a test'}</span>
+          {choosing && <><span style={{ flex: 1 }} /><button className="ghost small" onClick={() => setChoosing(false)}>Cancel</button></>}
         </div>
-        {quick[0]?.why && <p className="muted small sug-why">Suggested because: {quick[0].why[0].toLowerCase() + quick[0].why.slice(1)}</p>}
-        <p className="muted small">Or press ⌘K and type, e.g. “one sample t test vs 0”.</p>
+        {choosing ? (
+          <Draft.Provider value={true}>
+            <p className="muted small">{draft ? 'Check the settings, then press Run. Nothing has run yet.' : 'These are all the tests for this table. Nothing runs until you press Run.'}</p>
+            <ResultsView sheet={{ ...sheet, analysis: draft, result: null, resultError: null, extra: undefined }} running={false} onChangeAnalysis={setDraft} onRun={() => { if (draft) { onAdd(draft); setChoosing(false); } }} />
+          </Draft.Provider>
+        ) : (
+          <>
+            <div className="quick">
+              {quick.map((q, i) => <button key={q.label} className={i === 0 && q.why ? 'suggested' : ''} title={q.why} onClick={() => onAdd(q.a)}>{i === 0 && q.why && <span className="sug-tag">Suggested</span>}{q.label}</button>)}
+              <button onClick={() => setChoosing(true)}>Choose a test…</button>
+            </div>
+            {quick[0]?.why && <p className="muted small sug-why">Suggested because: {quick[0].why[0].toLowerCase() + quick[0].why.slice(1)}</p>}
+            <p className="muted small">Or press ⌘K and type, e.g. “one sample t test vs 0”.</p>
+          </>
+        )}
       </div>
       {slots.length === 0 && MAIN && null}
     </div>
