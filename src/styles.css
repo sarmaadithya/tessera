@@ -1558,7 +1558,7 @@ html[data-theme=dark] .results-wrap.draft .analysis-bar { background: none; }
 .toolbar .cmd-launch span { overflow: hidden; text-overflow: ellipsis; }
 .toolbar .tb-title > div { min-width: 0; }
 @media (max-width: 1100px) { .app.win .tb-title { min-width: 96px; } .app.win .tb-title .app-name { overflow: hidden; text-overflow: ellipsis; max-width: 130px; } }
-@container (max-width: 780px) { .graph-view .canvas-toolbar button.ghost > .icon:first-child, .graph-view .canvas-toolbar .t-icon { display: none; } .graph-view .canvas-toolbar button.ghost { padding-left: 7px; padding-right: 7px; } }
+@container (max-width: 880px) { .graph-view .canvas-toolbar button.ghost > .icon:first-child, .graph-view .canvas-toolbar .t-icon { display: none; } .graph-view .canvas-toolbar button.ghost { padding-left: 7px; padding-right: 7px; } }
 
 /* export of several experiments */
 .modal.export-many { width: min(640px, calc(100vw - 60px)); }
@@ -1615,3 +1615,5 @@ html[data-theme=dark] .results-wrap.draft .analysis-bar { background: none; }
 html[data-theme=dark] .look-name { background: #3a3a40; } html[data-theme=dark] .look-card { background: #3a3a40; } html[data-theme=dark] .look-foot { background: #2b2b30; }
 .tool-form label { grid-template-columns: 170px minmax(0, 1fr); }
 .tool-form input:not([type=checkbox]):not([type=radio]), .tool-form select { box-sizing: border-box; min-width: 0; max-width: 100%; }
+html[data-theme=dark] .look-chips button.on, html[data-theme=dark] .who-chips button.on { background: #0a5fd0; border-color: #0a5fd0; color: #fff; }
+@container (max-width: 700px) { .graph-view .canvas-toolbar { gap: 2px; } .graph-view .canvas-toolbar .zoom span { display: none; } .graph-view .canvas-toolbar button.ghost { padding-left: 5px; padding-right: 5px; } }

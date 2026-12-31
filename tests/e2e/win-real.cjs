@@ -29,12 +29,12 @@ const OUT = TMP + 'real/'; fs.rmSync(OUT, { recursive: true, force: true }); fs.
   await field('a group name', 'table.grid thead th.groupcol input, table.grid thead th input', 'Saline', async () => { await I.key('enter'); await wait(200); return (await S()).data.groups.includes('Saline'); });
   await t.menu('Graph and Results Only'); await wait(500); if (!(await page.locator('.format-panel').count())) await page.click('.canvas-toolbar button:has-text("Format")'); await wait(400);
   await field('a size', '.fp-row:has(.mnum) .mnum', '9', async () => { await I.key('enter'); await wait(300); return (await page.locator('.mnum').first().inputValue()) === '9'; });
-  await page.click('.fp-tabs button:has-text("Titles")'); await field('the graph title', '.fp-row:has-text("Graph title") input', 'Freezing in %', async () => (await S()).graph.title === 'Freezing in %');
+  await page.click('.fp-tabs button:text-is("Text")'); await field('the graph title', '.fp-row:has-text("Graph title") input', 'Freezing in %', async () => (await S()).graph.title === 'Freezing in %');
   await I.key('esc'); await field('a title on the graph', page.locator('.canvas .paper svg text', { hasText: 'Freezing in %' }), 'Second title', async () => { await I.key('enter'); await wait(300); return (await S()).graph.title === 'Second title'; }, 'dbl');
   await field('the experiment name', page.locator('.exp-item').first(), 'Mouse study', async () => { await I.key('enter'); await wait(300); return (await S()).name === 'Mouse study'; }, 'dbl');
   await I.key('ctrl+shift+r'); await wait(900); await field('the console', '.con-input textarea', '6*7', async () => { await I.key('enter'); await wait(1800); return /42/.test(await page.locator('.con-out').innerText()); }); await I.key('ctrl+shift+r'); await wait(300);
   // slider and brackets with the mouse
-  await page.click('.canvas-toolbar button:has-text("Format")').catch(() => {}); if (!(await page.locator('.format-panel').count())) await page.click('.canvas-toolbar button:has-text("Format")'); await page.click('.fp-tabs button:has-text("Appearance")'); await wait(300);
+  await page.click('.canvas-toolbar button:has-text("Format")').catch(() => {}); if (!(await page.locator('.format-panel').count())) await page.click('.canvas-toolbar button:has-text("Format")'); await page.click('.fp-tabs button:text-is("Style")'); await wait(300);
   { const sl = page.locator('.fp-row .measure input[type=range]').first(); const v = await sl.inputValue(); const a = await I.at(sl, 0.4), b = await I.at(sl, 0.9); await I.drag(a, b); await wait(300); is('drag a slider', (await sl.inputValue()) !== v); }
   // a whole piece of work, typed by hand
   await page.evaluate(() => { window.__ask = 'go'; }); await start(t, 'new:Compare groups'); await t.menu('Data and Graph'); await wait(400); await I.click('table.grid input.cell'); const cols = await page.locator('table.grid thead th.groupcol, table.grid thead th:has(input)').count();
