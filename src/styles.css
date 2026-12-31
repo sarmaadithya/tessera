@@ -1551,3 +1551,4 @@ html[data-theme=dark] .home-hero h1 { background-image: linear-gradient(90deg, #
 html[data-theme=dark] .results-wrap.draft .analysis-bar { background: none; }
 .app .results-wrap.draft .results-view, .app .results-wrap.draft .analysis-bar, .results-wrap.draft .results-view, .results-wrap.draft .analysis-bar { border: 0 !important; box-shadow: none !important; outline: 0 !important; background: none !important; }
 .card.add-card.choosing .card-top .card-test { color: var(--ink) !important; font-size: 14px; }
+.results-wrap.draft::before, .results-wrap.draft::after, .results-wrap.draft .results-view::before, .results-wrap.draft .results-view::after, .results-wrap.draft .analysis-bar::before, .results-wrap.draft .analysis-bar::after { display: none !important; }
