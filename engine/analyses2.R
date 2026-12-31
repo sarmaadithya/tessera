@@ -333,7 +333,7 @@ survival_test <- function(args) {
 }
 
 
-# Comparisons after repeated measures without assuming sphericity (Maxwell & Delaney; the same as Prism, and as emmeans on a
+# Comparisons after repeated measures without assuming sphericity (Maxwell & Delaney; the same as emmeans on a
 # multivariate model): each pair uses only its own two columns (the paired t statistic, n - 1 df); Tukey and Dunnett then use
 # their usual distributions with those df.
 own_error_comparisons <- function(Y, labels, pairs, method, orig = seq_len(ncol(Y))) {

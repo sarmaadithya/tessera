@@ -13,7 +13,7 @@ Every analysis runs in R. Tessera sends the table to a bundled R process, which 
 | One-way ANOVA | `aov()` | post tests: Tukey (`ptukey`), Šídák, Holm-Šídák, Bonferroni, Fisher LSD, Dunnett (`mvtnorm`) |
 | Welch's ANOVA | `oneway.test()` | Games-Howell post tests |
 | Kruskal-Wallis | `kruskal.test()` | Dunn's post tests |
-| Repeated-measures one-way ANOVA | `aov(… + Error(subject/group))` | Geisser-Greenhouse corrected. The post tests don't assume sphericity either: each comparison uses only its own two columns (n − 1 degrees of freedom), with Tukey's, Šídák's, Holm-Šídák's or Bonferroni's correction. This is the method of Maxwell and Delaney, also used by Prism and by `emmeans` on a multivariate model. Before version 1.3.3 the post tests used the pooled error. |
+| Repeated-measures one-way ANOVA | `aov(… + Error(subject/group))` | Geisser-Greenhouse corrected. The post tests don't assume sphericity either: each comparison uses only its own two columns (n − 1 degrees of freedom), with Tukey's, Šídák's, Holm-Šídák's or Bonferroni's correction. This is the method of Maxwell and Delaney, also used by `emmeans` on a multivariate model. Before version 1.3.3 the post tests used the pooled error. |
 | Friedman test | `friedman.test()` | Dunn's post tests |
 | Equal variances | Brown-Forsythe, `bartlett.test()` | reported with every one-way ANOVA |
 

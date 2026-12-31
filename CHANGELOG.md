@@ -60,8 +60,8 @@ All notable changes to Tessera are listed here. Versions follow [semantic versio
 
 **Statistics**
 
-- **Repeated-measures one-way ANOVA:** sphericity is not assumed, and now the comparisons between the groups don't assume it either. Each uses only its own two columns, as in Prism. P values can be larger than in earlier versions, so some stars may change.
-- **Two-way repeated-measures ANOVA:** the comparisons within each row are Welch's t tests (different subjects) or paired t tests (the same subjects), as in Prism. The Šídák correction now covers all rows. With two data sets the earlier versions left the P values uncorrected.
+- **Repeated-measures one-way ANOVA:** sphericity is not assumed, and now the comparisons between the groups don't assume it either. Each uses only its own two columns. P values can be larger than in earlier versions, so some stars may change.
+- **Two-way repeated-measures ANOVA:** the comparisons within each row are Welch's t tests (different subjects) or paired t tests (the same subjects). The Šídák correction now covers all rows. With two data sets the earlier versions left the P values uncorrected.
 - With both factors repeated, the comparisons within each row are shown too. There were none before.
 - The Wilcoxon matched-pairs test looks for ties among the differences. A P value is called exact only when it is, and repeated raw values no longer make it approximate.
 
