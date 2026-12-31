@@ -8,7 +8,7 @@ import { parseProject, serializeProject, copyGraph, openBytes } from './export';
 import { loadUserPalettes, registerPalettes, userPalettes } from './palettes';
 import { allSlots, defaultSymbol, MAIN, newSlot, patchSlot, slotSheet } from './model/slots';
 import Home from './components/Home';
-import ResultCards from './components/ResultCards';
+import ResultCards, { showAnalysis } from './components/ResultCards';
 import { graphSize } from './graph/GraphSVG';
 import { ContextMenuHost, openContextMenu } from './components/ContextMenu';
 import { pasteAt } from './components/DataGrid';
@@ -331,8 +331,8 @@ export default function App() {
     const s = newSheet(c.sample ? `${title} sample` : `${title} data ${project.sheets.length + 1}`, data, c.sample || ['survival', 'contingency', 'parts', 'multivar'].includes(c.kind) ? undefined : 'Y axis title');
     if (c.kind === 'xy' && c.sample) { s.graph.xLog = true; s.graph.xTitle = 'Agonist (M)'; s.analysis = { test: 'xy', analysis: 'nonlinear', model: 'fpl', xLog: true }; }
     if (c.kind === 'multivar' && c.sample) { s.analysis = { test: 'multivar', analysis: 'correlation_matrix' }; }
-    if (c.kind === 'column' && c.repeated) { s.graph.type = 'paired'; s.analysis = { test: 'rm_anova', posthoc: 'tukey' }; }
-    if (c.kind === 'grouped' && c.repeated) { s.analysis = { test: 'anova2', rm: true }; }
+    if (c.kind === 'column' && c.repeated) { s.graph.type = 'paired'; s.repeated = true; } // no test runs: the right one is suggested
+    if (c.kind === 'grouped' && c.repeated) s.repeated = true;
     if (c.kind === 'column' && c.summary && s.data.kind === 'column') {
       const d = s.data;
       const k = d.groups.length;
@@ -610,7 +610,7 @@ export default function App() {
       case 'copy-graph': copyGraph(sheet).then(() => notify('Graph copied — paste it into PowerPoint, Keynote or Word')).catch((e) => notify(String(e))); break;
       case 'undo': if (inField) document.execCommand('undo'); else undo(); break;
       case 'redo': if (inField) document.execCommand('redo'); else redo(); break;
-      case 'analyze': setCardOpen(MAIN); setLayoutId(null); setScreen('project'); if (pane === 'data') setPane('split'); break;
+      case 'analyze': setLayoutId(null); setScreen('project'); if (pane === 'data') setPane('split'); setTimeout(showAnalysis, 60); break;
       case 'transform': case 'normalize': case 'outliers': case 'baseline': case 'curve': case 'transpose': setProcess(a); break;
       case 'layout': addLayout(); break;
       case 'power': setTool('power'); break;
@@ -707,6 +707,7 @@ export default function App() {
     { id: 'home', group: 'Go to', title: 'Home', keywords: 'start recent templates', run: () => setScreen('home') },
     ...project.sheets.map((s) => ({ id: `go-${s.id}`, group: 'Go to', title: s.name, hint: 'experiment', keywords: 'open experiment table', run: () => go(s.id, 'graph') })),
     ...layouts.map((l) => ({ id: `fig-${l.id}`, group: 'Go to', title: l.name, hint: 'figure', keywords: 'figure layout', run: () => { setLayoutId(l.id); setView('layout'); setScreen('project'); } })),
+    { id: 'to-analysis', group: 'Analyze', title: 'Show the analysis', keywords: 'results scroll down statistics analyze', run: () => { if (pane === 'data') setPane('split'); setTimeout(showAnalysis, 60); } },
     { id: 'add-analysis', group: 'Analyze', title: 'Add an analysis of this table…', keywords: 'test statistics compare new', run: chooseTest },
     { id: 'transform', group: 'Analyze', title: 'Transform values…', keywords: 'log normalize process', run: () => setProcess('transform') },
     { id: 'normalize', group: 'Analyze', title: 'Normalize / fraction of total…', keywords: 'percent', run: () => setProcess('normalize') },
@@ -1177,7 +1178,7 @@ export default function App() {
                     {pane !== 'data' && (
                       <section className="exp-right" style={{ ['--graph-h' as string]: `${graphH}px` }}>
                         <GraphView sheet={sheet} onGraph={(graph: GraphSpec) => updateSheet(sheet.id, { graph })} onSheet={(patch) => updateSheet(sheet.id, patch)} onRenameGroup={renameGroup} notify={notify}
-                          inspectorSignal={inspectorSig} gallerySignal={gallerySig} textSignal={textSig} />
+                          onAnalyze={showAnalysis} inspectorSignal={inspectorSig} gallerySignal={gallerySig} textSignal={textSig} />
                         <Splitter dir="y" onDrag={resizer(() => graphH, setGraphH)} onReset={resetGraphH} title="Drag to give the graph or the results more room. Double-click for the usual size." />
                         <ResultCards sheet={sheet} running={running} open={cardOpen} setOpen={setCardOpen}
                           onChangeAnalysis={changeSlot} onMark={markSlot} onAdd={(a) => addSlot(a)} choosing={choosing === sheet.id} setChoosing={(on) => setChoosing(on ? sheet.id : null)} onReorder={(cardOrder) => updateSheet(sheet.id, { cardOrder })}

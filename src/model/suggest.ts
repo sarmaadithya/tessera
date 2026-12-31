@@ -62,7 +62,7 @@ export function suggestTests(sheet: Sheet): Suggestion[] {
   const pairedGraph = graphType === 'paired';
   if (d.kind === 'column') {
     const names = `${sheet.name} ${sheet.graph?.yTitle ?? ''} ${d.groups.join(' ')}`;
-    return columnSuggestions(d, names, pairedGraph || d.groups.filter((x) => WITHIN.test(x)).length >= 2, timeLike(d.groups));
+    return columnSuggestions(d, names, pairedGraph || !!sheet.repeated || d.groups.filter((x) => WITHIN.test(x)).length >= 2, timeLike(d.groups));
   }
   if (d.kind === 'grouped') {
     const names = `${sheet.name} ${sheet.graph?.yTitle ?? ''} ${d.rowFactor} ${d.colFactor}`;
@@ -70,13 +70,13 @@ export function suggestTests(sheet: Sheet): Suggestion[] {
     if (gc) {
       const groups = gc.data.groups;
       const overTime = gc.along === 'rows' ? timeLike(groups, d.rowFactor) : timeLike(groups, d.colFactor);
-      const within = pairedGraph || overTime || groups.filter((x) => WITHIN.test(x)).length >= 2;
+      const within = pairedGraph || !!sheet.repeated || overTime || groups.filter((x) => WITHIN.test(x)).length >= 2;
       return columnSuggestions(gc.data, `${names} ${groups.join(' ')}`, within, overTime);
     }
     const rowsOverTime = timeLike(d.rows, d.rowFactor);
     const two: Suggestion = { label: 'Two-way ANOVA', a: { test: 'anova2', posthoc: 'sidak' }, why: 'Two factors: rows and columns.' };
     const twoRm: Suggestion = { label: 'Two-way RM ANOVA', a: { test: 'anova2', rm: true, posthoc: 'sidak' }, why: rowsOverTime ? 'The rows look like repeated measurements over time.' : 'The same subjects were measured in every row.' };
-    const out = rowsOverTime ? [twoRm, two] : [two, twoRm];
+    const out = rowsOverTime || sheet.repeated ? [twoRm, two] : [two, twoRm];
     const pairs = autoPairs(d.cols);
     const matched = d.cols.filter((x) => WITHIN.test(x)).length >= 2;
     // paired tests only where the data sets look like measurements of the same subjects (Stable/Moving, …)
@@ -88,7 +88,7 @@ export function suggestTests(sheet: Sheet): Suggestion[] {
     }
     const mu = chance(`${names} ${d.cols.join(' ')}`, nums(d.values.flat()));
     if (mu !== null) out.unshift({ label: `Each group vs ${mu} (one-sample t)`, a: { test: 'one_sample', mu }, why: `Looks like an index, so each group in each row is tested against chance (${mu}).` });
-    out.push({ label: 'Aligned rank transform ANOVA (nonparametric)', a: { test: 'art', rm: rowsOverTime || undefined } });
+    out.push({ label: 'Aligned rank transform ANOVA (nonparametric)', a: { test: 'art', rm: rowsOverTime || sheet.repeated || undefined } });
     out.push({ label: 'Normality of each group', a: { test: 'normality', tests: ['dagostino', 'anderson', 'shapiro', 'ks'] } });
     return out;
   }

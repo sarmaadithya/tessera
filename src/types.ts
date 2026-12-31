@@ -376,6 +376,8 @@ export interface Sheet {
   /** how the main analysis is marked on the graph */
   mark?: GraphMark;
   /** further graphs of the same table; the one in use is in `graph` and its place in this list is viewIndex */
+  /** made as a table of repeated measurements of the same subjects: tests for that are suggested first */
+  repeated?: boolean;
   views?: { name: string; graph: GraphSpec }[];
   viewIndex?: number;
   /** one of Tessera's example experiments, untouched (removed when the user adds their own) */

@@ -30,6 +30,8 @@ interface Props {
   onRenameGroup: (index: number, name: string) => void;
   notify: (msg: string) => void;
   /** open the inspector from outside (command bar) */
+  /** goes down to the results */
+  onAnalyze?: () => void;
   inspectorSignal?: number;
   gallerySignal?: number;
   textSignal?: number;
@@ -41,7 +43,7 @@ function fitZoom(c: HTMLElement, sz: { width: number; height: number }) {
   return Math.min((c.clientWidth - 120) / sz.width, (c.clientHeight - 120) / sz.height);
 }
 
-export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, notify, inspectorSignal = 0, gallerySignal = 0, textSignal = 0 }: Props) {
+export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, notify, onAnalyze, inspectorSignal = 0, gallerySignal = 0, textSignal = 0 }: Props) {
   const codeMode = useCodeMode();
   const [codePanel, setCodePanel] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
@@ -393,13 +395,13 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
             <button onClick={() => { manualZoom.current = true; setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2))); }}>＋</button>
             <button onClick={() => { manualZoom.current = false; fit(); }} title="Fit the graph in the window">Fit</button>
           </div>
-          <div className="viewtabs">
+          <div className="viewtabs" data-tour="graphs">
             {viewList(sheet).map((v, j) => renamingView === j
               ? <input key={j} className="vt-name" autoFocus defaultValue={v.name} onBlur={(e) => { if (e.target.value.trim()) onSheet(renameView(sheet, e.target.value.trim())); setRenamingView(null); }}
                   onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRenamingView(null); }} />
               : <button key={j} className={(sheet.viewIndex ?? 0) === j ? 'on' : ''} onClick={() => (sheet.viewIndex ?? 0) !== j && onSheet(switchView(sheet, j))}
                   onDoubleClick={() => { if ((sheet.viewIndex ?? 0) === j) setRenamingView(j); }} title="Double-click to rename">{v.name}</button>)}
-            <button className="vt-add" title="Another graph of the same data" onClick={() => onSheet(addView(sheet))}>＋</button>
+            <button className="vt-add" title="Add another graph of the same data" aria-label="Add another graph of the same data" onClick={() => onSheet(addView(sheet))}>＋</button>
             {viewList(sheet).length > 1 && <button className="vt-add" title="Delete this graph" onClick={() => onSheet(removeView(sheet))}>−</button>}
           </div>
           {codeMode.on && <button className={`ghost code-btn${codePanel ? ' on' : ''}`} onClick={() => setCodePanel((v) => !v)} title="The R (ggplot2) code for this graph"><b style={{ fontFamily: 'ui-monospace, monospace' }}>{'</>'}</b> R code</button>}
@@ -427,6 +429,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
             )}
           </div>
           <button className={`ghost${inspector ? ' on' : ''}`} onClick={() => setInspector((v) => !v)} title="Show formatting options"><Icon name="palette" size={14} /> Format</button>
+          {onAnalyze && <button className="ghost" data-tour="analyze" onClick={onAnalyze} title="Go down to the statistics of this table"><Icon name="sigma" size={14} /> Analyze</button>}
         </div>
         <div className="canvas" data-tour="graph" ref={canvasRef} onClick={() => setSelection(null)} onContextMenu={onContextMenu}>
           <div className="paper">

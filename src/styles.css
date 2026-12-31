@@ -1553,3 +1553,6 @@ html[data-theme=dark] .results-wrap.draft .analysis-bar { background: none; }
 .card.add-card.choosing .card-top .card-test { color: var(--ink) !important; font-size: 14px; }
 .results-wrap.draft::before, .results-wrap.draft::after, .results-wrap.draft .results-view::before, .results-wrap.draft .results-view::after, .results-wrap.draft .analysis-bar::before, .results-wrap.draft .analysis-bar::after { display: none !important; }
 .results-wrap.results-wrap.draft { border: 0 !important; outline: 0 !important; box-shadow: none !important; background: none !important; border-radius: 0; overflow: visible; }
+
+.card.found { animation: card-found 1.7s ease-out; }
+@keyframes card-found { 0%, 60% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: 0 0 0 3px transparent; } }

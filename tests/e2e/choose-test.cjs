@@ -26,4 +26,15 @@ const { TMP, launch, start, settle } = require('./harness.cjs');
  await page.locator('.add-card .quick button').first().click(); await page.waitForTimeout(1500); const before = await st();
  await open(); await page.locator('.test-list button', { hasText: /one.sample t/i }).first().click(); await page.locator('.add-card label', { hasText: 'Hypothetical value' }).locator('input').fill('2'); await page.locator('.add-card label', { hasText: 'Hypothetical value' }).locator('input').press('Tab');
  is('the first analysis stays as it is', (await st()).all === before.all); await page.locator('.add-card button.primary').click(); await page.waitForTimeout(1500); const a = await st(); is('a second analysis with my own setting', a.n === before.n + 1 && a.last.test === 'one_sample' && a.last.mu === 2, a.all);
+ // tables for repeated measurements: no test runs by itself, the one that fits is suggested
+ for (const [kind, box, want] of [['Compare groups', null, 'Repeated-measures ANOVA'], ['Two factors', 'the same animals', 'Two-way RM ANOVA']]) {
+  await t.menu('Home'); await page.waitForTimeout(400); await page.click('.tpl.blank'); await page.locator('.nx-card', { hasText: kind }).first().click(); if (box) await page.locator('.nx-toggle', { hasText: box }).locator('input').check(); else await page.locator('.nx-chips button, .nx button', { hasText: /same (animals|subjects)|paired|before/i }).first().click();
+  await page.locator('.nx-go .primary').click(); await page.waitForTimeout(900); const c = await st(); is(kind + ', repeated: nothing runs', c.n === 0, c.all); const sug = await page.locator('.quick .suggested').innerText().catch(() => ''); is(kind + ', repeated: the test that fits is suggested', sug.includes(want), sug);
+ }
+ // the Analyze button
+ for (const [w, h] of [[1500, 1000], [1000, 700]]) { await t.app.evaluate(({ BrowserWindow }, z) => BrowserWindow.getAllWindows()[0].setContentSize(z[0], z[1]), [w, h]); await start(t, 'Compare several groups'); await t.menu('Graph Below the Table').catch(() => {}); await settle(page, 700);
+  const seen = () => page.evaluate(() => { const c = document.querySelector('.cards .card'); const b = c.getBoundingClientRect(); return [Math.round(b.top), Math.round(Math.min(b.bottom, innerHeight) - b.top), innerHeight]; }); const b = page.locator('[data-tour="analyze"]'); const v = await b.boundingBox(); is(`${w}: Analyze is in view`, v && v.x >= 0 && v.x + v.width <= w, v); await b.click(); await page.waitForTimeout(900); const q = await seen(); is(`${w}: Analyze shows the results`, q[0] >= 0 && q[1] > 80, q); }
+ await page.screenshot({ path: TMP + '/analyze.png' });
+ // a second graph of the same data
+ await start(t, 'Compare several groups'); await page.locator('.viewtabs .vt-add').first().click(); await page.locator('.canvas-toolbar button', { hasText: 'Graph type' }).click(); await page.waitForTimeout(400); await page.screenshot({ path: TMP + '/type.png' });
  console.log(`== choose a test: ${ok} ok, ${bad} bad`); process.exit(0); })();

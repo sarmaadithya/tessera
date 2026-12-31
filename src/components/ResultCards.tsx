@@ -11,6 +11,16 @@ import Icon from './Icon';
 import { openContextMenu } from './ContextMenu';
 import { PBadge, splitLine, StatText } from './StatText';
 
+/** Scrolls to the results, or to “Add an analysis” when there are none, and lets the card light up for a moment. */
+export function showAnalysis() {
+  const card = document.querySelector<HTMLElement>('.cards .card'); if (!card) return;
+  let box: HTMLElement | null = card.parentElement;
+  while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
+  if (box) box.scrollTo({ top: box.scrollTop + card.getBoundingClientRect().top - box.getBoundingClientRect().top - 14, behavior: calm ? 'auto' : 'smooth' });
+  card.classList.remove('found'); void card.offsetWidth; card.classList.add('found'); window.setTimeout(() => card.classList.remove('found'), 1800);
+}
+
 /** True when the table holds at least one number (an empty new table has none yet). */
 function hasValues(x: unknown): boolean {
   if (typeof x === 'number') return Number.isFinite(x);

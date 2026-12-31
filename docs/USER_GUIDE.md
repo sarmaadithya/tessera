@@ -37,7 +37,7 @@ On Windows and Linux, use **Ctrl** where this guide says **⌘**, **Shift** for 
 4. Click **Graph type**, choose another one and click **OK**.
 5. Click **Export**, then **PDF**.
 
-With your own data: click **Start from scratch**, choose **Compare groups**, copy your columns in Excel (with the group names in the first row), click the first cell and press ⌘V. Then click the test marked **Suggested** under the graph.
+With your own data: click **Start from scratch**, choose **Compare groups**, copy your columns in Excel (with the group names in the first row), click the first cell and press ⌘V. Then click **Analyze** above the graph, and the test marked **Suggested**.
 
 You can also take the **Quick Tour** (in the **Help** menu), or watch the [intro video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4) and the [R code video](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4).
 
@@ -47,7 +47,7 @@ You can also take the **Quick Tour** (in the **Help** menu), or watch the [intro
 |---|---|
 | **Project** | One file (`.tessera`) with everything in it. Save with ⌘S; **Save As…** (⇧⌘S) makes a second file. |
 | **Experiment** | One data table with its analyses, graphs and notes. Experiments are listed in the sidebar; drag them to change the order. |
-| **Graph** | One table can have several graphs. Click **＋** beside the graph's name above the graph to add one, and double-click a name to rename it. |
+| **Graph** | One table can have several graphs, for example bars in one and a box plot in the other. Click **＋** beside **Graph 1** above the graph to add one. See [section 5](#several-graphs-of-the-same-data). |
 | **Result card** | One analysis of the table. A table can have several. |
 | **Figure** | A page that combines graphs from any experiment with images and text. |
 
@@ -119,7 +119,15 @@ Every graph starts the same way: make the right table (see [section 3](#3-which-
 - For **the other tables**, the graph follows from the table and its analysis. Change how it looks in **Format**, under **Appearance**.
 - You can also press ⌘K and type the graph's name, such as `violin` or `heat map`.
 
-To show the same data in two ways, click **＋** beside the graph's name to add a second graph.
+### Several graphs of the same data
+
+One table can have as many graphs as you like, so you don't have to copy your data to show it in another way.
+
+1. Click **＋** beside **Graph 1**, above the graph. **Graph 2** appears, and starts as a copy of the graph you were looking at.
+2. Click **Graph type**, choose another kind of graph and click **OK**. **Graph 1** stays as it was.
+3. Click a name to switch between the graphs. Double-click a name to change it, for example to “Box plot”.
+
+Each graph keeps its own colours, titles and other formatting. They all share the table and its analyses, so when you change a value, every graph follows. **−** beside the names deletes the graph you are looking at, not the data.
 
 ### 5.1 Graphs of groups
 
@@ -144,7 +152,7 @@ Table: **Compare groups**.
 **Before-after.** A line joins the values of each subject.
 1. Enter each subject in one row.
 2. **Graph type**, then **Individual values**, then **Before-after**.
-3. Add a **Paired t test** or **Wilcoxon** test (two columns), or a **repeated-measures ANOVA** (three or more).
+3. Click **Analyze** and add a **Paired t test** or **Wilcoxon** test (two columns), or a **repeated-measures ANOVA** (three or more). The one that fits is marked **Suggested**.
 
 **Before-after with group mean.** Connected points together with each group's mean and error bar.
 1. Choose **Before-after with group mean** and set **Plot** to SEM, SD or 95% CI.
@@ -380,14 +388,16 @@ With nothing selected, **Format** has these parts:
 
 ### 7.1 Running a test
 
-1. Look at the **Add an analysis** card under the graph. The best guess for your table is marked **Suggested**, with the reason. Nothing runs until you click.
+1. Click **Analyze** above the graph, or scroll down, to get to the **Add an analysis** card. The best guess for your table is marked **Suggested**, with the reason. Nothing runs until you click.
 2. Click a suggested test to run it. Or click **Choose a test…** for a list of all tests for this table: pick one, check its settings and press **Run**. Nothing runs before that.
 3. Read the result card: a plain sentence such as “The groups differ”, and the main numbers.
 4. Click **Details & settings** for the options, the full tables, the checks and the R code.
 
 A table can have several analyses, for example an ANOVA and its nonparametric version. Drag a card by its **⠿** handle to change the order. When you change the data, every analysis runs again.
 
-Tessera suggests a test from the shape and names of your table. It doesn't know your design, so the choice is yours.
+Once a table has results, **Analyze** takes you to them.
+
+Tessera suggests a test from the shape and names of your table. It doesn't know your design, so the choice is yours. A few tables start with their usual test, because the graph needs it or there is one standard choice: survival curves, several samples per animal, shares of a whole, and counts of outcomes (Fisher's exact test). The ready-made designs on the home screen come with their test too. You can change or remove any of these.
 
 ### 7.2 Which test should I use?
 

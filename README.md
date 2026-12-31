@@ -22,7 +22,7 @@ Tessera is made by Adithya Sarma.
 
 https://github.com/user-attachments/assets/326b50ac-01f3-4cb9-a762-b2e9f41031c6
 
-The intro video (under two minutes) shows pasting data from Excel, formatting the graph, styling the significance brackets, the command bar, exporting with the data and R code, building a figure, reading the full analysis, and the R console with an AI agent connected. The same video is in the app under **Help**, and you can [download it](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4).
+The intro video (just over two minutes) shows pasting data from Excel, going to the statistics and choosing a test, formatting the graph, styling the significance brackets, the command bar, several graphs of the same data, exporting with the data and R code, building a figure, reading the full analysis, and the R console with an AI agent connected. The same video is in the app under **Help**, and you can [download it](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4).
 
 **Reproducible in R.** A second video (under two minutes) shows the R code behind a graph and an analysis, R drawing the same graph, exporting a graph together with its data file and the R script that rebuilds it, and the R console ([download](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4)).
 
@@ -69,9 +69,9 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 - regression, correlation, 60 nonlinear curve-fit equations with global fitting and model comparison
 - survival analysis (Kaplan-Meier, log-rank, Cox), contingency tests, ROC curves, Bland-Altman, PCA and clustering
 - simulation and Monte Carlo power analysis
-- a suggested test for each table, worked out from its layout and names (you always choose)
+- a suggested test for each table, worked out from its layout and names, or a list of all tests to choose from. Nothing runs until you say so
 
-**Graphs:** scatter dot plots, before-after graphs (with each group's mean and error if you like), bars, box and violin plots, grouped and stacked bars, XY curves, survival curves, heat maps, histograms and QQ plots. Significance brackets and symbols come straight from the results; you set what each symbol means (by default * P ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001, **** ≤ 0.0001), and tests against a value can use a different symbol (#) from comparisons between groups.
+**Graphs:** several graphs of the same data in one experiment, for example bars and a box plot. Scatter dot plots, before-after graphs (with each group's mean and error if you like), bars, box and violin plots, grouped and stacked bars, XY curves, survival curves, heat maps, histograms and QQ plots. Significance brackets and symbols come straight from the results; you set what each symbol means (by default * P ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001, **** ≤ 0.0001), and tests against a value can use a different symbol (#) from comparisons between groups.
 
 **Figures:** multi-panel layouts with automatic panel letters on graphs and images, journal presets, smart guides, image cropping and calibrated scale bars, preflight checks for small text and red-green colours, and export of the source data behind each panel.
 

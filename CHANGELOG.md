@@ -2,9 +2,18 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [1.3.4]
 
+**Statistics**
+
+- **Analyze**, above the graph beside **Export** and **Format**, takes you down to the statistics of your table. Scrolling down still works too.
 - **Choose a test…** no longer runs a test that you then have to change. It shows a list of all tests for your table. Pick one, check its settings and press **Run**. The same goes for **Add an analysis** in the menus.
+- A new table for repeated measurements no longer starts with a repeated-measures ANOVA. The test that fits is marked **Suggested**, and nothing runs until you click it. With two columns, that is a paired t test.
+
+**Help**
+
+- The intro video, the quick tour and the user guide show how to make several graphs of the same data: click **＋** beside **Graph 1**, then choose another **Graph type**.
+- They also show the new **Analyze** button and how to choose a test.
 
 ## [1.3.3]
 
