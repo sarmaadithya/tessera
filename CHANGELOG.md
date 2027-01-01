@@ -2,6 +2,15 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.1]
+
+**Fixed**
+
+- In **Format**, the symbols to choose from could not be seen when the group was white or very pale. They are now shown in the colour of the points, and dark when that is too pale.
+- In dark mode, black colours in menus and panels have a light edge, so that you can see them.
+- In **Graph type**, the cards no longer shine through the row of error bar buttons.
+- The mouse pointer is now the same hand over everything you can click. Over the experiments in the sidebar it was an arrow.
+
 ## [1.5.0]
 
 **Post hoc tests**

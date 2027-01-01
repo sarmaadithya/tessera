@@ -16,7 +16,7 @@ Tessera is a free desktop app for Mac, Windows and Linux, made for scientists wh
 - **Nothing to install.** R and every package Tessera uses ship inside the app.
 - **We collect nothing.** Tessera works on your computer and never sends your data anywhere. No accounts, no tracking. If you choose to connect an AI agent, what it reads goes to the company that runs it ([more below](#privacy)).
 
-Tessera is made by Adithya Sarma, with [Claude](https://claude.com) (Anthropic’s AI model) as a contributor to the code, tests and documentation.
+Tessera is made by Adithya Sarma.
 
 > Tessera is in active development. Results are checked against R and published reference values (see [docs/STATISTICS.md](docs/STATISTICS.md)), but please report anything that looks wrong.
 

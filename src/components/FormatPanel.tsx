@@ -5,7 +5,7 @@ import type { BarOverride, FillPattern, GraphMark, GraphNote, GraphSpec, PointSh
 import { columnGeometry, columnWidthFrom, columnWidthPx, FillPatternDef, hasMeanLine } from '../graph/GraphSVG';
 import { ALL_SHAPES, Marker } from '../graph/frame';
 import { DEFAULT_STAR_SCALE, getStarScale, setStarScale, starKey } from '../model/starScale';
-import { allPalettes, deleteUserPalette, groupColor, paletteColors, saveUserPalette, type Palette } from '../palettes';
+import { allPalettes, darken, deleteUserPalette, groupColor, paletteColors, saveUserPalette, seenOnLight, type Palette } from '../palettes';
 import { seriesNames } from '../model/extract';
 import { parseNumber } from '../model/xdates';
 import { allSlots, MAIN, markable, patchSlot } from '../model/slots';
@@ -56,13 +56,14 @@ const numOrNull = (s: string) => { const v = parseNumber(s); return typeof v ===
 const NumIn = ({ value, onSet, placeholder, disabled }: { value: number | null; onSet: (v: number | null) => void; placeholder?: string; disabled?: boolean }) => (
   <input placeholder={placeholder ?? 'auto'} defaultValue={value ?? ''} key={String(value)} disabled={disabled} onBlur={(e) => { const v = numOrNull(e.target.value); if (v !== value) onSet(v); else e.target.value = value === null ? '' : String(value); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
 );
-/** Grid of every symbol shape, drawn with the real marker. */
+/** Grid of every symbol shape, drawn with the real marker. A colour too pale to be seen on the light buttons is shown dark. */
 function ShapePicker({ value, onChange, color = '#333' }: { value: PointShape; onChange: (v: PointShape) => void; color?: string }) {
+  const ink = seenOnLight(color) ? color : '#333';
   return (
     <div className="shape-picker">
       {ALL_SHAPES.map((sh) => (
         <button key={sh} className={value === sh ? 'on' : ''} title={sh.replace('-open', ' (open)').replace('-', ' ')} onClick={() => onChange(sh)}>
-          <svg width="18" height="18" viewBox="0 0 18 18"><Marker x={9} y={9} size={11} shape={sh} fill={color} stroke="#222" /></svg>
+          <svg width="18" height="18" viewBox="0 0 18 18"><Marker x={9} y={9} size={11} shape={sh} fill={ink} stroke="#222" /></svg>
         </button>
       ))}
     </div>
@@ -240,7 +241,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
                     </span>
                   </Row>
                 )}
-                {hasPoints && <div className="fp-row col"><span>Symbol</span><ShapePicker value={st.shape ?? g.pointShape} onChange={(v) => setStyle({ shape: v })} color={st.pointColor ?? groupColor(g.palette, g.colorOverrides, selName, sel)} /></div>}
+                {hasPoints && <div className="fp-row col"><span>Symbol</span><ShapePicker value={st.shape ?? g.pointShape} onChange={(v) => setStyle({ shape: v })} color={st.pointColor ?? (g.pointColor === 'custom' && g.pointCustom ? g.pointCustom : g.pointColor === 'black' ? '#1a1a1a' : g.pointColor === 'white' ? '#ffffff' : g.pointColor === 'darker' ? darken(groupColor(g.palette, g.colorOverrides, selName, sel), 0.25) : groupColor(g.palette, g.colorOverrides, selName, sel))} /></div>}
                 {hasPoints && <Row label="Symbol size"><Size min={2} max={18} step={0.5} value={st.size ?? g.pointSize} onChange={(v) => setStyle({ size: v })} lo={0.5} hi={60} /></Row>}
                 {canHide && <Row label="Show on graph"><input type="checkbox" checked={!st.hidden} onChange={(e) => setStyle({ hidden: !e.target.checked })} /></Row>}
               </>

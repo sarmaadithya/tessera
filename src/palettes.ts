@@ -97,3 +97,10 @@ export function isLight(hex: string): boolean {
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   return 0.299 * r + 0.587 * g + 0.114 * b > 200;
 }
+
+/** Whether a symbol in this colour can be seen on a light button (contrast with #e9ebf0 of at least 1.8 : 1). */
+export function seenOnLight(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!m) return true;
+  const lum = (h: string) => [0, 2, 4].reduce((a, k, i) => { const v = parseInt(h.slice(k, k + 2), 16) / 255; return a + (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i]; }, 0);
+  return (lum('e9ebf0') + 0.05) / (lum(m[1]) + 0.05) >= 1.8;
+}
