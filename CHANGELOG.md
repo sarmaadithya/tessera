@@ -337,7 +337,7 @@ Tessera is now open source under the GPL-3.0-or-later. It is private by design: 
 - Exporting a graph also saves an R script beside it: the data as entered, the statistics shown with the graph (with the results Tessera reported, for comparison) and the ggplot2 code. Exporting a figure saves one script per graph plus `figure.R`, which places them on the page with panel letters.
 
 ### Design
-- A calmer "liquid glass" look: translucent panels with soft light edges over a gentle colour field, one set of rounded corners, quiet toolbars, in light and dark mode.
+- A calmer glass look: translucent panels with soft light edges over a gentle colour field, one set of rounded corners, quiet toolbars, in light and dark mode.
 - Result cards lead with the answer: a plain-language headline, a P value badge (coloured when significant, with its stars), statistics set as journals print them (italic F, t, P; aligned digits; significant values picked out) and per-group results in two tidy columns.
 - The graph now sits below the table by default; side by side is one click away and remembered.
 

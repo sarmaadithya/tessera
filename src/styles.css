@@ -266,7 +266,7 @@ ul.report { padding-left: 18px; line-height: 1.5; max-height: 50vh; overflow-y: 
 .results-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
 
 /* =====================================================================================
-   v0.6 — macOS look: translucent "liquid glass" chrome, capsule toolbar groups, a segmented
+   v0.6 — macOS look: translucent glass chrome, capsule toolbar groups, a segmented
    view switch, rounded floating panels. Later rules override the plainer styles above.
    ===================================================================================== */
 :root {
@@ -475,7 +475,7 @@ input.cell:focus { outline: 2px solid var(--accent); background: rgba(10, 122, 2
 .main > .layout-view { margin-top: 12px; }
 
 /* =====================================================================================
-   v0.7 — liquid glass and motion. Glass = translucent fill + strong backdrop blur/saturation,
+   v0.7 — glass and motion. Glass = translucent fill + strong backdrop blur/saturation,
    a bright specular rim (top-left light), a soft inner glow and a deep, diffuse shadow.
    Motion = short spring curves; everything respects "Reduce motion".
    ===================================================================================== */
