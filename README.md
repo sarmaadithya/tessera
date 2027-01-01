@@ -26,8 +26,7 @@ https://github.com/user-attachments/assets/71728c66-0d71-4863-87d6-92824d65e2d1
 
 The intro video (about three minutes) shows pasting data from Excel, going to the statistics and choosing a test, formatting the graph, styling the significance brackets, the command bar, telling Tessera what to do by voice, several graphs of the same data, exporting with the data and R code, exporting several experiments at once, building a figure, reading the full analysis, and the R console with an AI agent connected. The same video is in the app under **Help**, and you can [download it](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4).
 
-**Reproducible in R.** A second video (under two minutes) shows the R code behind a graph and an analysis, R drawing the same graph, exporting a graph together with its data file and the R script that rebuilds it, and the R console ([download]
-(https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4)).
+**Reproducible in R.** A second video (under two minutes) shows the R code behind a graph and an analysis, R drawing the same graph, exporting a graph together with its data file and the R script that rebuilds it, and the R console ([download](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4)).
 
 https://github.com/user-attachments/assets/d18c6368-2206-44a6-8fab-633b5c71352c
 
