@@ -25,6 +25,12 @@ function effectLine(r: any): string[] {
   return [`Effect size: ${e.name} = ${n(e.value)}${e.ci_low !== undefined && e.ci_low !== null ? ` (95% CI ${n(e.ci_low)} to ${n(e.ci_high)})` : ''}.`];
 }
 
+/** After a two-way ANOVA: how many pairs differ with the post hoc test. */
+function pairsOf(r: any): string[] {
+  const c = arr(r.comparisons), k = c.filter((x: any) => sig(x.p_adj ?? x.p)).length;
+  return c.length ? [`Pairs within each ${r.family === 'within_cols' ? 'group' : 'row'}: ${k ? `${k} of ${c.length} differ` : c.length === 1 ? 'no significant difference' : `none of ${c.length} differs`}.`] : [];
+}
+
 export function plainSummary(r: any, error?: string | null): Plain {
   const p0 = plainCore(r, error);
   if (r && !error && p0.tone !== 'error') p0.lines.push(...effectLine(r));
@@ -97,7 +103,7 @@ function plainCore(r: any, error?: string | null): Plain {
       headline: inter && sig(inter.p) ? `The effect of one factor depends on the other (interaction ${P(inter.p)}).`
         : hits.length ? `${list(hits.map((t: any) => (t.source ?? t.term) || 'Column factor'))} ${hits.length === 1 ? 'has' : 'have'} a significant effect.` : 'No factor has a significant effect.',
       tone: hits.length ? 'sig' : 'ns',
-      lines: terms.map((t: any) => `${t.source ?? t.term}: F${df(t.df, t.df2 ?? r.df_resid)} = ${n(t.F)}, ${P(t.p)}.`)
+      lines: [...terms.map((t: any) => `${t.source ?? t.term}: F${df(t.df, t.df2 ?? r.df_resid)} = ${n(t.F)}, ${P(t.p)}.`), ...pairsOf(r)]
     };
   }
 

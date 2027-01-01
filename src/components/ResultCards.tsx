@@ -7,6 +7,7 @@ import type { AnalysisRequest, GraphMark, Sheet } from '../types';
 import { allSlots, MAIN, markable, slotSheet } from '../model/slots';
 import { plainSummary } from '../model/plain';
 import ResultsView, { testTitle } from './ResultsView';
+import { advise, fitPostHoc, postHocsFor, shortName, withPostHoc } from '../model/posthoc';
 import Icon from './Icon';
 import { openContextMenu } from './ContextMenu';
 import { useSpringCards } from '../Look';
@@ -124,6 +125,12 @@ export default function ResultCards({ sheet, running, open, setOpen, onChangeAna
                       : <div key={k} className="cl-row wide"><span className="cl-value"><StatText text={sp.value} warn={view.result?.special === 'normality'} /></span></div>; })}
                   </div>
                 )}
+                {!busy && view.result?.posthoc && view.analysis && postHocsFor(view.analysis).length > 0 && (
+                  <button className="ph-chip" title="Choose another post hoc test" aria-haspopup="menu" onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect(), an = view.analysis!, best = advise(view, an)?.v;
+                    openContextMenu(r.left, r.bottom + 4, [{ heading: 'Post hoc test' }, ...postHocsFor(an).map((p) => ({ label: p.label, hint: p.note, shortcut: p.v === best ? 'Recommended' : undefined, checked: p.v === view.result.posthoc, onClick: () => { if (p.v !== view.result.posthoc) onChangeAnalysis(l.id, withPostHoc(an, p.v)); } })), ...(an.family === 'control' && ['anova1', 'rm_anova'].includes(an.test) ? ['sep' as const, { label: 'Compare every pair instead (Tukey)', onClick: () => onChangeAnalysis(l.id, { ...an, family: 'all', control: undefined, posthoc: 'tukey' }) }] : [])]);
+                  }}>Post hoc test: <b>{shortName[view.result.posthoc] ?? view.result.posthoc}</b><svg width="9" height="9" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+                )}
               </div>
               {!busy && pl.tone !== 'error' && <PBadge lines={pl.lines} special={view.result?.special} symbol={l.mark.symbol} failed={view.result?.special === 'normality' ? ([] as { normal?: { passed?: boolean } }[]).concat(view.result?.rows ?? []).filter((x) => x.normal?.passed === false).length : undefined} />}
             </div>
@@ -148,7 +155,7 @@ export default function ResultCards({ sheet, running, open, setOpen, onChangeAna
         ) : (
           <>
             <div className="quick">
-              {quick.map((q, i) => <button key={q.label} className={i === 0 && q.why ? 'suggested' : ''} title={q.why} onClick={() => onAdd(q.a)}>{i === 0 && q.why && <span className="sug-tag">Suggested</span>}{q.label}</button>)}
+              {quick.map((q, i) => <button key={q.label} className={i === 0 && q.why ? 'suggested' : ''} title={q.why} onClick={() => onAdd(q.a.posthoc ? fitPostHoc(sheet, { ...q.a, posthoc: advise(sheet, q.a)?.v }) : q.a)}>{i === 0 && q.why && <span className="sug-tag">Suggested</span>}{q.label}</button>)}
               <button onClick={() => setChoosing(true)}>Choose a test…</button>
             </div>
             {quick[0]?.why && <p className="muted small sug-why">Suggested because: {quick[0].why[0].toLowerCase() + quick[0].why.slice(1)}</p>}

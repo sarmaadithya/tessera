@@ -1,5 +1,7 @@
 // Understands short commands typed into the command bar, e.g. "one sample t test vs 0", "compare Control and KO",
 // "bar graph", "SEM", "palette ocean", "title Grip strength". Rule-based (no network, no AI service needed).
+import { askBrackets, spoken } from './brackets';
+import { namedPostHoc, postHocsFor } from './posthoc';
 import type { AnalysisRequest, GraphSpec, PointShape, Sheet, TableKind } from '../types';
 import { allPalettes } from '../palettes';
 import { seriesNames, groupedAsColumns } from './extract';
@@ -44,10 +46,11 @@ const TESTS: TestRule[] = [
   { re: /\bdescribe\b|summary statistics|descriptive|statistics of each/, test: 'describe', label: 'Descriptive statistics', kinds: ['column'] }
 ];
 
+const twoWayPostHoc = (t: string) => { const ph = namedPostHoc(t); return ph && postHocsFor({ test: 'anova2' }).some((p) => p.v === ph) ? ph : 'sidak'; };
 /** grouped tables with rows × data sets */
 const GROUPED: { re: RegExp; a: (t: string, cols: string[]) => AnalysisRequest; label: string }[] = [
   { re: /(art|aligned rank|non[\s-]?parametric).*(two[\s-]?way|anova)|two[\s-]?way.*non[\s-]?parametric|\bart\b/, a: (t) => ({ test: 'art', rm: /repeated|rm\b|within|over time|same (mice|animals|subjects)/.test(t) || undefined }), label: 'Aligned rank transform ANOVA (nonparametric two-way)' },
-  { re: /(two[\s-]?way|2[\s-]?way).*(repeated|rm\b|within)|(repeated|rm).*(two[\s-]?way|2[\s-]?way|anova)|mixed[\s-]?design|split[\s-]?plot/, a: (t) => ({ test: 'anova2', rm: true, rmBoth: /both/.test(t) || undefined, posthoc: /tukey/.test(t) ? 'tukey' : 'sidak' }), label: 'Two-way repeated-measures ANOVA' },
+  { re: /(two[\s-]?way|2[\s-]?way).*(repeated|rm\b|within)|(repeated|rm).*(two[\s-]?way|2[\s-]?way|anova)|mixed[\s-]?design|split[\s-]?plot/, a: (t) => ({ test: 'anova2', rm: true, rmBoth: /both/.test(t) || undefined, posthoc: twoWayPostHoc(t) }), label: 'Two-way repeated-measures ANOVA' },
   { re: /wilcoxon.*(per|each) row|multiple wilcoxon|(?<!un)paired.*non[\s-]?param.*row/, a: () => ({ test: 'multiple_t', paired: true, nonparametric: true, correction: 'holm_sidak' }), label: 'Multiple Wilcoxon tests (one per row)' },
   { re: /mann.*(per|each) row|multiple mann|unpaired.*non[\s-]?param.*row/, a: () => ({ test: 'multiple_t', nonparametric: true, correction: 'holm_sidak' }), label: 'Multiple Mann-Whitney tests (one per row)' },
   { re: /(?<!un)paired.*(per|each|every) row|(?<!un)paired t tests|multiple paired/, a: () => ({ test: 'multiple_t', paired: true, correction: 'holm_sidak' }), label: 'Paired t tests per row' },
@@ -85,9 +88,12 @@ function namedColumns(text: string, names: string[]): number[] {
  *  Later parts borrow the verb and the thing from the part before: "hide the legend and the points", "make the points black and bigger". */
 export function parseIntents(asked: string, sheet: Sheet, experiments: string[] = []): Intent[] {
   // "make the points a bit bigger" → "bigger points"
-  const text = asked.replace(/\b(?:make )?(?:the |my |all )*(?<!error )(points?|dots?|bars?|boxes|lines|text|font|labels) (?:should be |to be |are )?(?:(?:a )?(?:bit|little|lot|much|even|slightly|way) )*(bigger|larger|smaller|wider|narrower|thicker|thinner)\b/gi, '$2 $1');
+  const free0 = /\b(?:titles?|titled|labell?ed|rename|call|name|note|write|text|prefix|suffix)\b/i.test(asked);
+  const text = (free0 ? asked : spoken(asked)).replace(/\b(?:make )?(?:the |my |all )*(?<!error )(points?|dots?|bars?|boxes|lines|text|font|labels) (?:should be |to be |are )?(?:(?:a )?(?:bit|little|lot|much|even|slightly|way) )*(bigger|larger|smaller|wider|narrower|thicker|thinner)\b/gi, '$2 $1');
   // a title, a name or a note is free text: it is cut only where a new wish begins
   const free = /\b(?:titles?|titled|labell?ed|rename|call|name|note|write|add (?:the )?text|prefix|suffix)\b/i.test(text), whole = parseOne(text, sheet, experiments);
+  // "the line between the first and the second group" is one wish, not two
+  if (!free && /\bbetween\b[^,]*\band\b/i.test(text) && !/\b(?:and|then)\b\s+(?:then |also |please )*(?:hide|show|make|use|add|remove|turn|set|change|run|put|move|compare|delete)\b/i.test(text)) { const br = askBrackets(text, sheet); if (br.length) return br; }
   if (free && !/(?:,|\band\b|\bthen\b)\s+(?:then |also |please )*(?:hide|show|make|use|add|remove|turn|set|change|run|put|move|compare)\b/i.test(text)) return whole;
   const cut = (free ? text.split(/\s*(?:,|\band\b|\bthen\b)\s+(?:then |also |please )*(?=(?:hide|show|make|use|add|remove|turn|set|change|run|put|move|compare)\b)/i) : text.split(/\s*[,;]\s*(?:and\s+)?(?:(?:then|also|please)\s+)*|\s+and\s+(?:(?:then|also|please)\s+)*|\s+(?:then|also|plus)\s+/i)).filter((x) => x.trim()); if (cut.length < 2) return whole;
   const names = seriesNames(sheet.data), join: { t: string; colour: boolean }[] = [];
@@ -109,10 +115,12 @@ export function parseIntents(asked: string, sheet: Sheet, experiments: string[] 
 
 /** Words that ask for a test: then groups are what is compared, not what is painted. */
 const STATS = /\b(?:anova|t[\s-]?tests?|tests?|tukey|dunnett|sidak|bonferroni|kruskal|wallis|whitney|wilcoxon|friedman|compare|comparison|versus|vs|against|regression|correlat\w*|normality|model|statistics)\b/;
+const free1 = (t: string) => /\b(?:titles?|titled|labell?ed|rename|call|name|note|write|prefix|suffix)\b/i.test(t);
 /** One wish: first the items of the graph by name (items.ts, settings.ts), then the rules below for what is left. */
 function parseOne(text: string, sheet: Sheet, experiments: string[] = []): Intent[] {
   const t = plainer(text); if (t.length < 2) return [];
   const act = askActions(text, sheet, experiments); if (act.length) return act;
+  if (!free1(text)) { const br = askBrackets(text, sheet); if (br.length) return br; }
   if (!STATS.test(t) || /\b(?:hash|stars?|asterisks?|daggers?) for\b/.test(t)) {
     const groups = askGroups(text, sheet); if (groups.length) return groups;
     const items = askItems(text, sheet); if (items.out.length) { const left = items.rest.replace(/\b(?:please|can|could|would|will|you|i|we|want|like|to|the|a|an|my|this|that|these|those|them|it|its|of|in|into|on|at|for|and|with|as|be|is|are|also|now|just|only|then|make|turn|change|set|colou?rs?|paint|give|use|have|group|groups|each|by|from|same|keep|leave|put|do|let|lets|should|looks?|please|than|so|graph|plot|size|bit|little|show|me|convert)\b/g, ' ').trim(); return left.length > 2 ? [...rules(items.rest, sheet).filter((i) => i.kind === 'graph' && !('pointColor' in i.patch)), ...items.out] : items.out; }
@@ -164,7 +172,7 @@ function rules(text: string, sheet: Sheet): Intent[] {
   } else if (kind === 'grouped' && !groupedAsColumns(sheet.data)) {
     const g = GROUPED.find((r) => r.re.test(t));
     if (g) { const a = g.a(t, names); out.push({ kind: 'analysis', label: a.mu !== undefined ? `${g.label} vs ${a.mu}` : g.label, analysis: a }); }
-    else for (const r of TESTS) if (r.kinds.includes('grouped') && r.re.test(t)) { const a: AnalysisRequest = { test: r.test }; if (r.test === 'anova2') a.posthoc = /tukey/.test(t) ? 'tukey' : 'sidak'; if (r.test === 'multiple_t') a.correction = 'holm_sidak'; out.push({ kind: 'analysis', label: r.label, analysis: a }); break; }
+    else for (const r of TESTS) if (r.kinds.includes('grouped') && r.re.test(t)) { const a: AnalysisRequest = { test: r.test }; if (r.test === 'anova2') a.posthoc = twoWayPostHoc(t); if (r.test === 'multiple_t') a.correction = 'holm_sidak'; out.push({ kind: 'analysis', label: r.label, analysis: a }); break; }
   } else {
     // grouped tables with one row or one data set run the column tests
     for (const r of TESTS) {
@@ -172,8 +180,8 @@ function rules(text: string, sheet: Sheet): Intent[] {
       const a: AnalysisRequest = { test: r.test };
       if (r.test.startsWith('one_sample')) { const v = num(t.replace(/one[\s-]?sample/, '')); a.mu = v ?? 0; }
       if (r.test === 'normality') { a.tests = ['dagostino', 'anderson', 'shapiro', 'ks']; a.lognormal = /log/.test(t); }
-      if (r.test === 'anova1') a.posthoc = /dunnett|control/.test(t) ? 'dunnett' : /bonferroni|sidak/.test(t) ? 'sidak' : 'tukey';
-      if (r.test === 'anova2') a.posthoc = /tukey/.test(t) ? 'tukey' : 'sidak';
+      if (r.test === 'anova1') { const ph = namedPostHoc(t); a.posthoc = ph && postHocsFor({ test: 'anova1' }).some((p) => p.v === ph) ? ph : /control/.test(t) ? 'dunnett' : 'tukey'; }
+      if (r.test === 'anova2') a.posthoc = twoWayPostHoc(t);
       const cols = namedColumns(text, names);
       if (r.needsPair) a.columns = cols.length >= 2 ? cols.slice(0, 2) : [0, 1];
       else if (cols.length >= 2 && (r.test === 'anova1' || r.test === 'kruskal' || r.test === 'one_sample' || r.test === 'normality')) a.columns = cols;
@@ -248,8 +256,8 @@ const G: GRule[] = [
   // ---- points
   { re: neg('points|dots|symbols|individual values|data points'), label: 'Hide the individual points', patch: { showPoints: false }, kinds: ['cat'] },
   { re: /^(show|add|with|plot) (the )?(individual )?(points|dots|data points|values)|points on (the )?bars|dots on (the )?bars/, label: 'Show the individual points', patch: { showPoints: true }, kinds: ['cat'] },
-  { re: /narrow|column scatter|points in a (line|column)|tidy points|aligned points/, label: 'Points in a narrow column', patch: { pointSpread: 'column' }, kinds: ['cat'] },
-  { re: /swarm|no overlap|spread (out )?(the )?points|jitter/, label: 'Points spread without overlap', patch: { pointSpread: 'swarm' }, kinds: ['cat'] },
+  { re: /narrow|column scatter|\b(?:points|dots)\b.*\b(?:closer|nearer) together|points in a (line|column)|tidy points|aligned points/, label: 'Points in a narrow column', patch: { pointSpread: 'column' }, kinds: ['cat'] },
+  { re: /swarm|no overlap|\b(?:points|dots)\b.*\b(?:spread|apart)\b|spread (out )?(the )?points|jitter/, label: 'Points spread without overlap', patch: { pointSpread: 'swarm' }, kinds: ['cat'] },
   { re: /black (points|dots|symbols)|points? (in )?black/, label: 'Black points', patch: { pointColor: 'black' }, kinds: ['cat', 'xy'] },
   { re: /white (points|dots)|points? (in )?white/, label: 'White points', patch: { pointColor: 'white' }, kinds: ['cat', 'xy'] },
   { re: /points? (the )?same colou?r|colou?red (points|dots)|points? match/, label: 'Points the colour of their data set', patch: { pointColor: 'match' }, kinds: ['cat', 'xy'] },

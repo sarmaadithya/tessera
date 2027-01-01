@@ -8,6 +8,8 @@ import { startModel } from '../model/modelSpec';
 import { autoPairs } from '../model/suggest';
 import { COLUMN_TESTS, groupedAsColumns } from '../model/extract';
 import { MixedResults, MultipleTResults, MultivarPicker, MultivarResults, NestedResults, PartsResults, QQPlot, SpecialColumnResults } from './ResultsMore';
+import { advise, fitPostHoc } from '../model/posthoc';
+import PostHocPicker from './PostHocPicker';
 import Tip from './Tip';
 import { Draft, RunButtons, TestSelect } from './TestSelect';
 
@@ -86,37 +88,6 @@ export function testTitle(test?: string): string {
 }
 
 const twoSample = ['unpaired_t', 'welch_t', 'paired_t', 'mann_whitney', 'wilcoxon', 'roc', 'bland_altman', 'ks2'];
-
-const posthocs: Record<string, { v: string; label: string }[]> = {
-  anova1: [
-    { v: 'tukey', label: "Tukey (compare every mean with every other)" },
-    { v: 'dunnett', label: 'Dunnett (each column vs. the control)' },
-    { v: 'newman_keuls', label: 'Newman-Keuls' },
-    { v: 'holm_sidak', label: 'Holm-Šídák' },
-    { v: 'sidak', label: 'Šídák' },
-    { v: 'bonferroni', label: 'Bonferroni' },
-    { v: 'none', label: "Fisher's LSD (no correction)" }
-  ],
-  welch_anova: [{ v: 'games_howell', label: 'Games-Howell' }, { v: 'tamhane', label: "Tamhane's T2" }],
-  kruskal: [{ v: 'dunn', label: "Dunn's test" }, { v: 'holm', label: "Dunn's test, Holm correction" }],
-  rm_anova: [
-    { v: 'tukey', label: 'Tukey' },
-    { v: 'paired_holm', label: 'Separate paired t tests, Holm (no sphericity assumed)' },
-    { v: 'paired_bonferroni', label: 'Separate paired t tests, Bonferroni' },
-    { v: 'holm_sidak', label: 'Holm-Šídák' },
-    { v: 'sidak', label: 'Šídák' },
-    { v: 'bonferroni', label: 'Bonferroni' },
-    { v: 'none', label: "Fisher's LSD (no correction)" }
-  ],
-  friedman: [{ v: 'dunn', label: "Dunn's test" }],
-  anova2: [
-    { v: 'sidak', label: 'Šídák' },
-    { v: 'tukey', label: 'Tukey' },
-    { v: 'holm_sidak', label: 'Holm-Šídák' },
-    { v: 'bonferroni', label: 'Bonferroni' },
-    { v: 'none', label: "Fisher's LSD (no correction)" }
-  ]
-};
 
 function Plain({ r, names }: { r: any; names: string[] }) {
   if (!r) return null;
@@ -305,14 +276,12 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
 
   const setA = (patch: Partial<AnalysisRequest>) => {
     const next: AnalysisRequest = { ...(a ?? { test: columnLike ? (names.length === 1 ? 'one_sample' : names.length === 2 ? 'unpaired_t' : 'anova1') : 'anova2' }), ...patch };
-    // switching tests: drop a multiple-comparisons choice the new test doesn't offer
-    if (patch.test && next.posthoc && posthocs[next.test] && !posthocs[next.test].some((o) => o.v === next.posthoc)) next.posthoc = posthocs[next.test][0].v;
-    onChangeAnalysis(next);
+    // a post hoc test that is not valid any more makes place for the recommended one
+    onChangeAnalysis(fitPostHoc(sheet, next));
   };
   const pickTest = (test: string) => {
     if (test === 'mixed') { onChangeAnalysis(startModel(sheet)); return; }
-    const ph = posthocs[test]?.[0]?.v;
-    const patch: Partial<AnalysisRequest> = { test, posthoc: ph };
+    const patch: Partial<AnalysisRequest> = { test, posthoc: advise(sheet, { ...a, test })?.v };
     if (test === 'normality' && !a?.tests) patch.tests = ['dagostino', 'anderson', 'shapiro', 'ks'];
     if (twoSample.includes(test) && (!a?.columns || a.columns.length !== 2)) patch.columns = [0, Math.min(1, names.length - 1)];
     if (!twoSample.includes(test)) patch.columns = undefined;
@@ -333,16 +302,16 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
                 <label>Column B<select value={a.columns?.[1] ?? 1} onChange={(e) => setA({ columns: [a.columns?.[0] ?? 0, Number(e.target.value)] })}>{names.map((n, i) => <option key={i} value={i}>{n}</option>)}</select></label>
               </>
             )}
-            {a && ['anova1', 'welch_anova', 'kruskal'].includes(a.test) && (
+            {a && ['anova1', 'welch_anova', 'kruskal', 'rm_anova', 'friedman'].includes(a.test) && (
               <label>Compare
                 <select value={a.pairs?.length ? 'chosen' : a.family ?? 'all'} onChange={(e) => {
                   const v = e.target.value;
-                  if (v === 'chosen') setA({ family: 'all', pairs: names.length > 1 ? [[0, 1]] : [], posthoc: a.test === 'kruskal' ? 'dunn' : 'sidak' });
-                  else setA({ family: v, pairs: undefined, posthoc: a.test === 'kruskal' ? 'dunn' : v === 'control' ? (a.test === 'anova1' ? 'dunnett' : 'holm_sidak') : 'tukey' });
+                  const next = v === 'chosen' ? { ...a, family: 'all', pairs: names.length > 1 ? [[0, 1] as [number, number]] : [] } : { ...a, family: v, pairs: undefined };
+                  onChangeAnalysis({ ...next, posthoc: advise(sheet, next)?.v });
                 }}>
                   <option value="all">every pair of columns</option>
-                  {a.test === 'anova1' && <option value="control">each column with a control</option>}
-                  <option value="chosen">only the pairs I choose</option>
+                  {(a.test !== 'welch_anova' || a.family === 'control') && <option value="control">each column with a control</option>}
+                  {!['rm_anova', 'friedman'].includes(a.test) && <option value="chosen">only the pairs I choose</option>}
                 </select>
               </label>
             )}
@@ -360,7 +329,7 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
                 <Tip>The correction for multiple comparisons covers only these pairs, so each test keeps more power.</Tip>
               </div>
             )}
-            {a?.family === 'control' && a.test === 'anova1' && (
+            {a?.family === 'control' && ['anova1', 'welch_anova', 'kruskal', 'rm_anova', 'friedman'].includes(a.test) && (
               <label>Control<select value={a.control ?? 0} onChange={(e) => setA({ control: Number(e.target.value) })}>{names.map((n, i) => <option key={i} value={i}>{n}</option>)}</select></label>
             )}
           </>
@@ -424,13 +393,7 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
           </div>
         )}
         {a && (a.test === 'one_sample' || a.test === 'one_sample_wilcoxon') && <label>Hypothetical value<input key={String(a.mu ?? 0)} defaultValue={a.mu ?? 0} onBlur={(e) => { const v = Number(e.target.value.replace(',', '.')); if (Number.isFinite(v)) setA({ mu: v }); else e.target.value = String(a.mu ?? 0); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} style={{ width: 90 }} /></label>}
-        {a && posthocs[a.test] && !a.rm && (
-          <label>Multiple comparisons
-            <select value={a.posthoc ?? posthocs[a.test][0].v} onChange={(e) => setA({ posthoc: e.target.value })}>
-              {posthocs[a.test].filter((p) => !(a.family === 'control' && (p.v === 'tukey' || p.v === 'newman_keuls')) && !(a.family !== 'control' && p.v === 'dunnett')).map((p) => <option key={p.v} value={p.v}>{p.label}</option>)}
-            </select>
-          </label>
-        )}
+        {a && <PostHocPicker sheet={sheet} a={a} onChange={onChangeAnalysis} />}
         <RunButtons a={a} running={running} onRun={onRun} onRemove={() => onChangeAnalysis(null)} />
       </div>
 
@@ -451,7 +414,7 @@ function ColumnResults({ sheet, running, onChangeAnalysis, onRun }: Props) {
           <Plain r={r} names={r.comparisons?.length === 1 ? [r.comparisons[0].a, r.comparisons[0].b] : names} />
           {r.warnings?.length > 0 && <div className="warn-box">{r.warnings.map((w: string, i: number) => <div key={i}>⚠ {w}</div>)}</div>}
           <AnovaTable r={r} />
-          {r.comparisons?.length > 0 && <><h4>{r.comparisons.length > 1 || r.kind === 'grouped' ? 'Multiple comparisons' : 'Comparison'}</h4><ComparisonTable r={r} /></>}
+          {r.comparisons?.length > 0 && <><h4>{r.comparisons.length > 1 || r.kind === 'grouped' ? 'Multiple comparisons (post hoc)' : 'Comparison'}</h4><ComparisonTable r={r} /></>}
           {r.variance_test && (
             <p className="small">{r.variance_test.name}: statistic = {fmt(r.variance_test.stat)}, P = {formatP(r.variance_test.p)}{r.variance_test.p < 0.05 ? ' — the spreads differ significantly' : ' — no significant difference in spread'}.</p>
           )}

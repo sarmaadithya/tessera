@@ -3,6 +3,7 @@
 // 3. if that finds nothing, look for the request that sounds most like it, and ask when it is not a close match.
 import type { Sheet } from '../types';
 import { colourWords, parseIntents } from '../model/intent';
+import { spoken } from '../model/brackets';
 import { COLOURS, plainer } from '../model/items';
 import { seriesNames } from '../model/extract';
 import { apart, sounds } from './sound';
@@ -26,6 +27,7 @@ const TERMS: { to: string; as: string[]; test?: boolean }[] = [
   { to: "Welch's", as: ['welchs', 'welch is', 'welshes', 'well shes', 'welch'], test: true },
   { to: 'Wilcoxon', as: ['wilcoxon', 'will coxon', 'will cox on', 'wheel coxon', 'will cocks on', 'wilcox on'], test: true },
   { to: 'Friedman', as: ['friedman', 'freed man', 'freedman', 'free man'], test: true },
+  { to: 'Bonferroni', as: ['bonferroni', 'bonferoni', 'bonferone', 'bonfer only', 'bon for only', 'bonfire only', 'bonferrony'] },
   { to: 'Sidak', as: ['sidak', 'she dak', 'see duck', 'sea dock', 'shoe duck'] }, { to: 'Shapiro', as: ['shapiro', 'shop hero', 'shapira'] },
   { to: 'box plot', as: ['box plot', 'box dot', 'box talk', 'box stock', 'box thought', 'box blot', 'books plot', 'box tart', 'boxplot', 'box clot', 'box pot', 'box plus', 'box throt'] },
   { to: 'violin plot', as: ['violin plot', 'violin clot', 'violent plot', 'violent thought', 'violent talk', 'violin trot', 'violin blot', 'violin pot', 'violet plot', 'violin'] },
@@ -48,9 +50,9 @@ const LEX = TERMS.flatMap((t) => t.as.map((a) => ({ to: t.to, as: a.toLowerCase(
 const PLAIN = new Set(('a all an and any are as at axis back bar bars be big bigger black blue box by can change chart color colour colours colors compare control could data difference do dot dots dotted each error every exact export figure font for from ' +
   'get give go graph graphs green grid groups group have hide high how i in individual into is it label labels larger legend less line lines log make me mean means median more move my new next no normal normally of off on one open orange other out over paired plot ' +
   'please point points put range red remove run same scale see show side small smaller stars start table test text than that the them then thick thicker thin thinner this three title to top turn two undo up use value values versus want way what white wide wider width with without would x y yellow you zero ' +
-  'animals bold home save sideways smooth taller size square triangle triangles circles circle violin statistics standard deviation interval confidence ticks hundred five ten fifteen twenty grip strength social memory index preference like look nicer very first second third fourth fifth sixth seventh eighth last middle rest others white grey gray violet purple pink brown teal navy cyan gold silver magenta turquoise lavender beige light dark pale').split(' '));
+  'tallest highest biggest largest lowest shortest smallest lower higher closer together brackets bracket significance significant animals bold home save sideways smooth taller size square triangle triangles circles circle violin statistics standard deviation interval confidence ticks hundred five ten fifteen twenty grip strength social memory index preference like look nicer very first second third fourth fifth sixth seventh eighth last middle rest others white grey gray violet purple pink brown teal navy cyan gold silver magenta turquoise lavender beige light dark pale').split(' '));
 /** Words of the graph itself that must not turn into the name of a test or a group. */
-const KEEP_WORDS = new Set('point points dot dots bar bars group groups error errors border borders outline outlines line lines box boxes legend title titles axis axes label labels bracket brackets star stars graph figure table row rows column columns black white grey gray red blue green yellow orange purple violet pink brown teal navy cyan gold first second third fourth last bigger smaller wider thicker thinner undo redo value values method methods paragraph tif tiff choose transform write experiment experiments console outlier outliers result results analysis export save open close press click'.split(' ')), SMALL = new Set('the a an of my all its and to in as by for with on is are make turn it this another'.split(' '));
+const KEEP_WORDS = new Set('tallest highest biggest largest lowest shortest smallest closer lower higher rectangle rectangles square squares triangle triangles diamond diamonds point points dot dots bar bars group groups error errors border borders outline outlines line lines box boxes legend title titles axis axes label labels bracket brackets star stars graph figure table row rows column columns black white grey gray red blue green yellow orange purple violet pink brown teal navy cyan gold first second third fourth last bigger smaller wider thicker thinner undo redo value values method methods paragraph tif tiff choose transform write experiment experiments console outlier outliers result results analysis export save open close press click'.split(' ')), SMALL = new Set('the a an of my all its and to in as by for with on is are make turn it this another'.split(' '));
 const KEEP = { test: (x: string) => { const w = x.split(' '); return w.some((y) => KEEP_WORDS.has(y)) && w.every((y) => KEEP_WORDS.has(y) || SMALL.has(y)); } };
 const NUM: Record<string, number> = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 
@@ -73,9 +75,11 @@ export function digits(t: string): string {
 /** Names that were heard as ordinary words, put right. `names`: the groups and experiments of this project. */
 export function putRight(said: string, names: string[] = []): string {
   if (/^(?:please )?(?:choose|pick|add|start) (?:a|an|another|the) (?:new )?(?:test|analysis)[.?!]*$/i.test(said.trim())) return said.trim().replace(/[.?!]+$/, '');
+  said = said.replace(/\b(bars?|groups?|points?|dots?|columns?|boxes|ones|all|every(?:thing|one)?) accept (?=(?:for )?(?:the )?\w)/gi, '$1 except ').replace(/\b(use|with|to|try) (?:the )?(?:done it|donut|don it|dunn it|done at)(?= instead\b|[.?!]?$)/gi, '$1 Dunnett').replace(/^(?:pied|hyde|hi'd|heid) (?=the|all)/i, 'hide ');
   // "SEM" is often heard as a short word at the end: "bar graph with Sam", "use them"
   const w = said.replace(/\b(with|use|and|plus|show)( the)? (sam|sen|same|them|sim|seem|scene|some|stem)([.?!]?)$/i, '$1 SEM$4').replace(/\b(mean|average) (and|with|plus|plus or minus) (sam|sen|same|them|sim|seem|scene|some)\b/i, '$1 $2 SEM').replace(/^(say|safe) (this|it) as\b/i, 'save $2 as').replace(/\bp and g\b|\bpn ?g\b/i, 'PNG').replace(/[“”"?!;:]/g, ' ').replace(/([a-z])[.,](?=\s|$)/gi, '$1').replace(/(\d)[.,](?=\s|$)/g, '$1').replace(/\s+/g, ' ').trim().split(' ');
   const own = names.filter((n) => n.trim().length > 2 && !PLAIN.has(n.trim().toLowerCase())).map((n) => ({ to: n, as: n.toLowerCase(), s: sounds(n), n: n.trim().split(/\s+/).length, test: false }));
+  const short = new Set(names.flatMap((n) => n.trim().toLowerCase().split(/\s+/)).filter((n) => n.length > 1 && n.length < 4 && !/^\d/.test(n)));
   const lex = [...LEX, ...own]; const hits: { i: number; n: number; to: string; c: number }[] = [];
   for (let i = 0; i < w.length; i++) for (let n = 1; n <= 5 && i + n <= w.length; n++) {
     const part = w.slice(i, i + n), low = part.join(' ').toLowerCase().replace(/-/g, ' '), s = sounds(part.join(' ')); const plain = part.every((x) => PLAIN.has(x.toLowerCase()));
@@ -83,6 +87,7 @@ export function putRight(said: string, names: string[] = []): string {
     for (const t of lex) {
       if (Math.abs(t.n - n) > 2) continue;
       if (KEEP.test(low) && t.as !== low) continue;
+      if (t.as !== low && part.some((x) => short.has(x.toLowerCase()))) continue; // "KO bars" are not "error bars"
       let c = t.as === low ? -0.05 : t.s.length < 4 || s.length < 3 ? 1 : apart(s, t.s);
       const next = w[i + n] ?? '';
       if (t.test && low !== t.to.toLowerCase().replace(/[-']/g, (m) => (m === '-' ? ' ' : '')) && !/^(tests?|against|post|comparison|t|tea|tee)\b/i.test(next)) c = 1;
@@ -124,7 +129,7 @@ function plainWords(t: string, sheet: Sheet): string {
   const n = seriesNames(sheet.data).length, two = sheet.data.kind === 'grouped', all = two ? 'two-way anova' : n > 2 ? 'one-way anova tukey' : 'unpaired t test';
   const named = seriesNames(sheet.data).filter((x) => t.toLowerCase().includes(x.toLowerCase())).length >= 2;
   let s = t.replace(/\b1 sample\b/i, 'one sample');
-  if (!named && !/anova|test\b|kruskal|dunnett|whitney/i.test(t)) s = s.replace(/(compare|test|check)( (all|every|the|these|those|my|between|of|both))*( groups?| columns?| conditions?| them| everything| rooms?| grooves)?( (with|to|against) (each other|one another))?$|((what|where|is|are)( (there|is|are|a|the|any))* )?(differences?|different)( .*)?$|(do|are) (the |my )?groups (differ|different).*$/i, all);
+  if (!named && !/\b(?:shapes?|symbols?|markers?|colou?rs?|patterns?)\b/i.test(t) && !/anova|test\b|kruskal|dunnett|whitney/i.test(t)) s = s.replace(/(compare|test|check)( (all|every|the|these|those|my|between|of|both))*( groups?| columns?| conditions?| them| everything| rooms?| grooves)?( (with|to|against) (each other|one another))?$|((what|where|is|are)( (there|is|are|a|the|any))* )?(differences?|different)( .*)?$|(do|are) (the |my )?groups (differ|different).*$/i, all);
   s = s.replace(/\bthe (points|dots|bars|symbols) (should|must|have to|need to) be (black|white|bigger|smaller|darker|wider|narrower)\b/i, '$3 $1').replace(/\bmake the title bigger\b/i, 'bigger text');
   if (/normal(ly)? distribut|normality|is (it|the data|my data) normal/i.test(s)) s = 'normality';
   return s.replace(/\b(every|each|all|the)( the)?( single| individual)? (animal|animals|mouse|mice|subject|subjects|rats?)\b/i, 'show the individual points').replace(/\bindividual (animals|mice|subjects|rats)\b/i, 'show the individual points')
@@ -134,7 +139,7 @@ function plainWords(t: string, sheet: Sheet): string {
 
 /** Asked for something that this table or Tessera cannot do in one step: ask rather than do something close to it. */
 const UNSURE: { re: RegExp; when: (s: Sheet) => boolean }[] = [
-  { re: /two-way|two way/, when: (s) => s.data.kind === 'column' }, { re: /error bars.*(thick|thin)|(thick|thin)\w* error bars/, when: () => true }
+  { re: /two-way|two way/, when: (s) => s.data.kind === 'column' }
 ];
 
 let known: string[] = [];
@@ -172,8 +177,9 @@ export function openEnd(text: string, names: string[]): string | null { const la
 export function hear(asked: string, sheet: Sheet, experiments: { id: string; name: string }[] = [], before: Before | null = null): Heard {
   const names = seriesNames(sheet.data); let said = asked.replace(/\bdata[ -]?sets?\b/gi, 'group').replace(/\bdata[ -]?points?\b/gi, 'points'), wrong = false;
   // "no, I meant …": what was done for the sentence before is taken back first
-  for (let m; (m = /^\s*(?:no|nope|nah|wrong|not that|that'?s (?:not right|wrong)|i (?:meant|mean|said)|sorry|actually|oops)\b[\s,.!]*/i.exec(said)); said = said.slice(m[0].length)) { if (!/sorry|actually/i.test(m[0])) wrong = true; }
+  for (let m; (m = /^\s*(?:no(?=\s*(?:[,.!]|$)|\s+(?:i|make|not|that|the|it|wait|sorry|use|turn|change|show|hide|put|set|compare)\b)|nope|nah|wrong|not that|that'?s (?:not right|wrong)|i (?:meant|mean|said)|sorry|actually|oops)\b[\s,.!]*/i.exec(said)); said = said.slice(m[0].length)) { if (!/sorry|actually/i.test(m[0])) wrong = true; }
   if (wrong && !said.replace(/[^a-z]/gi, '')) said = 'undo';
+  if (!/\b(?:titles?|titled|labell?ed|rename|call|name|note|write|text|prefix|suffix)\b/i.test(said)) said = spoken(said);
   const one = understandAll(said, sheet, experiments), again = wrong && !!before?.did && one.sure && !one.steps.some((s) => s.kind === 'command' && s.id === 'undo');
   const put = (h: Heard, first = again): Heard => ({ ...h, said: asked, steps: first ? [{ kind: 'command', id: 'undo', label: 'Undone' }, ...h.steps] : h.steps });
   if (before) {

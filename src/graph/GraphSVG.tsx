@@ -1,4 +1,5 @@
 // Column, grouped and nested graphs (categorical X axis), plus the dispatcher for all graph types.
+import { pairKey } from '../model/brackets';
 import { groupedAsColumns } from '../model/extract';
 import { useState, type ReactNode } from 'react';
 import type { ColumnData, Comparison, FillPattern, GraphSpec, GroupedData, NestedData, PointShape, Selection, Sheet } from '../types';
@@ -34,7 +35,7 @@ interface Item {
   /** stacked bars: sum of the bars below this one */
   stackBase?: number;
 }
-interface Bracket { x1: number; x2: number; base: number; label: string; y?: number; key: string }
+interface Bracket { x1: number; x2: number; base: number; label: string; y?: number; key: string; pair: string }
 interface ColMark { x: number; /** the middle of its column and half the column's width */ cx: number; half: number; y: number; label: string; key: string }
 
 /** Centre and error-bar extent for the chosen error type. */
@@ -278,11 +279,11 @@ function columnModel(sheet: Sheet) {
       const p = comparisonP(c);
       if (!c.label && !spec.showNs && !(p !== null && starCount(p) > 0)) continue;
       const A = findItem(c, 'a'), B = findItem(c, 'b');
-      if (!A || !B || A === B) continue;
+      if (!A || !B || A === B || spec.sigHide?.includes(pairKey(A, B))) continue;
       const x1 = Math.min(A.cx, B.cx), x2 = Math.max(A.cx, B.cx);
       let base = -Infinity;
       items.forEach((it, i) => { if (it.cx >= x1 - 1 && it.cx <= x2 + 1) base = Math.max(base, raised[i]); });
-      list.push({ x1, x2, base: base + step * 1.05 * (spec.bracket?.offset ?? 1), label: c.label ?? markLabel(p, l.mark.symbol, spec), key: `${l.id}:${A.rowIndex ?? ''}.${A.name}~${B.rowIndex ?? ''}.${B.name}` });
+      list.push({ x1, x2, base: base + step * 1.05 * (spec.bracket?.offset ?? 1), label: c.label ?? markLabel(p, l.mark.symbol, spec), pair: pairKey(A, B), key: `${l.id}:${A.rowIndex ?? ''}.${A.name}~${B.rowIndex ?? ''}.${B.name}` });
     }
   }
   list.sort((a, b) => (a.x2 - a.x1) - (b.x2 - b.x1));
@@ -564,7 +565,7 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
           const x1 = b.x1 + inset, x2 = b.x2 - inset;
           const tx = (b.x1 + b.x2) / 2, ty = by - (bs.labelGap ?? (isStars ? 1 : 4));
           return (
-            <g key={i} data-sig="" stroke={INK} strokeWidth={lw * 0.9 * (bs.width ?? 1)} fill="none" onPointerDown={sigDragStart(b.key)} style={interactive && onNoteMove ? { cursor: 'ns-resize' } : undefined}>
+            <g key={i} data-sig={b.pair} stroke={INK} strokeWidth={lw * 0.9 * (bs.width ?? 1)} fill="none" onPointerDown={sigDragStart(b.key)} style={interactive && onNoteMove ? { cursor: 'ns-resize' } : undefined}>
               {interactive && onNoteMove && <path d={`M${x1},${by}H${x2}`} stroke="transparent" strokeWidth={10} />}
               {x2 - x1 > 2 && <path d={`M${x1},${by + tip}V${by}H${x2}V${by + tip}`} />}
               <text x={tx} y={hz ? by - (bs.labelGap ?? 4) : ty} textAnchor={hz ? 'start' : 'middle'} dominantBaseline={hz ? 'middle' : undefined} stroke="none" fill={INK} fontSize={fsz} fontWeight={isStars ? 700 : 400} transform={up(tx, by - 4)}>{b.label}</text>

@@ -433,18 +433,26 @@ Tessera suggests a test from the shape and names of your table. It doesn't know 
 | Time until an event | Kaplan-Meier with the log-rank test |
 | Predicting one variable from several | Multiple regression, or logistic regression for yes/no |
 
-### 7.3 Which comparisons after an ANOVA?
+### 7.3 Which post hoc test?
 
-Open **Details & settings** and choose what to compare and the test:
+An ANOVA says whether there is a difference somewhere. A **post hoc test** (also called a multiple comparisons test) says which groups differ. When you choose an ANOVA, Tessera lists the post hoc tests that are valid after it, marks the one that fits your experiment best as **Recommended**, and says why. You can choose any of the others.
 
-| You want to compare | Use |
-|---|---|
-| every group with every other | **every pair of columns** with **Tukey** (for Welch's ANOVA, **Games-Howell**) |
-| every group with one control | **each column with a control** (Dunnett's test), and choose the control |
-| only a few pairs you planned beforehand | **only the pairs I choose**, with **Holm-Šídák** or **Bonferroni** |
-| groups after Kruskal-Wallis or Friedman | **Dunn** |
+![Choosing a post hoc test: the valid ones side by side, with the recommended one marked](images/post-hoc.png)
 
-For Two factors tables, choose whether to compare **groups within each row** (Wild type and Knockout on every day) or **rows within each group** (Day 1 and Day 4 in each genotype).
+The recommendation looks at how the experiment is set up: what you compare, the number of values, repeated measurements, and how different the spread of the groups is. It never looks at the P values.
+
+| You want to compare | Compare | Recommended |
+|---|---|---|
+| every group with every other | **every pair of columns** | **Tukey** |
+| every group with one control | **each column with a control**, and choose the control | **Dunnett** |
+| only a few pairs you planned beforehand | **only the pairs I choose** | **Šídák** |
+| groups with a very different spread | Welch's ANOVA | **Games-Howell**, or **Tamhane's T2** with fewer than 6 values in a group |
+| groups after Kruskal-Wallis or Friedman | every pair, or each with a control | **Dunn** |
+| Two factors tables, also with repeated measurements | **groups within each row** or **rows within each group** | **Šídák** |
+
+For Two factors tables, **groups within each row** compares Wild type and Knockout on every day, and **rows within each group** compares Day 1 and Day 4 in each genotype. **Tukey** corrects for each row (or group) on its own, and the other tests for all comparisons together.
+
+The result shows the test that was used, for example **Post hoc test: Tukey**. Click it to choose another one. Decide before you look at the P values: trying several tests until one is significant gives false positives.
 
 **Fisher's LSD** does not correct for the number of comparisons, so it gives more false positives.
 
@@ -513,6 +521,7 @@ Stars on the graph come from the analyses, so they change when your data changes
 - **What a star means.** By default * is P ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001 and **** ≤ 0.0001. You can change the cut-offs and choose **≤** or **<**. This applies to the whole project.
 - **Adjusted or unadjusted P.** After an ANOVA, stars use the P value adjusted for multiple comparisons, unless you change it.
 - **Show ns** also marks comparisons that are not significant.
+- **Leave one bracket out.** Right-click it and choose **Hide this bracket**. To get it back, right-click another bracket and choose **Show hidden brackets**, or use the button in **Format**.
 - **Letters instead of brackets.** Groups that share a letter do not differ. This keeps graphs with many groups readable.
 - **Bracket style.** Click a bracket to set the length of its tips, line thickness, spacing and label size. Drag a bracket up or down to move it.
 - **A symbol above one group** (such as # after a one-sample test) can also be dragged left and right, within its column. Near the middle it snaps into place.
@@ -809,8 +818,9 @@ Click **Speak** beside **Tell Tessera what to do…**, or press ⌥Space (Ctrl+S
 | You want | Say, for example |
 |---|---|
 | a graph | “make it a box plot”, “bars with SEM and hide the points” |
-| colours and shapes | “make the first bar white, the second yellow and the third violet”, “turn the points of the control group blue” |
-| statistics | “compare all groups with a one-way ANOVA and Tukey” |
+| colours and shapes | “make the first bar white, the second yellow and the third violet”, “turn the points of the control group blue”, “change the points of the second group to squares” |
+| the significance brackets | “bring the significance lines closer to the bars”, “make the stars bigger”, “hide the line between the first and the second group” |
+| statistics | “compare all groups with a one-way ANOVA and Tukey”, “change the post hoc test to Bonferroni” |
 | data | “set row 3 of vehicle to 5.2”, “leave out row 4 of control” |
 | the window | “dark mode”, “zoom in”, “open the format panel”, “press Export” |
 | to go back | “undo”, or “no, I meant the second bar” |

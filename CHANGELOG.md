@@ -2,6 +2,32 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0]
+
+**Post hoc tests**
+
+- When you choose an ANOVA, the post hoc tests that are valid after it are listed next to it. The one that fits your experiment best is marked **Recommended**, with the reason. The advice looks at the design of the experiment, never at the P values.
+- The result says which post hoc test was used. Click it to choose another one.
+- If one group varies much more than the others, Tessera suggests Welch's ANOVA.
+- Two-way repeated-measures ANOVA now has the same choice of post hoc tests. Before, it always used Šídák.
+- Repeated-measures ANOVA and Friedman's test can compare each group with a control.
+
+**Voice and the command bar**
+
+- Many more ways of speaking about one group, one bar or its points are understood: “change the data points of the second group to rectangles”, “make the left bar red”, “all bars except the first grey”, “make the second bar lighter”.
+- The significance brackets can be changed in ordinary words: “bring the significance lines closer to the bars”, “hide the line between the first and the second group”, “make the stars bigger”.
+- When something can't be changed for a single bar, such as its width, Tessera says so and no longer changes something else.
+
+**Graphs**
+
+- Leave out a single significance bracket: right-click it and choose **Hide this bracket**.
+
+**Fixed**
+
+- Two-way repeated-measures ANOVA ignored the setting “rows within each group” and compared the groups within each row.
+- “No outline …” or “no border …” by voice was heard without the “no”.
+- The R code of a two-way ANOVA now gives exactly the P values of the post hoc test.
+
 ## [1.4.0]
 
 **A new look**

@@ -66,7 +66,7 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 
 **Statistics** (all run in R; each result shows its R code):
 - t tests (unpaired, Welch, paired, one-sample), Mann-Whitney, Wilcoxon
-- one-way, two-way and three-way ANOVA, repeated measures (Geisser-Greenhouse), mixed-design ANOVA, with Tukey, Šídák, Holm-Šídák, Bonferroni, Dunnett and Fisher LSD post tests
+- one-way, two-way and three-way ANOVA, repeated measures (Geisser-Greenhouse), mixed-design ANOVA, with Tukey, Šídák, Holm-Šídák, Bonferroni, Dunnett and Fisher LSD post hoc tests. Tessera lists the ones that are valid for your test and recommends one, with the reason
 - nonparametric alternatives: Kruskal-Wallis, Friedman, Dunn's test, and the aligned rank transform ANOVA for two-way designs
 - multiple t tests per row (paired or unpaired, with your choice of column pairs) with Holm-Šídák or FDR correction
 - linear and generalised linear mixed models through a guided model builder (lme4, lmerTest, emmeans)
@@ -86,7 +86,7 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 
 **R console:** a console along the bottom of the window (**Console** in the toolbar, or ⇧⌘R), like the one in RStudio. The experiment on screen is the data frame `d` (and `long`, in long form), and every experiment is in `experiments`. Your variables stay between commands, plots appear in the console, and Tab completes names. Functions such as `tessera_do("box plot, SEM")`, `tessera_graph(yTitle = "Weight (g)")`, `tessera_analyse("anova1", posthoc = "tukey")`, `tessera_new(df, "Simulated")` and `tessera_export("~/Desktop/figure.pdf")` change Tessera itself, and ⌘Z undoes them. Type `tessera_help()` for the full list. The console runs in its own R, so long code never holds up the analyses.
 
-**Voice control (trial, in English):** click **Speak**, or press ⌥Space (Ctrl+Space on Windows and Linux), and say what you want: “turn the points of the control group blue”, “run a one-way ANOVA with Tukey”, “hide the legend and make the text bigger”, “undo”. You can ask for several things in one sentence, and press any button by its name. A small speech model inside the app does this on your computer. It is new: it sometimes misunderstands, and in a noisy room it hears other people too.
+**Voice control (trial, in English):** click **Speak**, or press ⌥Space (Ctrl+Space on Windows and Linux), and say what you want: “turn the points of the control group blue”, “bring the significance lines closer to the bars”, “run a one-way ANOVA with Tukey”, “hide the legend and make the text bigger”, “undo”. You can ask for several things in one sentence, and press any button by its name. A small speech model inside the app does this on your computer. It is new: it sometimes misunderstands, and in a noisy room it hears other people too.
 
 **AI agents (optional):** If you use an AI assistant on your computer, you can switch on **Connect an agent** (in the console or the ⋯ menu) and add Tessera to Claude Desktop, or to the ChatGPT desktop app and Codex, with one click, or to Claude Code, Cursor and other agents that support MCP (the Model Context Protocol). The agent can then read your experiments and results, run R in the console, choose analyses, change graphs and save figures while you watch. The connection is off by default, only accepts programs on your own computer that have its key, and shows everything the agent does in the console.
 

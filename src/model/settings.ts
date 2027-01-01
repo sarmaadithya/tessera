@@ -1,5 +1,6 @@
 // Everything in the Format panel that is a choice or a switch and has no rule in intent.ts yet, and wishes about the table, the analyses,
 // the experiments and the figures. tests/voice-items.test.ts checks that no control of the Format panel is left without words.
+import { namedPostHoc, postHocsFor, withPostHoc } from './posthoc';
 import type { ControlAction } from './control';
 import type { GraphMark, GraphSpec, Sheet } from '../types';
 import { COLOURS, COUNT, ORDER, plainer, type ItemIntent } from './items';
@@ -44,7 +45,7 @@ const CHOICES: Choice[] = [
   // significance
   { re: /\b(?:both|stars?|symbols?|asterisks?) (?:and|with|plus) (?:the )?(?:exact )?p[ -]?values?\b/, label: 'Symbols and P values', patch: () => ({ sigStyle: 'both', showSig: true }), kinds: CAT },
   { re: /\b(?:reset|normal|standard|default) (?:the )?brackets?(?: style)?\b/, label: 'Brackets as before', patch: () => ({ bracket: undefined }), kinds: CAT },
-  { re: /\bput (?:the )?(?:moved )?(?:brackets?|symbols?|stars?|hash(?:es)?) back\b/, label: 'Moved brackets put back', patch: () => ({ sigShift: undefined, sigSide: undefined }), kinds: CAT },
+  { re: /\bput (?:the )?(?:moved )?(?:brackets?|symbols?|stars?|hash(?:es)?) back\b/, label: 'Moved brackets put back', patch: () => ({ sigShift: undefined, sigSide: undefined, sigHide: undefined }), kinds: CAT },
   { re: /\b(?:nothing|no (?:numbers|values|n|mean|median)) (?:above|on) (?:the )?(?:columns?|bars?)\b/, label: 'Nothing above the columns', patch: () => ({ valueLabels: 'none' }), kinds: CAT },
   { re: /\bmedians? (?:above|on top of|over) (?:the )?(?:columns?|bars?|box(?:es)?)\b/, label: 'Median above each column', patch: () => ({ valueLabels: 'median' }), kinds: CAT },
   { re: /\bmeans? (?:above|on top of|over) (?:the )?(?:columns?|bars?|box(?:es)?)\b/, label: 'Mean above each column', patch: () => ({ valueLabels: 'mean' }), kinds: CAT },
@@ -135,6 +136,8 @@ export function askActions(text: string, sheet: Sheet, experiments: string[] = [
   const rm = new RegExp(`\\b(?:remove|delete) (?:the )?(?:(${ORDER.join('|')}|last) )?(?:analysis|test|statistics|results?)\\b`).exec(t); if (rm && slots.length) { const k = rm[1] ? (rm[1] === 'last' ? slots.length : ORDER.indexOf(rm[1]) + 1) : 1; return act('Analysis removed', { type: 'remove_analysis', which: k }); }
   if (main) {
     const set = (label: string, p: Record<string, unknown>): ItemIntent[] => [{ kind: 'sheet', label, change: (s) => (s.analysis ? { analysis: { ...s.analysis, ...p } } : {}) }];
+    const ph = /\b(?:anova|t.test|kruskal|friedman|compare|whiskers?)\b/.test(t) || !/\b(?:use|with|change|switch|instead|make|set|correct\w*|post hoc|try|want|take)\b/.test(t) ? null : namedPostHoc(t.split(/\b(?:to|into)\b/).pop()!) ?? namedPostHoc(t), phs = postHocsFor(main), to = ph && (phs.find((p) => p.v === ph) ?? phs.find((p) => p.v === `paired_${ph}`));
+    if (to) return [{ kind: 'sheet', label: `Post hoc test: ${to.label}`, change: (s) => (s.analysis ? { analysis: withPostHoc(s.analysis, to.v) } : {}) }];
     const versus = /\b(?:compare|test|check)?.*\b(?:against|versus|vs|with|to) (?:the )?/.test(t) && col && /\b(?:compare .*(?:against|with|to|vs|versus)|only against|each (?:group )?(?:against|with|to|vs|versus)|every (?:group )?(?:against|with|to|vs|versus)|others? (?:against|with|to|vs|versus)|everything (?:against|with|to|vs|versus)|all (?:groups? )?(?:against|with|to|vs|versus))\b/.test(t);
     if (versus && ['anova1', 'kruskal', 'rm_anova', 'friedman', 'welch_anova'].includes(main.test)) return set(`Each group against ${col}`, { family: 'control', pairs: undefined, posthoc: main.test === 'kruskal' ? 'dunn' : main.test === 'anova1' ? 'dunnett' : 'holm_sidak', control: names.indexOf(col!) });
     if (/\b(?:every|all) pairs?\b|\ball (?:pairwise )?comparisons\b/.test(t)) return set('Every pair of groups', { family: 'all', pairs: undefined, control: undefined, posthoc: main.test === 'kruskal' ? 'dunn' : main.posthoc === 'dunnett' || !main.posthoc ? 'tukey' : main.posthoc });

@@ -255,6 +255,8 @@ export interface GraphSpec {
   };
   /** brackets and symbols the user dragged up or down: key → shift as a fraction of the plot height (up is positive) */
   sigShift?: Record<string, number>;
+  /** brackets that are left out, by the two groups they join (model/brackets.ts pairKey) */
+  sigHide?: string[];
   /** symbols above one column (one-sample tests) that were dragged sideways: key → place between the left (−1) and the right edge (1) of the column */
   sigSide?: Record<string, number>;
   /** join the means of neighbouring columns (column graphs) or of the same data set across rows (grouped graphs) */

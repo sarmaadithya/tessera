@@ -337,7 +337,8 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
       } else if (s?.kind === 'group') {
         items = [{ heading: `Data set: ${names[s.index]}` }, ...dataSetItems(s.index), 'sep', ...common];
       } else if (s?.kind === 'sig') {
-        items = [{ heading: 'Significance' }, { label: 'Format brackets and stars…', onClick: () => open({ kind: 'sig' }) }, { label: 'Show “ns”', checked: g.showNs, onClick: () => onGraph({ ...g, showNs: !g.showNs }) }, { label: 'Hide significance', onClick: () => onGraph({ ...g, showSig: false }) }, 'sep', ...common];
+        const pair = t.closest('[data-sig]')?.getAttribute('data-sig');
+        items = [{ heading: 'Significance' }, ...(pair ? [{ label: 'Hide this bracket', onClick: () => onGraph({ ...g, sigHide: [...(g.sigHide ?? []), pair] }) }] : []), ...(g.sigHide?.length ? [{ label: `Show hidden brackets (${g.sigHide.length})`, onClick: () => onGraph({ ...g, sigHide: undefined }) }] : []), { label: 'Format brackets and stars…', onClick: () => open({ kind: 'sig' }) }, { label: 'Show “ns”', checked: g.showNs, onClick: () => onGraph({ ...g, showNs: !g.showNs }) }, { label: 'Hide significance', onClick: () => onGraph({ ...g, showSig: false }) }, 'sep', ...common];
       } else {
         items = [
           ...common.slice(0, 4),

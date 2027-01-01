@@ -366,7 +366,7 @@ export default function App() {
     const s = newSheet(name, data, sheet.graph.yTitle);
     // the same look, without what belongs to the old numbers: axis ranges, dragged brackets, single points and bars, own R picture
     if (data.kind === sheet.data.kind) s.graph = { ...sheet.graph, yMin: null, yMax: null, yTick: null, yBreak: null, xMin: null, xMax: null, xTick: null, y2Min: null, y2Max: null, histBin: null, histStart: null,
-      rPlot: undefined, pointOverrides: undefined, barOverrides: undefined, sigShift: undefined, sigSide: undefined, notes: undefined, gapsAfter: undefined };
+      rPlot: undefined, pointOverrides: undefined, barOverrides: undefined, sigShift: undefined, sigSide: undefined, sigHide: undefined, notes: undefined, gapsAfter: undefined };
     commit((p) => ({ ...p, sheets: [...p.sheets, s] }));
     go(s.id, 'data');
     notify(`Created “${name}”`);

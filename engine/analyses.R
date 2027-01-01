@@ -548,10 +548,11 @@ grouped_test0 <- function(args) {
     "options(contrasts = c(\"contr.sum\", \"contr.poly\"))  # Type III sums of squares\n",
     "fit <- lm(", deparse(form), ", data = dat)\n",
     "drop1(fit, . ~ ., test = \"F\")\n",
-    "# Multiple comparisons (needs the emmeans package):\n",
-    "# library(emmeans)\n",
-    "# emmeans(fit, pairwise ~ ", if (family == "within_cols") "row | col" else "col | row",
-    ", adjust = ", q(if (posthoc == "none") "none" else posthoc), ")\n"
+    if (length(cmp)) { k <- if (family == "within_cols") length(rn_used) else length(cn_used)
+      paste0("# comparisons ", if (family == "within_cols") "of the rows within each data set" else "of the data sets within each row", ", with the residual variation of the ANOVA\n",
+      "m <- tapply(dat$value, ", if (family == "within_cols") "dat[c(\"col\", \"row\")]" else "dat[c(\"row\", \"col\")]", ", mean); n <- table(", if (family == "within_cols") "dat[c(\"col\", \"row\")]" else "dat[c(\"row\", \"col\")]", "); df <- df.residual(fit); mse <- deviance(fit) / df\n",
+      "tests <- do.call(rbind, lapply(rownames(m), function(r) { cb <- combn(colnames(m), 2); data.frame(within = r, pair = apply(cb, 2, paste, collapse = \" - \"), t = apply(cb, 2, function(g) (m[r, g[1]] - m[r, g[2]]) / sqrt(mse * sum(1 / n[r, g])))) }))\n",
+      "tests$p <- 2 * pt(-abs(tests$t), df)\n", rm_adjust_code(posthoc, k, "tests$t", "df"), "tests\n") } else ""
   )
 
   list(

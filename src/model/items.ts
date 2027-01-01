@@ -4,6 +4,7 @@
 import type { ControlAction } from './control';
 import type { BarOverride, FillPattern, GraphSpec, PointShape, SeriesStyle, Sheet } from '../types';
 import { seriesNames } from './extract';
+import { groupColor } from '../palettes';
 
 export type ItemIntent = { kind: 'graph'; label: string; patch: Partial<GraphSpec> } | { kind: 'action'; label: string; action: ControlAction } | { kind: 'sheet'; label: string; change: (s: Sheet) => Partial<Sheet> } | { kind: 'sorry'; label: string };
 
@@ -42,13 +43,13 @@ const PLACE = /\b(?:of|in|on|for|from) (?:the |this |my )?(?:whole |entire )?(?:
 /** "turn it into a box plot": a wish for another kind of graph, kept for the rules. */
 const KIND = /\b(?:in ?to|as|to be|make (?:it|this|that|them)|use|want|show(?: me)?|give me|a|an) (?:an? )?(?:box ?plots?|bar (?:graphs?|charts?|plots?)|violins?(?: plots?)?|dot ?plots?|scatter ?(?:dot )?plots?)\b/g;
 
-type Value = { colour: { name: string; hex: string } } | { shape: PointShape; name: string } | { size: number } | { grow: number; name: string } | { pattern: FillPattern; name: string } | { outline: boolean } | { opacity: number };
+type Value = { colour: { name: string; hex: string } } | { shape: PointShape; name: string } | { size: number } | { grow: number; name: string } | { pattern: FillPattern; name: string } | { outline: boolean } | { opacity: number } | { shade: 'light' | 'dark'; name: string };
 interface Who { groups: number[] | 'all' | 'rest'; rows?: number[]; point?: number; bar?: [number, number][] }
 interface Bit { at: number; end: number; who?: Who; thing?: Thing; value?: Value; rows?: number[]; point?: number; used?: boolean }
 
-const PATTERNS: [string, FillPattern, string][] = [['no (?:pattern|stripes)|(?:without|remove the) (?:pattern|stripes)', 'none', 'no pattern'], ['cross ?hatch(?:ed|ing)?|checked|criss ?cross', 'cross', 'cross-hatched'], ['horizontal (?:lines|stripes)', 'horizontal', 'horizontal stripes'], ['vertical (?:lines|stripes)', 'vertical', 'vertical stripes'], ['spots|spotted|dotted pattern|polka dots', 'dots', 'spots'], ['(?:diagonal )?(?:stripes?|striped|hatch(?:ed|ing)?)|diagonal lines|(?:a |with a )?pattern', 'diagonal', 'stripes']];
+const PATTERNS: [string, FillPattern, string][] = [['no (?:pattern|stripes)|(?:without|remove the) (?:pattern|stripes)', 'none', 'no pattern'], ['cross ?hatch(?:ed|ing)?|checked|criss ?cross', 'cross', 'cross-hatched'], ['horizontal (?:lines|stripes)', 'horizontal', 'horizontal stripes'], ['vertical (?:lines|stripes)', 'vertical', 'vertical stripes'], ['spots|spotted|dotted|(?:dots?|dotted) pattern|pattern of dots|polka dots', 'dots', 'spots'], ['(?:diagonal )?(?:stripes?|striped|hatch(?:ed|ing)?)|diagonal lines|(?:a |with a )?pattern', 'diagonal', 'stripes']];
 
-function bitsOf(t: string, sheet: Sheet): { bits: Bit[]; rest: string; who: boolean } {
+export function bitsOf(t: string, sheet: Sheet): { bits: Bit[]; rest: string; who: boolean } {
   const names = seriesNames(sheet.data), n = names.length, d = sheet.data, rowNames = d.kind === 'grouped' ? d.rows : []; let low = t; const bits: Bit[] = [];
   const take = (re: RegExp, f: (m: RegExpMatchArray) => Omit<Bit, 'at' | 'end'> | null) => { low = low.replace(re, (...a) => { const m = a.slice(0, a.findIndex((x) => typeof x === 'number')) as unknown as RegExpMatchArray, at = a.find((x) => typeof x === 'number') as number, x = f(m); if (!x) return a[0]; bits.push({ at, end: at + a[0].length, ...x }); return ' '.repeat(a[0].length); }); };
   const word = (x: string) => new RegExp(`(?<![\\w])${esc(x.toLowerCase())}(?![\\w])(?: (?:groups?|animals|mice|condition|treatment|ones?))?`, 'g');
@@ -59,38 +60,59 @@ function bitsOf(t: string, sheet: Sheet): { bits: Bit[]; rest: string; who: bool
   take(new RegExp(`\\b(?:point|dot|value|row|animal|mouse|subject)(?: number)? (${NUMS})\\b(?! ?(?:mm|cm|pt|px|%))`, 'g'), (m) => ({ point: numeric(m[1]) - 1, thing: 'points' }));
   const some = (k: number[]): Who | null => { const v = k.filter((x) => x >= 0 && x < n); return v.length ? { groups: v } : null; }, W = (w: Who | null) => (w ? { who: w } : null);
   const BODY = 'bars?|columns?|box(?:es)?(?: ?plots?)?|violins?(?: plots?)?', GROUP = 'groups?|data ?sets?|conditions?|treatments?';
+  // the bars of one row in a table with two factors
+  if (rowNames.length > 1) take(new RegExp(`\\b(${ORD}|last) (?:group|set|cluster|pair) of (?:${BODY})(?!\\w)`, 'g'), (m) => { const k = m[1] === 'last' ? rowNames.length - 1 : numeric(m[1]) - 1; return k < rowNames.length ? { rows: [k] } : null; });
+  if (rowNames.length > 1 && sheet.graph.type !== 'lines') take(new RegExp(`\\b(first|last) (${NUMS}) (?:${BODY})(?!\\w)`, 'g'), (m) => { const k = numeric(m[2]), R = rowNames.length, all = k / n; if (k > 0 && k < n) return { who: { groups: Array.from({ length: k }, (_, x) => (m[1] === 'first' ? x : n - k + x)), rows: [m[1] === 'first' ? 0 : R - 1] } }; return Number.isInteger(all) && all <= R ? { rows: Array.from({ length: all }, (_, x) => (m[1] === 'first' ? x : R - all + x)) } : null; });
   take(new RegExp(`\\b(first|last) (${NUMS}) (?:(?:${BODY})|(?:${GROUP}))\\b`, 'g'), (m) => { const k = numeric(m[2]); return W(some(Array.from({ length: k }, (_, x) => (m[1] === 'first' ? x : n - k + x)))); });
   // in a table with two factors "the third bar" is the third one that is drawn, not the third data set
   const bar = (k: number): Who | null => (rowNames.length > 1 && sheet.graph.type !== 'lines' ? (k >= 0 && k < n * rowNames.length ? { groups: [k % n], rows: [Math.floor(k / n)] } : null) : some([k])), total = rowNames.length > 1 ? n * rowNames.length : n;
+  // the tallest bar, by its mean
+  take(new RegExp(`\\b(tallest|highest|biggest|largest|lowest|shortest|smallest) (?:${BODY}|${GROUP})(?!\\w)`, 'g'), (m) => { const mean = (v: unknown) => { const x = (Array.isArray(v) ? v : []).filter((y): y is number => typeof y === 'number'); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : NaN; }, all = d.kind === 'column' ? d.groups.map((_, i) => mean(d.values[i])) : d.kind === 'grouped' ? d.rows.flatMap((_, r) => d.cols.map((_c, c) => mean(d.values[r]?.[c]))) : []; const ok = all.filter(Number.isFinite); if (!ok.length) return null; return W(bar(all.indexOf(/low|short|small/.test(m[1]) ? Math.min(...ok) : Math.max(...ok)))); });
   take(new RegExp(`\\b(${ORD}|last|middle) (?:${BODY})(?!\\w)`, 'g'), (m) => W(bar(m[1] === 'last' ? total - 1 : m[1] === 'middle' ? (total - 1) / 2 : numeric(m[1]) - 1)));
   take(new RegExp(`\\b(?:bar|column|box|violin) (?:number )?(${NUMS})\\b(?! ?(?:mm|cm|pt|px|%))`, 'g'), (m) => W(bar(numeric(m[1]) - 1)));
   take(new RegExp(`\\b(${ORD}|last|middle)\\b(?: one| (?:${GROUP}))?`, 'g'), (m) => W(some([m[1] === 'last' ? n - 1 : m[1] === 'middle' ? (n - 1) / 2 : numeric(m[1]) - 1])));
   take(new RegExp(`\\b(?:group|condition|number) (${NUMS})\\b(?! ?(?:mm|cm|pt|px|%))`, 'g'), (m) => W(some([numeric(m[1]) - 1])));
-  take(/\b(?:the )?(?:others?|other (?:ones|groups?)|rest|remaining(?: ones| groups?)?)\b/g, () => ({ who: { groups: 'rest' } }));
+  take(/\b(?:the )?(?:others?|other (?:ones|groups?|bars|columns|box(?:es)?|violins)|rest|remaining(?: ones| groups?)?)\b/g, () => ({ who: { groups: 'rest' } }));
   const who = bits.some((b) => b.who || b.rows || b.point !== undefined);
   take(/\b(all|every(?:thing)?|each|both)\b(?: (?:the|of the|of them|groups?))*/g, () => ({ who: { groups: 'all' } }));
   take(/\bblack and white\b/g, () => null);
   take(new RegExp(`\\b(?:(light|pale|dark|deep)(?:er)?\\s+)?(${COLOUR})\\b(?! (?:text|background)\\b)`, 'g'), (m) => { const how = /light|pale/.test(m[1] ?? '') ? 'light' : m[1] ? 'dark' : '', name = how ? `${how} ${m[2]}` : m[2]; return { value: { colour: { name, hex: COLOURS[name] ?? (how ? shade(COLOURS[m[2]], how) : COLOURS[m[2]]) } } }; });
+  if (who) take(/\b(?:a (?:bit|little) |much )?(lighter|paler|darker)\b/g, (m) => ({ value: { shade: m[1] === 'darker' ? 'dark' : 'light', name: m[1] } }));
   for (const [re, shape, name] of SHAPE) take(new RegExp(`\\b(?:${re})\\b(?! of\\b)`, 'g'), () => ({ value: { shape, name } }));
   if (who) {
     for (const [re, pattern, name] of PATTERNS) take(new RegExp(`\\b(?:${re})\\b`, 'g'), () => ({ value: { pattern, name } }));
     take(/\b(?:just |only )?(?:an? )?(?:outline only|outlined|hollow|unfilled|not filled|empty|no fill)\b/g, () => ({ value: { outline: true } })); take(/\b(?:filled|solid)\b/g, () => ({ value: { outline: false } }));
-    take(/\b(?:opacity (?:to |of |at )?)?(\d+) ?(?:%|percent)(?: (?:opacity|opaque|visible))?/g, (m) => ({ value: { opacity: Math.max(0, Math.min(1, Number(m[1]) / 100)) } })); take(/\b(?:half |semi )?(?:transparent|see through|faded)\b/g, () => ({ value: { opacity: 0.5 } }));
+    take(/\b(?:opacity (?:to |of |at )?)?(\d+) ?(?:%|percent)(?: (?:opacity|opaque|visible))?/g, (m) => ({ value: { opacity: Math.max(0, Math.min(1, Number(m[1]) / 100)) } })); take(/\b(?:(?:less|not) (?:transparent|see through|faded)|more (?:opaque|solid))\b/g, () => ({ value: { opacity: 1 } })); take(/\b(?:half |semi |more )?(?:transparent|see through|faded)\b/g, () => ({ value: { opacity: 0.5 } }));
     take(/\bsize (?:to |of |is )?(\d+(?:[.,]\d+)?)(?: ?(?:pt|px|pixels?))?\b|\b(?:to |of )(\d+(?:[.,]\d+)?)(?: ?(?:pt|px|pixels?))?\b/g, (m) => ({ value: { size: Number((m[1] ?? m[2]).replace(',', '.')) } }));
+    take(/\b(?:twice as (?:big|large)|double (?:the )?size|twice the size)\b/g, () => ({ value: { grow: 2, name: 'twice as big' } })); take(/\b(?:half as (?:big|large)|half (?:the |their )?size)\b/g, () => ({ value: { grow: 0.5, name: 'half as big' } }));
+    take(/\b(increase|enlarge|raise|reduce|decrease|lower|shrink)\b(?: (?:the )?size(?: of)?)?/g, (m) => (/size|enlarge|shrink/.test(m[0]) ? { value: /increase|enlarge|raise/.test(m[1]) ? { grow: 1.3, name: 'bigger' } : { grow: 1 / 1.3, name: 'smaller' } } : null));
     take(/\b(?:(a (?:bit|little)|slightly|much|a lot|way) )?(bigger|larger|smaller)\b/g, (m) => { const f = /bit|little|slight/.test(m[1] ?? '') ? 1.15 : m[1] ? 1.6 : 1.3; return { value: { grow: m[2] === 'smaller' ? 1 / f : f, name: m[2] } }; });
   }
   for (const [thing, re] of THINGS) take(new RegExp(`\\b(?:${re})(?!\\w)`, 'g'), () => ({ thing }));
-  bits.sort((a, b) => a.at - b.at); return { bits, rest: low, who };
+  bits.sort((a, b) => a.at - b.at);
+  // "all KO bars" are the bars of KO
+  for (let i = bits.length - 2; i >= 0; i--) if (bits[i].who?.groups === 'all' && bits[i + 1].at - bits[i].end < 6 && ((bits[i + 1].who && Array.isArray(bits[i + 1].who!.groups)) || bits[i + 1].rows)) bits.splice(i, 1);
+  // "all bars except the first"
+  const but = t.search(/\b(?:except|apart from|other than|but not|besides)\b/);
+  if (but >= 0) { const after = bits.findIndex((b) => b.at > but && b.who); if (after >= 0) { let e = after; const not: number[] = []; while (e < bits.length && !bits[e].value) { if (bits[e].who && Array.isArray(bits[e].who!.groups)) not.push(...(bits[e].who!.groups as number[])); e++; } if (not.length) { const keep = bits.filter((b, i) => !(b.who && (i < e))); const at = bits[after].at; keep.push({ at, end: bits[after].end, who: { groups: names.map((_, i) => i).filter((i) => !not.includes(i)) } }); keep.sort((a, b) => a.at - b.at); return { bits: keep, rest: low, who }; } } }
+  return { bits, rest: low, who };
 }
 
 /** Colours, symbols, sizes, patterns of parts of the graph. `rest`: the words that were not used. */
 export function askItems(text: string, sheet: Sheet): { out: ItemIntent[]; rest: string } {
   const none = { out: [], rest: text }, d = sheet.data; let g = sheet.graph; const names = seriesNames(d), n = names.length; if (!n) return none;
+  const low = plainer(text); if (/\berror bars? (?:much |a (?:bit|little) )?(?:thicker|thinner|bolder)\b|\b(?:thicker|thinner|bolder) error bars?\b/.test(low)) return { out: [{ kind: 'sorry', label: 'Error bars are as thick as all lines of the graph: say “thicker lines” or “thinner lines”' }], rest: '' };
+  if (/\b(?:different|own|another|separate|unique) (?:shapes?|symbols?|markers?)\b/.test(low) && /\b(?:each|every|all|groups?|bars?|data)\b/.test(low)) { const S: PointShape[] = ['circle', 'square', 'triangle', 'diamond', 'triangle-down', 'hexagon', 'star', 'circle-open', 'square-open', 'triangle-open', 'diamond-open']; return { out: [{ kind: 'graph', label: 'A different symbol for each group', patch: { seriesStyle: { ...g.seriesStyle, ...Object.fromEntries(names.map((x, i) => [x, { ...g.seriesStyle?.[x], shape: S[i % S.length] }])) }, ...(['bar', 'box', 'violin'].includes(g.type) ? { showPoints: true } : {}) } }], rest: '' }; }
   let t = plainer(text), kind = ''; t = t.replace(KIND, (m) => { kind += ' ' + m; return ' '.repeat(m.length); });
   // "the control box plot" and "the bars of the control box plot" speak of the box; "in the box plot" is only the place
   const other = /\b(?:points?|dots?|symbols?|error bars?|whiskers?|borders?|outlines?)\b/.test(t); t = t.replace(PLACE, (m) => ' '.repeat(m.length)); if (other) t = t.replace(/\b(?:box|violin|bar|dot) ?(?:plots?|graphs?|charts?)\b/g, (m) => ' '.repeat(m.length));
-  const { bits, rest, who } = bitsOf(t, sheet), values = bits.filter((b) => b.value); if (!values.length) return none;
-  const painted = values.some((b) => 'colour' in b.value!); if (!who && !(painted && bits.some((b) => b.thing || b.who))) return none;
+  const { bits, rest, who } = bitsOf(t, sheet), values = bits.filter((b) => b.value), single = bits.some((b) => (b.who && Array.isArray(b.who.groups)) || b.rows);
+  // one bar cannot have its own width, and one border not its own thickness
+  if (!values.length && single && /\b(?:wider|narrower|thicker|thinner|fatter|slimmer)(?: (?:bars?|columns?|box(?:es)?|violins?|lines?|outlines?|borders?))?$/.test(t.trim())) return { out: [{ kind: 'sorry', label: bits.some((b) => b.thing === 'border' || b.thing === 'error') ? 'Borders and error bars have the same thickness for all groups: say “thicker lines”' : 'All bars have the same width: say “wider bars” or “narrower bars”' }], rest: '' };
+  if (!values.length && single && /^(?:please )?(?:change|set|choose|pick) /.test(low) && /\b(?:symbols?|shapes?|markers?|colou?rs?)\b[^,]*$/.test(text.toLowerCase())) { const who1 = bits.find((b) => b.who && Array.isArray(b.who.groups))?.who?.groups as number[] | undefined, nm = who1 ? names[who1[0]] : names[0]; return { out: [{ kind: 'sorry', label: /colou?r/i.test(text) ? `Which colour? Say for example “make ${nm} blue”` : `Which symbol? Say for example “squares for ${nm}”` }], rest: '' }; }
+  if (!values.length && single && /^(?:please )?(?:change|format|edit|modify|adjust) \S+/.test(low) && !rest.replace(/\b(?:please|change|format|edit|modify|adjust|the|of|in|on|my)\b/g, '').trim()) return { out: [{ kind: 'sorry', label: 'What should change? Say for example “make it blue”, “square points” or “stripes” together with the group' }], rest: '' };
+  if (!values.length) return none;
+  const painted = values.some((b) => 'colour' in b.value! || ('shape' in b.value! && bits.some((x) => x.thing === 'points'))); if (!who && !(painted && bits.some((b) => b.thing || b.who))) return none;
   // "a one-way ANOVA against the first group": without a value there is nothing to paint; "axis", "legend" and the like belong to other settings
   if (/\b(?:axis|axes|legend|title|background|brackets?|grid|text|font|palette)\b/.test(rest) && !who) return none;
   const said: string[] = [], body = new Map<number, { name: string; hex: string }>(), w: GraphSpec = { ...g, seriesStyle: { ...g.seriesStyle }, colorOverrides: { ...g.colorOverrides }, barOverrides: { ...(g.barOverrides ?? {}) }, pointOverrides: { ...(g.pointOverrides ?? {}) } }, touched = new Set<keyof GraphSpec>(); let sorry = '';
@@ -100,7 +122,7 @@ export function askItems(text: string, sheet: Sheet): { out: ItemIntent[]; rest:
     const all = !who || who.groups === 'all', list = all ? names.map((_, i) => i) : who!.groups === 'rest' ? names.map((_, i) => i).filter((i) => !done.has(i)) : (who!.groups as number[]), R = rows ?? who?.rows; list.forEach((i) => { if (!all) done.add(i); });
     const part: Thing = thing ?? ('shape' in v || 'size' in v || 'grow' in v ? 'points' : 'body'), label = `${all && !R ? 'All' : list.map((i) => names[i]).join(' and ')}${R && d.kind === 'grouped' ? `, ${R.map((r) => d.rows[r]).join(' and ')}` : ''}`;
     const needPoints = () => { if (drawn && !w.showPoints) { w.showPoints = true; touched.add('showPoints'); } };
-    const say = (x: string) => said.push(`${label}${LABEL[part] ? ` ${LABEL[part]}` : ''}${point !== undefined ? ` ${point + 1}` : ''} ${x}`);
+    const say = (x: string) => said.push(`${label}${LABEL[part] ? ` ${point !== undefined ? 'point' : LABEL[part]}` : ''}${point !== undefined ? ` ${point + 1}` : ''} ${x}`);
     if (point !== undefined && part === 'points') {
       if (d.kind !== 'column') { sorry = 'Single points can be changed in Groups tables only'; return; } if (all && n > 1) { sorry = `Point ${point + 1} of which group?`; return; }
       list.forEach((i) => { const k = `${i}:${point}`; w.pointOverrides![k] = { ...w.pointOverrides![k], ...('colour' in v ? { color: v.colour.hex } : 'shape' in v ? { shape: v.shape } : 'size' in v ? { size: v.size } : 'grow' in v ? { size: +((w.pointOverrides![k]?.size ?? w.seriesStyle[names[i]]?.size ?? g.pointSize) * v.grow).toFixed(1) } : {}) }; }); touched.add('pointOverrides'); needPoints();
@@ -119,10 +141,17 @@ export function askItems(text: string, sheet: Sheet): { out: ItemIntent[]; rest:
       else if (R && d.kind === 'grouped') list.forEach((i) => R.forEach((r) => one(i, r, { fill: hex })));
       else { list.forEach((i) => { body.set(i, v.colour); w.colorOverrides[names[i]] = hex; }); touched.add('colorOverrides'); return; }
       say(v.colour.name);
+    } else if ('shape' in v && all && !R) { needPoints(); w.pointShape = v.shape; touched.add('pointShape'); names.forEach((m) => { if (w.seriesStyle[m]?.shape) { const { shape: _, ...s } = w.seriesStyle[m]; w.seriesStyle[m] = s; touched.add('seriesStyle'); } }); said.push(`Points: ${v.name}`); }
+    else if ('outline' in v && (part === 'points' || part === 'pointBorder')) { needPoints(); list.forEach((i) => { const now = (w.seriesStyle[names[i]]?.shape ?? w.pointShape).replace('-open', ''); style(i, { shape: (v.outline && !['cross', 'plus'].includes(now) ? `${now}-open` : now) as PointShape }); }); say(v.outline ? 'open' : 'filled'); }
+    else if ('shade' in v) {
+      const to = (hex: string) => shade(hex.length === 7 ? hex : '#888888', v.shade), own = (i: number) => groupColor(w.palette, w.colorOverrides, names[i], i);
+      if (part === 'points') list.forEach((i) => style(i, { pointColor: to(w.seriesStyle[names[i]]?.pointColor ?? shade(own(i), 'dark')) })); else if (R && d.kind === 'grouped') list.forEach((i) => R.forEach((r) => one(i, r, { fill: to(w.barOverrides![`${i}:${r}`]?.fill ?? own(i)) }))); else { list.forEach((i) => { w.colorOverrides[names[i]] = to(own(i)); }); touched.add('colorOverrides'); }
+      say(v.name);
     } else if ('shape' in v) { needPoints(); if (R) list.forEach((i) => R.forEach((r) => one(i, r, { pointShape: v.shape }))); else list.forEach((i) => style(i, { shape: v.shape })); said.push(`${label} points: ${v.name}`); }
     else if ('size' in v || 'grow' in v) { if (part !== 'points') { sorry = part === 'body' ? 'All bars have the same width: say “wider bars”' : ''; return; } needPoints(); list.forEach((i) => style(i, { size: 'size' in v ? v.size : +((w.seriesStyle[names[i]]?.size ?? g.pointSize) * v.grow).toFixed(1) })); said.push(`${label} points ${'size' in v ? `size ${v.size}` : v.name}`); }
     else if ('pattern' in v) { list.forEach((i) => rowsOf(R).forEach((r) => one(i, r, { pattern: v.pattern === 'none' ? undefined : v.pattern }))); said.push(`${label}: ${v.name}`); }
     else if ('outline' in v) { list.forEach((i) => rowsOf(R).forEach((r) => one(i, r, { outline: v.outline || undefined }))); said.push(`${label} ${v.outline ? 'only outlined' : 'filled'}`); }
+    else if (part === 'points') { sorry = 'Points are always solid. The bars, boxes and violins can be transparent'; }
     else { if (R) list.forEach((i) => R.forEach((r) => one(i, r, { fillOpacity: v.opacity }))); else list.forEach((i) => style(i, { fillOpacity: v.opacity })); said.push(`${label} ${Math.round(v.opacity * 100)}% opaque`); }
   };
   // "blue points for control": the value comes before the group it is for
@@ -134,8 +163,11 @@ export function askItems(text: string, sheet: Sheet): { out: ItemIntent[]; rest:
     let ws: Who[] = [], rows: number[] | undefined, point: number | undefined, thing: Thing | null = null, last: { ws: Who[]; rows?: number[]; point?: number; thing: Thing | null } | null = null; const rests: [Who, number[] | undefined, Thing | null, Value][] = [];
     const go = (v: Value) => { const fresh = ws.length || rows || point !== undefined, use = fresh ? { ws, rows, point, thing: thing ?? last?.thing ?? null } : { ws: last?.ws ?? [], rows: last?.rows, point: last?.point, thing: thing ?? last?.thing ?? null };
       for (const x of use.ws.length ? use.ws : [null]) { if (x?.groups === 'rest') rests.push([x, use.rows, use.thing, v]); else apply(x, use.rows, use.point, use.thing, v); } last = use; ws = []; rows = undefined; point = undefined; thing = null; };
+    // "change the points to triangles in the last group": the only value comes before the group it is for
+    const only = values.length === 1 ? bits.indexOf(values[0]) : -1, named = (b: Bit) => !!b.who || !!b.rows || b.point !== undefined;
+    if (only >= 0 && !bits.slice(0, only).some(named)) bits.slice(only + 1).filter(named).forEach((b) => { if (b.who) ws.push(b.who); if (b.rows) rows = [...(rows ?? []), ...b.rows]; if (b.point !== undefined) point = b.point; });
     bits.forEach((b, i) => { if (b.who) ws.push(b.who); if (b.rows) rows = [...(rows ?? []), ...b.rows]; if (b.point !== undefined) point = b.point; if (b.thing) thing = b.thing === 'body' && thing ? thing : b.thing; if (b.value) { // "red points": the part may follow its colour
-      const nx = bits[i + 1]; if (nx?.thing && !nx.who && !ws.length && nx.at - b.end < 3 && (!thing || !bits[i + 2]?.value)) { thing = nx.thing; nx.thing = undefined; } go(b.value); } });
+      const nx = bits[i + 1]; if (nx?.thing === 'border' && nx.at - b.end < 3 && (thing === 'points' || (!thing && !ws.length && last?.thing === 'points' && /\bwith\b/.test(t.slice(bits[i - 1]?.end ?? 0, b.at))))) { thing = 'pointBorder'; nx.thing = undefined; } else if (nx?.thing && !nx.who && nx.at - b.end < 3 && (ws.length ? !thing : !thing || !bits[i + 2]?.value)) { thing = nx.thing; nx.thing = undefined; } go(b.value); } });
     rests.forEach(([x, r, th, v]) => apply(x, r, undefined, th, v));
   }
   if (body.size) { const v = [...body].sort((a, b) => a[0] - b[0]); said.unshift(v.length === n && v.every((x) => x[1].name === v[0][1].name) ? `All data sets ${v[0][1].name}` : v.map(([i, c]) => `${names[i]} ${c.name}`).join(', ')); }
@@ -164,6 +196,12 @@ export function askGroups(text: string, sheet: Sheet): ItemIntent[] {
     const ord = /\b(first|last|second|third|fourth)\b/.exec(t.slice(ws[0].end)), p2 = pos >= 0 ? pos : ord && !/\b(?:bar|group|column)/.test(t.slice(ws[0].end).slice(ord.index + ord[0].length, ord.index + ord[0].length + 8)) ? (ord[1] === 'last' ? others.length : ORDER.indexOf(ord[1])) : -1;
     if (p2 >= 0) { const o = [...others]; o.splice(p2, 0, me); return [{ kind: 'graph', label: `${me} ${p2 === 0 ? 'first' : p2 >= others.length ? 'last' : `at place ${p2 + 1}`}`, patch: { seriesOrder: o } }]; }
   }
+  const style1 = (i: number) => g.seriesStyle?.[names[i]];
+  // "make the second group look like the first", "reset the second group"
+  if (list.length === 2 && /\b(?:look|same|style|like|copy)\b/.test(rest) && /\b(?:like|same as|as|from)\b/.test(rest)) { const [to, from] = /\bcopy\b/.test(rest) ? [list[1], list[0]] : list, { hidden: _, ...s } = style1(from) ?? {}; return [{ kind: 'graph', label: `${names[to]} looks like ${names[from]}`, patch: { seriesStyle: { ...g.seriesStyle, [names[to]]: { ...s } }, colorOverrides: { ...g.colorOverrides, [names[to]]: groupColor(g.palette, g.colorOverrides, names[from], from) } } }]; }
+  if (/^(?:please )?(?:reset|restore|undo the (?:style|format|look) of)\b/.test(t) && !/\baxis|brackets?|order\b/.test(rest)) { const s = { ...g.seriesStyle }, c = { ...g.colorOverrides }; list.forEach((i) => { delete s[names[i]]; delete c[names[i]]; }); return [{ kind: 'graph', label: `${L} as it was at first`, patch: { seriesStyle: s, colorOverrides: c, barOverrides: Object.fromEntries(Object.entries(g.barOverrides ?? {}).filter(([k]) => !list.includes(Number(k.split(':')[0])))), pointOverrides: Object.fromEntries(Object.entries(g.pointOverrides ?? {}).filter(([k]) => !list.includes(Number(k.split(':')[0])))) } }]; }
+  // a border is taken away by giving it the colour of its bar
+  if (thing === 'border' && /\b(?:hide|remove|no|without|delete|get rid of|take (?:off|away))\b/.test(t) && !bits.some((b) => b.value)) { const s = { ...g.seriesStyle }; list.forEach((i) => { s[names[i]] = { ...s[names[i]], borderColor: groupColor(g.palette, g.colorOverrides, names[i], i) }; }); return [{ kind: 'graph', label: `${L} without a border`, patch: { seriesStyle: s } }]; }
   const hide = /\b(?:hide|leave out|take (?:out|away|off)|drop|don'?t show|do not show|without|remove|get rid of|delete)\b/.test(t), show = /\b(?:show|bring back|unhide|display|put back)\b/.test(t);
   if ((hide || show) && !bits.some((b) => b.value || b.point !== undefined || b.rows) && !/\b(?:legend|title|axis|p values?|stars?|brackets?|table|results?|analysis|mean|median|labels?|numbers?|significance)\b/.test(rest)) {
     if (thing) return [{ kind: 'sorry', label: `Tessera shows or hides ${LABEL[thing]} for all groups together. Say “${hide ? 'hide' : 'show'} the ${LABEL[thing]}”` }];
@@ -211,7 +249,7 @@ const UP = /\b(?:bigger|larger|longer|thicker|wider|broader|taller|higher|more|i
 export function askNumber(text: string, sheet: Sheet, own?: { columnWidth?: (px: number) => number }): ItemIntent[] {
   const t = plainer(text).replace(/(\d),(\d)/g, '$1.$2').replace(new RegExp(`\\b(${COUNT.join('|')})(?= (?:decimals?|cm|mm|centimet|millimet|percent|pt|px|pixels?|points? (?:wide|high|thick))|$)`, 'g'), (m) => String(COUNT.indexOf(m))), g = sheet.graph, kind = sheet.data.kind;
   for (const s of NUMBERS) {
-    if (s.kinds && !s.kinds.includes(kind)) continue; const m = new RegExp(`\\b(?:${s.say})(?!\\w)`).exec(t); if (!m) continue;
+    if (s.kinds && !s.kinds.includes(kind)) continue; if (s.name === 'Point size' && /\b(?:together|apart|spread)\b/.test(t)) continue; const m = new RegExp(`\\b(?:${s.say})(?!\\w)`).exec(t); if (!m) continue;
     const after = t.slice(m.index + m[0].length), v = /^(?:[a-z ]{0,24}?\b(?:to|at|of|is|by|every|be|=)?)? ?(-?\d+(?:\.\d+)?) ?(mm|millimet(?:er|re)s?|cm|centimet(?:er|re)s?|pt|points?|px|pixels?|%|percent)?(?![\d.:]| (?:to|and|until) -?\d)/.exec(after) ?? /(?:^| )(-?\d+(?:\.\d+)?) ?(mm|millimet(?:er|re)s?|cm|centimet(?:er|re)s?|pt|px|pixels?|%|percent)? $/.exec(t.slice(0, m.index).replace(/ ?$/, ' '));
     let to: number | null = null, how = '';
     if (v) {

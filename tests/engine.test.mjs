@@ -297,6 +297,26 @@ try {
   con.stop();
 }
 
+// Two-way repeated measures: every post hoc test, both directions, against the same numbers worked out here in R, and against the R code that is shown with the result
+{
+  const rows = ['d1', 'd2', 'd3'], cols = ['wt', 'ko', 'het'];
+  const V = [[[5, 6, 7, 6.5], [8, 9, 7.5, 9.1], [6, 7.2, 6.1, 8]], [[4, 5.5, 5, 6.1], [9, 8.2, 10, 7.9], [7, 6.4, 8, 7.7]], [[6, 7, 8.5, 7.7], [11, 10.2, 12, 9.7], [7.1, 9, 8.2, 8.8]]];
+  const long = (v) => { const o = { r: [], c: [], s: [], v: [] }; v.forEach((row, i) => row.forEach((cell, j) => cell.forEach((x, k) => { if (x !== null) { o.r.push(`"${rows[i]}"`); o.c.push(`"${cols[j]}"`); o.s.push(k + 1); o.v.push(x); } }))); return `long<-data.frame(row=factor(c(${o.r}),levels=c(${rows.map((x) => `"${x}"`)})),col=factor(c(${o.c}),levels=c(${cols.map((x) => `"${x}"`)})),subject=factor(c(${o.s})),value=c(${o.v}));`; };
+  const gaps = V.map((r, i) => r.map((c, j) => c.map((x, k) => (i === 1 && j === 0 && k === 3 ? null : x))));
+  for (const [name, extra, val] of [['one factor repeated', { rm: true }, V], ['both repeated', { rm: true, rm_both: true }, V], ['mixed model', { rm: true, rm_method: 'reml' }, gaps], ['not repeated', {}, V], ['not repeated, a gap', {}, gaps]])
+    for (const family of ['within_rows', 'within_cols']) for (const posthoc of ['sidak', 'tukey', 'holm_sidak', 'bonferroni', 'none']) {
+      const at = `${name}, ${family}, ${posthoc}`, x = await engine.call('grouped_test', { rows, cols, values: val, test: 'anova2', rowFactor: 'Day', colFactor: 'Geno', posthoc, family, ...extra });
+      check(`${at}: family`, Number(x.family === family && x.posthoc === posthoc && x.comparisons.length === 9), 1);
+      const shown = rRef(`options(warn=-1);${long(val)}sink(tempfile());${x.rcode.replace(/library\(lmerTest\)/g, 'suppressMessages(library(lmerTest))')}\nsink();cat(jsonlite::toJSON(as.numeric(tests$p_adjusted),digits=NA))`);
+      x.comparisons.forEach((c, i) => check(`${at}: R code ${i + 1}`, c.p_adj, shown[i], 1e-7));
+      if (name === 'one factor repeated' || name === 'both repeated') {
+        const paired = name === 'both repeated' || family === 'within_cols', w = family === 'within_rows';
+        const p = rRef(`${long(val)}o<-c();for(a in levels(long$${w ? 'row' : 'col'}))for(pr in combn(3,2,simplify=FALSE)){z<-long[long$${w ? 'row' : 'col'}==a,];g<-levels(z$${w ? 'col' : 'row'});t<-t.test(z$value[z$${w ? 'col' : 'row'}==g[pr[1]]],z$value[z$${w ? 'col' : 'row'}==g[pr[2]]],paired=${paired ? 'TRUE' : 'FALSE'});o<-c(o,t$p.value)};cat(jsonlite::toJSON(o,digits=NA))`);
+        x.comparisons.forEach((c, i) => { check(`${at}: P ${i + 1}`, c.p, p[i], 1e-8); if (c.ci_low !== null && c.ci_low !== undefined && posthoc !== 'holm_sidak') check(`${at}: interval and P agree ${i + 1}`, Number(c.ci_low > 0 || c.ci_high < 0), Number(c.p_adj < 0.05)); });
+      }
+    }
+}
+
 engine.stop();
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

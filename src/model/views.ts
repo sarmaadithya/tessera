@@ -39,7 +39,7 @@ export function renameView(s: Sheet, name: string): Partial<Sheet> {
 
 /** Settings that belong to one particular table (titles, text, ranges, order) and are not copied with the formatting. */
 const OWN: (keyof GraphSpec)[] = ['title', 'xTitle', 'yTitle', 'y2Title', 'notes', 'seriesOrder', 'xRows', 'gapsAfter', 'pointOverrides', 'yMin', 'yMax', 'yTick', 'xMin', 'xMax', 'xTick',
-  'beforeJournal', 'sigShift', 'sigSide', 'legendItems', 'legendPos', 'rightSeries', 'y2Min', 'y2Max', 'mvX', 'mvY', 'yBreak'];
+  'beforeJournal', 'sigShift', 'sigSide', 'sigHide', 'legendItems', 'legendPos', 'rightSeries', 'y2Min', 'y2Max', 'mvX', 'mvY', 'yBreak'];
 
 export function formatOf(g: GraphSpec): Partial<GraphSpec> {
   const out: Partial<GraphSpec> = { ...g };

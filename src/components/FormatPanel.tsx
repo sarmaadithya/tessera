@@ -428,6 +428,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
                   <p className="muted small">Drag any bracket or symbol on the graph up or down to place it exactly.</p>
                   <div className="row-btns">
                     {g.bracket && <button onClick={() => set('bracket', undefined)}>Reset bracket style</button>}
+                    {!!g.sigHide?.length && <button onClick={() => set('sigHide', undefined)}>Show hidden brackets</button>}
                     {((g.sigShift && Object.keys(g.sigShift).length > 0) || (g.sigSide && Object.keys(g.sigSide).length > 0)) && <button onClick={() => onChange({ ...g, sigShift: undefined, sigSide: undefined })}>Put moved brackets back</button>}
                   </div>
                 </>
