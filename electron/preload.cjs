@@ -56,5 +56,10 @@ contextBridge.exposeInMainWorld('tessera', {
   onAgentCall: (cb) => ipcRenderer.on('agent:call', (_e, c) => cb(c)),
   onAgentState: (cb) => ipcRenderer.on('agent:state', (_e, s) => cb(s)),
   agentReply: (id, r) => ipcRenderer.send('agent:reply', id, r),
+  voiceHere: () => ipcRenderer.invoke('voice:here'),
+  voiceStart: () => ipcRenderer.invoke('voice:start'),
+  voiceStop: () => ipcRenderer.invoke('voice:stop'),
+  voiceSound: (x) => ipcRenderer.send('voice:sound', x),
+  onVoice: (cb) => { const f = (_e, x) => cb(x); ipcRenderer.on('voice', f); return () => ipcRenderer.removeListener('voice', f); },
   onOpenContent: (cb) => ipcRenderer.on('open-content', (_e, f) => cb(f))
 });

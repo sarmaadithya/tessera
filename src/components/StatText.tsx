@@ -68,7 +68,7 @@ export function PBadge({ lines, special, symbol = '*', failed }: { lines: string
     return (
       <div className={`p-badge${s ? ' sig' : ''}`} title={s ? 'Statistically significant' : 'Not significant'}>
         <span className="pb-val"><i>P</i> {x.lt ? '<' : '='} {x.p < 0.0001 && !x.lt ? '<0.0001' : x.p}</span>
-        <span className="pb-stars">{stars}</span>
+        <span className="pb-stars" key={stars}>{s ? [...stars].map((c, i) => <span key={i} style={{ animationDelay: `${120 + i * 70}ms` }}>{c}</span>) : stars}</span>
       </div>
     );
   }

@@ -123,7 +123,7 @@ export default function LookPanel({ sheet, onChange }: { sheet: Sheet; onChange:
   const empty = !hasData(sheet), slow = useDeferredValue(sheet);
   const pictures = useMemo(() => {
     const data = empty ? sampleTable(slow.data.kind) : thin(slow.data), result = empty || byAnalysis ? null : slow.result;
-    const plain: Partial<GraphSpec> = { showLegend: false, notes: [], title: '', xTitle: '', yTitle: '', xRows: undefined, showSig: false, rPlot: undefined, pointOverrides: undefined, barOverrides: undefined, sigShift: undefined, xLabelAngle: 0, showAtRisk: false, yBreak: null };
+    const plain: Partial<GraphSpec> = { showLegend: false, notes: [], title: '', xTitle: '', yTitle: '', xRows: undefined, showSig: false, rPlot: undefined, pointOverrides: undefined, barOverrides: undefined, sigShift: undefined, sigSide: undefined, xLabelAngle: 0, showAtRisk: false, yBreak: null };
     return new Map(all.map((c) => { const look = apply(c, slow.graph); return [c, { ...slow, data, result, excluded: empty || data !== slow.data ? [] : slow.excluded, extra: [], analysis: result ? slow.analysis : null, graph: { ...look, ...plain, showAtRisk: look.showAtRisk } as GraphSpec }]; }));
   }, [slow, empty]); // eslint-disable-line react-hooks/exhaustive-deps
   const spread = g.type === 'bar' && (g.stack ?? 'none') === 'none' || g.type === 'dot' || g.type === 'meanerr' || g.type === 'lines' || (g.type === 'paired' && !!g.pairedMean && g.pairedMean !== 'none');

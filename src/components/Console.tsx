@@ -79,7 +79,7 @@ export default function ConsolePanel({ entries, busy, sheetName, onRun, onStop, 
     <section className="console" style={{ height }} data-tour="console" onClick={(e) => { if (!(e.target as HTMLElement).closest('button,select,a,img,pre') && !window.getSelection()?.toString()) inRef.current?.focus(); }}>
       <div className="con-head">
         <b>R console</b>
-        <span className="muted small con-what"><code>d</code> is “{sheetName}”. Type <code>tessera_help()</code> to see what you can do.</span>
+        <span className="muted small con-what"><code>d</code> is “{sheetName}”. Type <code>tessera_help()</code> for help.</span>
         <select value="" onChange={(e) => { const ex = EXAMPLES.find((x) => x.label === e.target.value); if (ex) { setCode(ex.code); inRef.current?.focus(); } }} title="Examples to try">
           <option value="">Examples…</option>{EXAMPLES.map((x) => <option key={x.label}>{x.label}</option>)}
         </select>

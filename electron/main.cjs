@@ -308,7 +308,8 @@ function buildMenu() {
       { label: 'Experiment Notes', accelerator: 'CmdOrCtrl+Shift+N', click: send('notes') },
       { type: 'separator' },
       { label: 'Appearance', submenu: [
-        { label: 'Light', click: send('theme-light') }, { label: 'Dark', click: send('theme-dark') }, { label: process.platform === 'darwin' ? 'Match Mac' : 'Match the System', click: send('theme-auto') }
+        { label: 'Light', click: send('theme-light') }, { label: 'Dark', click: send('theme-dark') }, { label: process.platform === 'darwin' ? 'Match Mac' : 'Match the System', click: send('theme-auto') },
+        { type: 'separator' }, { label: 'Visual Effects On or Off', click: send('effects') }
       ] },
       { type: 'separator' },
       { label: 'Larger Text and Buttons', accelerator: 'CmdOrCtrl+Plus', click: () => textSize(1) },
@@ -630,7 +631,7 @@ ipcMain.handle('agent:add-claude', async () => {
 });
 
 app.whenReady().then(() => {
-  app.setAboutPanelOptions({ applicationName: 'Tessera', applicationVersion: app.getVersion(), copyright: 'Made by Adithya Sarma. Free software under the GPL-3.0-or-later. We collect no data: no built-in AI, no accounts, no tracking.', credits: 'Statistics by R (R Core Team) and its packages, with Electron, React and other open-source software. Full list: Acknowledgements in the Tessera menu.' });
+  app.setAboutPanelOptions({ applicationName: 'Tessera', applicationVersion: app.getVersion(), copyright: 'Made by Adithya Sarma. Free software under the GPL-3.0-or-later. We collect no data: no accounts, no tracking.', credits: 'Statistics by R (R Core Team) and its packages, with Electron, React and other open-source software. Full list: Acknowledgements in the Tessera menu.' });
   engine.start().catch(() => {}); // warm up R in the background
   buildMenu();
   createWindow();
@@ -643,3 +644,24 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', () => { engine.stop(); consoleEngine.stop(); agentServer.stop(); });
+
+
+// ---- voice control (trial): sound comes in, words go back to the window; neither is kept. Only there when the listening parts are inside the app (or TESSERA_VOICE names their folder)
+const voiceDir = () => { const d = process.env.TESSERA_VOICE || path.join(process.resourcesPath || '', 'voice'); return fs.existsSync(path.join(d, 'model', 'tokens.txt')) ? d : null; };
+let voice = null, voiceReady = null;
+ipcMain.handle('voice:here', () => !!voiceDir());
+ipcMain.handle('voice:start', async () => {
+  const d = voiceDir(); if (!d) return { error: 'The listening parts are missing.' };
+  if (process.platform === 'darwin' && !process.env.TESSERA_VOICE_TEST) { const ok = await require('electron').systemPreferences.askForMediaAccess('microphone'); if (!ok) return { error: 'mic' }; }
+  if (!voice) {
+    const p = voice = require('electron').utilityProcess.fork(path.join(__dirname, 'voice.cjs'), [d], { serviceName: 'Tessera listening', stdio: 'ignore' });
+    voiceReady = new Promise((done) => {
+      p.on('message', (x) => { if (x.ready) done({ ok: true }); else if (x.error) done({ error: x.error }); else win?.webContents.send('voice', x); });
+      p.on('exit', () => { if (voice === p) voice = null; done({ error: 'Listening stopped.' }); win?.webContents.send('voice', { ended: true }); });
+    });
+  }
+  const r = await voiceReady; if (r.ok) voice?.postMessage({ reset: true }); return r;
+});
+ipcMain.handle('voice:stop', () => { voice?.postMessage({ reset: true }); });
+ipcMain.on('voice:sound', (_e, x) => { voice?.postMessage({ sound: x }); });
+app.on('will-quit', () => voice?.kill());

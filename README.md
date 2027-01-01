@@ -11,9 +11,10 @@ Tessera is a free desktop app for Mac, Windows and Linux, made for scientists wh
 - **Export everything at once.** Save the graphs, data tables, R scripts and statistics of as many experiments as you like, sorted into folders.
 - **Figures in the same app.** Combine graphs, microscopy images, text and shapes into multi-panel figures, then export them as vector PDF, SVG, PNG, TIFF or editable PowerPoint.
 - **An R console built in.** Type R code with your experiments ready as data frames, and control Tessera itself from R.
-- **Works with your AI agent, if you want.** Tessera has no AI of its own, but you can let an assistant you already use, such as Claude Desktop or the ChatGPT desktop app, work in Tessera. It is off until you switch it on.
+- **Say what you want (trial).** Click **Speak** and say “make it a box plot and compare all groups”. Your voice is understood on your own computer; nothing is recorded or sent.
+- **Works with your AI agent, if you want.** You can let an assistant you already use, such as Claude Desktop or the ChatGPT desktop app, work in Tessera. It is off until you switch it on.
 - **Nothing to install.** R and every package Tessera uses ship inside the app.
-- **We collect nothing.** Tessera works on your computer and never sends your data anywhere. No built-in AI, no accounts, no tracking. If you choose to connect an AI agent, what it reads goes to the company that runs it ([more below](#privacy)).
+- **We collect nothing.** Tessera works on your computer and never sends your data anywhere. No accounts, no tracking. If you choose to connect an AI agent, what it reads goes to the company that runs it ([more below](#privacy)).
 
 Tessera is made by Adithya Sarma, with [Claude](https://claude.com) (Anthropic’s AI model) as a contributor to the code, tests and documentation.
 
@@ -21,14 +22,14 @@ Tessera is made by Adithya Sarma, with [Claude](https://claude.com) (Anthropic�
 
 ## See it in action
 
-https://github.com/user-attachments/assets/0fc587da-9423-4743-88bf-10b6eff45cd1
+[![Watch the intro video](docs/images/video-intro.jpg)](docs/video/tessera-intro.mp4)
 
-The intro video (under three minutes) shows pasting data from Excel, going to the statistics and choosing a test, formatting the graph, styling the significance brackets, the command bar, several graphs of the same data, exporting with the data and R code, exporting several experiments at once, building a figure, reading the full analysis, and the R console with an AI agent connected. The same video is in the app under **Help**, and you can [download it](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4).
+The intro video (about three minutes) shows pasting data from Excel, going to the statistics and choosing a test, formatting the graph, styling the significance brackets, the command bar, telling Tessera what to do by voice, several graphs of the same data, exporting with the data and R code, exporting several experiments at once, building a figure, reading the full analysis, and the R console with an AI agent connected. The same video is in the app under **Help**, and you can [download it](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-intro.mp4).
 
 **Reproducible in R.** A second video (under two minutes) shows the R code behind a graph and an analysis, R drawing the same graph, exporting a graph together with its data file and the R script that rebuilds it, and the R console ([download](https://github.com/sarmaadithya/tessera/releases/latest/download/tessera-r-code.mp4)).
 
 
-https://github.com/user-attachments/assets/2f1fc221-d6cd-4dab-8f45-9adafd226b48
+[![Watch the R code video](docs/images/video-r-code.jpg)](docs/video/tessera-r-code.mp4)
 
 | | |
 |---|---|
@@ -38,6 +39,8 @@ https://github.com/user-attachments/assets/2f1fc221-d6cd-4dab-8f45-9adafd226b48
 | **See your own data in every form**, and click the one you want. | **Export everything at once:** graphs, data, R code and statistics. |
 | ![The command bar turning “bar graph with SEM” into graph settings](docs/images/command-bar.png) | ![A multi-panel figure at journal size with panel letters and print checks](docs/images/figure.png) |
 | **Type what you want** in plain words. | **Build the figure** for your paper in the same app. |
+| ![Tessera listening: the spoken sentence, what was done and an Undo button](docs/images/voice.png) | ![The Home screen with ready-made starting points](docs/images/home.png) |
+| **Say what you want** (a trial). | **Start from a design** that looks like your experiment. |
 | ![The R console below a graph: summary(d) and a command that turned the graph into a box plot](docs/images/console.png) | ![Dark mode](docs/images/dark-mode.png) |
 | **Work in R** in the built-in console, and change the graph from there. | **Light or dark**, following your system. |
 
@@ -84,16 +87,19 @@ Get the latest installers from the [**Releases** page](https://github.com/sarmaa
 
 **R console:** a console along the bottom of the window (**Console** in the toolbar, or ⇧⌘R), like the one in RStudio. The experiment on screen is the data frame `d` (and `long`, in long form), and every experiment is in `experiments`. Your variables stay between commands, plots appear in the console, and Tab completes names. Functions such as `tessera_do("box plot, SEM")`, `tessera_graph(yTitle = "Weight (g)")`, `tessera_analyse("anova1", posthoc = "tukey")`, `tessera_new(df, "Simulated")` and `tessera_export("~/Desktop/figure.pdf")` change Tessera itself, and ⌘Z undoes them. Type `tessera_help()` for the full list. The console runs in its own R, so long code never holds up the analyses.
 
-**AI agents (optional):** Tessera contains no AI. If you use an AI assistant on your computer, you can switch on **Connect an agent** (in the console or the ⋯ menu) and add Tessera to Claude Desktop, or to the ChatGPT desktop app and Codex, with one click, or to Claude Code, Cursor and other agents that support MCP (the Model Context Protocol). The agent can then read your experiments and results, run R in the console, choose analyses, change graphs and save figures while you watch. The connection is off by default, only accepts programs on your own computer that have its key, and shows everything the agent does in the console.
+**Voice control (trial, in English):** click **Speak**, or press ⌥Space (Ctrl+Space on Windows and Linux), and say what you want: “turn the points of the control group blue”, “run a one-way ANOVA with Tukey”, “hide the legend and make the text bigger”, “undo”. You can ask for several things in one sentence, and press any button by its name. A small speech model inside the app does this on your computer. It is new: it sometimes misunderstands, and in a noisy room it hears other people too.
 
-**Desktop app details:** light and dark mode, autosave and crash recovery, undo and redo, and reordering of experiments by drag and drop.
+**AI agents (optional):** If you use an AI assistant on your computer, you can switch on **Connect an agent** (in the console or the ⋯ menu) and add Tessera to Claude Desktop, or to the ChatGPT desktop app and Codex, with one click, or to Claude Code, Cursor and other agents that support MCP (the Model Context Protocol). The agent can then read your experiments and results, run R in the console, choose analyses, change graphs and save figures while you watch. The connection is off by default, only accepts programs on your own computer that have its key, and shows everything the agent does in the console.
+
+**Desktop app details:** a glass look with graphs that change shape before your eyes (off at first on Windows and Linux, where it needs a fast graphics card), light and dark mode, zoom with two fingers or the scroll wheel, autosave and crash recovery, undo and redo, and reordering of experiments by drag and drop.
 
 ## Privacy
 
 Tessera is private by design.
 
 - **Your data stays on your computer**, unless you connect an AI agent yourself. Tessera never uploads your tables, graphs, figures or notes.
-- **No built-in AI.** Tessera doesn't use AI or machine learning, and it doesn't send anything to an AI service. The statistics are computed by R inside the app, and the command bar works with written rules that run locally.
+- **No AI service.** Tessera doesn't send anything to an AI service. The statistics are computed by R inside the app, and the command bar works with written rules that run locally.
+- **Voice control stays on your computer.** The microphone is only on after you click **Speak**. The speech recognition model is part of the app and works without internet. Neither the sound nor the words are saved.
 - **Agents only if you choose.** The optional agent connection is off until you switch it on. If you connect an AI assistant, what it reads, including your data, goes to the company that runs that assistant, so only connect one you trust with your data. An agent that runs entirely on your own computer can keep your data there.
 - **No data collection.** No accounts, no analytics, no telemetry, no crash reporting.
 - **Works offline.** The only network request is the optional daily check for a new version on GitHub, which sends nothing about you or your data.
@@ -131,4 +137,4 @@ Tessera is free software, released under the **GNU General Public License v3.0 o
 
 ## Acknowledgements
 
-Tessera is built on [R](https://www.r-project.org) and on the work of many open-source authors. The most visible are lme4, lmerTest, emmeans, survival and ggplot2 in R, and Electron, React, d3, PptxGenJS and SheetJS in the app. **[ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)** lists every R package and JavaScript library Tessera ships, with authors, versions, licences and each project’s preferred citation, plus the colour palettes and statistical methods it uses (full licence texts: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)). The same list is in the app (**⋯ → Acknowledgements**). Thank you to all of them.
+Tessera is built on [R](https://www.r-project.org) and on the work of many open-source authors. The most visible are lme4, lmerTest, emmeans, survival and ggplot2 in R, and Electron, React, d3, PptxGenJS and SheetJS in the app, and Moonshine and sherpa-onnx for voice control. **[ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)** lists every R package and JavaScript library Tessera ships, with authors, versions, licences and each project’s preferred citation, plus the colour palettes and statistical methods it uses (full licence texts: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)). The same list is in the app (**⋯ → Acknowledgements**). Thank you to all of them.

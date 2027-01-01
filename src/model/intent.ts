@@ -1,13 +1,15 @@
 // Understands short commands typed into the command bar, e.g. "one sample t test vs 0", "compare Control and KO",
-// "bar graph", "SEM", "palette ocean", "title Social memory". Rule-based (no network, no AI service needed).
+// "bar graph", "SEM", "palette ocean", "title Grip strength". Rule-based (no network, no AI service needed).
 import type { AnalysisRequest, GraphSpec, PointShape, Sheet, TableKind } from '../types';
 import { allPalettes } from '../palettes';
 import { seriesNames, groupedAsColumns } from './extract';
 import { formulaOf, startModel } from './modelSpec';
+import { askGroups, askItems, askNumber, COLOURS, ORDER, plainer, type ItemIntent } from './items';
+import { askActions, askSettings } from './settings';
 
 export type Intent =
   | { kind: 'analysis'; label: string; analysis: AnalysisRequest }
-  | { kind: 'graph'; label: string; patch: Partial<GraphSpec> };
+  | ItemIntent;
 
 const num = (s: string) => { const m = s.match(/(-?\d+(?:[.,]\d+)?)/); return m ? Number(m[1].replace(',', '.')) : null; };
 
@@ -79,7 +81,49 @@ function namedColumns(text: string, names: string[]): number[] {
   return names.map((n, i) => ({ i, at: t.indexOf(n.toLowerCase()) })).filter((x) => x.at >= 0 && x.i >= 0).sort((a, b) => a.at - b.at).map((x) => x.i);
 }
 
-export function parseIntents(text: string, sheet: Sheet): Intent[] {
+/** What somebody asks for in words, one request or several: "bar graph, first bar white, second yellow, hide the legend and run a one-way ANOVA".
+ *  Later parts borrow the verb and the thing from the part before: "hide the legend and the points", "make the points black and bigger". */
+export function parseIntents(asked: string, sheet: Sheet, experiments: string[] = []): Intent[] {
+  // "make the points a bit bigger" → "bigger points"
+  const text = asked.replace(/\b(?:make )?(?:the |my |all )*(?<!error )(points?|dots?|bars?|boxes|lines|text|font|labels) (?:should be |to be |are )?(?:(?:a )?(?:bit|little|lot|much|even|slightly|way) )*(bigger|larger|smaller|wider|narrower|thicker|thinner)\b/gi, '$2 $1');
+  // a title, a name or a note is free text: it is cut only where a new wish begins
+  const free = /\b(?:titles?|titled|labell?ed|rename|call|name|note|write|add (?:the )?text|prefix|suffix)\b/i.test(text), whole = parseOne(text, sheet, experiments);
+  if (free && !/(?:,|\band\b|\bthen\b)\s+(?:then |also |please )*(?:hide|show|make|use|add|remove|turn|set|change|run|put|move|compare)\b/i.test(text)) return whole;
+  const cut = (free ? text.split(/\s*(?:,|\band\b|\bthen\b)\s+(?:then |also |please )*(?=(?:hide|show|make|use|add|remove|turn|set|change|run|put|move|compare)\b)/i) : text.split(/\s*[,;]\s*(?:and\s+)?(?:(?:then|also|please)\s+)*|\s+and\s+(?:(?:then|also|please)\s+)*|\s+(?:then|also|plus)\s+/i)).filter((x) => x.trim()); if (cut.length < 2) return whole;
+  const names = seriesNames(sheet.data), join: { t: string; colour: boolean }[] = [];
+  for (const t of cut) { const colour = colourWords(t, names), last = join[join.length - 1]; if (colour && last?.colour) last.t += `, ${t}`; else join.push({ t, colour }); }
+  const VERB = /^(?:(?:can|could|would|will) you |please |i(?:'d| would)? (?:want|like)(?: you)?(?: to)? |now )*(hide|show|remove|make|use|add|turn|set|change|delete|no|without|draw)\b/i, THINGS = /\b(points?|dots?|bars?|error bars?|text|font|lines?|legend|graph|symbols?|labels?)\b/i;
+  let cur = sheet; // each part builds on the one before it
+  const found: Intent[] = [], failed: string[] = []; let verb = '', thing = '';
+  for (const { t } of join) {
+    const v = VERB.exec(t)?.[1]; if (v) verb = v;
+    const own = THINGS.exec(t)?.[1]; if (own) thing = own;
+    const how = v || !verb ? [t] : /^(?:hide|remove|delete|no|without)$/i.test(verb) ? [`${verb} ${t}`, t] : [t, `${verb} ${t}`];
+    if (!own && thing && /^(?:much |even |a (?:bit|little) )*[a-z]+(?:er)?$/i.test(t.trim()) && /er$|^(?:black|white)$/i.test(t.trim())) how.unshift(`${t} ${thing}`); else if (!own && thing) how.push(`${t} ${thing}`, `${thing} ${t}`);
+    const its = how.map((x) => parseOne(x, cur, experiments)).find((x) => x.length); if (its) { found.push(...its); its.forEach((i) => { if (i.kind === 'graph') cur = { ...cur, graph: { ...cur.graph, ...i.patch } }; }); } else failed.push(t);
+  }
+  const list: Intent[] = []; const seen = new Set<string>(), sameTest = new Set<string>();
+  for (const i of found) { if (i.kind === 'analysis') { const k = `${i.analysis.test}:${i.analysis.analysis ?? ''}`; if (sameTest.has(k)) continue; sameTest.add(k); } if (seen.has(i.label)) continue; seen.add(i.label); list.push(i); }
+  return list.length > whole.length || (list.length && !failed.length && (list.length === whole.length || !STATS.test(plainer(text)))) ? list : whole;
+}
+
+/** Words that ask for a test: then groups are what is compared, not what is painted. */
+const STATS = /\b(?:anova|t[\s-]?tests?|tests?|tukey|dunnett|sidak|bonferroni|kruskal|wallis|whitney|wilcoxon|friedman|compare|comparison|versus|vs|against|regression|correlat\w*|normality|model|statistics)\b/;
+/** One wish: first the items of the graph by name (items.ts, settings.ts), then the rules below for what is left. */
+function parseOne(text: string, sheet: Sheet, experiments: string[] = []): Intent[] {
+  const t = plainer(text); if (t.length < 2) return [];
+  const act = askActions(text, sheet, experiments); if (act.length) return act;
+  if (!STATS.test(t) || /\b(?:hash|stars?|asterisks?|daggers?) for\b/.test(t)) {
+    const groups = askGroups(text, sheet); if (groups.length) return groups;
+    const items = askItems(text, sheet); if (items.out.length) { const left = items.rest.replace(/\b(?:please|can|could|would|will|you|i|we|want|like|to|the|a|an|my|this|that|these|those|them|it|its|of|in|into|on|at|for|and|with|as|be|is|are|also|now|just|only|then|make|turn|change|set|colou?rs?|paint|give|use|have|group|groups|each|by|from|same|keep|leave|put|do|let|lets|should|looks?|please|than|so|graph|plot|size|bit|little|show|me|convert)\b/g, ' ').trim(); return left.length > 2 ? [...rules(items.rest, sheet).filter((i) => i.kind === 'graph' && !('pointColor' in i.patch)), ...items.out] : items.out; }
+    const chosen = askSettings(text, sheet), old = rules(text, sheet); if (chosen.length) return chosen;
+    const n = askNumber(text, sheet); if (n.length && n[0].kind === 'graph') { const key = Object.keys(n[0].patch)[0]; return old.some((i) => i.kind === 'graph' && key in i.patch && !/brackets|stars/i.test(i.label)) ? old : n; }
+    return old;
+  }
+  return rules(text, sheet);
+}
+
+function rules(text: string, sheet: Sheet): Intent[] {
   // "not paired", "non-paired", "unmatched" are all unpaired; "not repeated measures" is an ordinary ANOVA
   const t = text.toLowerCase().trim().replace(/\b(?:un|non|not)[\s-]*(?:paired|matched)\b/g, 'unpaired').replace(/\b(?:not|non|no|without)[\s-]*(?:repeated(?:[\s-]*measures?)?|rm)\b/g, ' ');
   if (t.trim().length < 2) return [];
@@ -91,7 +135,7 @@ export function parseIntents(text: string, sheet: Sheet): Intent[] {
   const both = namedColumns(text, names);
   if (both.length >= 2 && /\b(compare|versus|vs|between|against|test|anova)\b/.test(t)) {
     const own = both.map((i) => names[i]).sort((a, b) => b.length - a.length), rest = own.reduce((x, n) => x.replace(n.toLowerCase(), ' '), t).replace(/\s+/g, ' ').trim();
-    const its = parseIntents(rest, { ...sheet, data: { ...sheet.data } }).filter((i) => i.kind !== 'graph' || !own.some((n) => i.label.includes(n)));
+    const its = rules(rest, { ...sheet, data: { ...sheet.data } }).filter((i) => i.kind !== 'graph' || !own.some((n) => i.label.includes(n)));
     const a = its.find((i) => i.kind === 'analysis');
     if (a && a.kind === 'analysis' && kind === 'column') {
       const rule = TESTS.find((x) => x.test === a.analysis.test);
@@ -164,7 +208,7 @@ const FONTS: [RegExp, string][] = [[/arial|helvetica/, 'Arial, Helvetica, sans-s
 
 const G: GRule[] = [
   // ---- kinds of graph (column-like tables)
-  { re: /\bbar|columns? graph|histogram of means/, label: 'Bars', patch: { type: 'bar' }, kinds: ['cat'] },
+  { re: /(?<!\b(?:error|sem|sd|errors|scale|side|console) )\bbars?\b(?! (?:width|size))|\bbar ?(?:graph|chart|plot)|columns? graph|histogram of means/, label: 'Bars', patch: { type: 'bar' }, kinds: ['cat'] },
   { re: /scatter ?dot|dot ?plot|\bdots?\b(?! colou?r)|individual (points|values|animals|mice)|all (the )?points|show every (point|value)|strip ?(chart|plot)|beeswarm|bee ?swarm/, label: 'Dots', patch: { type: 'dot' }, kinds: ['cat'] },
   { re: /box(plot| plot| and whisker| ?& ?whisker)|^box(es)?$|box graph|whiskers? plot/, label: 'Box plot', patch: { type: 'box' }, kinds: ['cat'] },
   { re: /violin/, label: 'Violin plot', patch: { type: 'violin' }, kinds: ['cat'] },
@@ -323,7 +367,11 @@ function graphKind(sheet: Sheet): GKind[] {
   return ['any', ...(cat ? ['cat' as GKind] : []), k === 'nested' ? 'column' : (k as GKind)];
 }
 
-function graphIntents(t: string, text: string, sheet: Sheet): Intent[] {
+/** Whether these words speak of a colour, a symbol or a group, so that they belong with such words next to them. */
+export const colourWords = (t: string, names: string[]) => { const low = plainer(t); if (/^(?:please |then |also )*(?:hide|show|put|move|swap|switch|rename|call|leave|remove|drop|bring)\b/.test(low)) return false; return new RegExp(`\\b(?:${Object.keys(COLOURS).join('|')}|circles?|squares?|triangles?|diamonds?|hexagons?)\\b`).test(low.replace(/\b(?:black|white|grey|gray) (?:points?|dots?|borders?|outlines?)\b|\b(?:points?|dots?) (?:black|white)\b/, ' ')) || names.some((n) => n.trim() && low.includes(n.toLowerCase())) || new RegExp(`^(?:the )?(?:${ORDER.join('|')}|last|others?|rest)\\b`).test(low); };
+
+function graphIntents(said: string, text: string, sheet: Sheet): Intent[] {
+  const t = said;
   const out: Intent[] = [];
   const g = sheet.graph;
   const kinds = graphKind(sheet);
@@ -337,7 +385,9 @@ function graphIntents(t: string, text: string, sheet: Sheet): Intent[] {
   }
   const isNeg = (r: GRule) => r.re.source.startsWith(NEG.slice(0, 8));
   const negKeys = new Set(hits.filter((h) => isNeg(h.r)).map((h) => Object.keys(h.p).sort().join(',')));
+  const width = /(?:wider|narrower|thicker|thinner|fatter|slimmer) bars?|bars? (?:wider|narrower|thicker|thinner|fatter|slimmer)/.test(t);
   for (const { r, p } of hits) {
+    if (width && ((r.label === 'Bars' && !/bar (?:graph|chart|plot)/.test(t)) || (r.label === 'Points in a narrow column' && !/narrow\b|column|tidy|aligned/.test(t)))) continue;
     if (!isNeg(r) && negKeys.has(Object.keys(p).sort().join(','))) continue;
     let label = r.label;
     if (/^(Point size|Font size|Graph width|Graph height|Y ticks|Decimals)/.test(label)) label += label === 'Font size' ? `: ${+(Number(p.fontSize) * 0.75).toFixed(1)} pt` : `: ${Object.values(p)[0]}`;
@@ -360,15 +410,7 @@ function graphIntents(t: string, text: string, sheet: Sheet): Intent[] {
   const pal = allPalettes().find((p) => t.includes(p.label.toLowerCase()) || t.includes(p.name.toLowerCase().replace(/_/g, ' ')) || (t.includes('palette') && t.includes(p.name.toLowerCase())));
   if (pal) out.push({ kind: 'graph', label: `Colours: ${pal.label}`, patch: { palette: pal.name, colorOverrides: {} } });
   // colour of one data set: "Control grey", "make KO red", "colour Stable blue"
-  const COLS: Record<string, string> = { black: '#1a1a1a', grey: '#9e9e9e', gray: '#9e9e9e', white: '#ffffff', red: '#d1342b', blue: '#2f6fdb', 'light blue': '#7fb3ef', 'dark blue': '#1f3f8a', green: '#2e9d5b', 'light green': '#8fcf9b', 'dark green': '#1e6b3a', orange: '#e8862a', yellow: '#f2c230', purple: '#7a4fbf', pink: '#e26aa5', brown: '#8a5a3b', teal: '#1f9e9a', navy: '#1f2f6b', maroon: '#7a1f2b', magenta: '#c2338f', cyan: '#2bb3c9' };
-  const cname = Object.keys(COLS).sort((a, b) => b.length - a.length).find((c) => new RegExp(`\\b${c}\\b`).test(t));
-  if (cname) {
-    const names = seriesNames(sheet.data);
-    const hit = names.filter((n) => n && t.includes(n.toLowerCase()));
-    if (hit.length) out.push({ kind: 'graph', label: `${hit.join(' and ')} ${cname}`, patch: { colorOverrides: { ...g.colorOverrides, ...Object.fromEntries(hit.map((n) => [n, COLS[cname]])) } } });
-    else if (/all|every|bars?|everything/.test(t)) out.push({ kind: 'graph', label: `All data sets ${cname}`, patch: { colorOverrides: Object.fromEntries(names.map((n) => [n, COLS[cname]])) } });
-  }
-  // titles: "title Social memory", "y axis: Time (s)", "x label Day"
+  // titles: "title Grip strength", "y axis: Time (s)", "x label Day"
   const title = text.match(/^(?:graph\s+|main\s+)?title(?:\s+is|\s+to)?[:\s]+(.+)$/i); if (title) out.push({ kind: 'graph', label: `Graph title “${title[1]}”`, patch: { title: title[1] } });
   const yt = text.match(/^(?:y[\s-]?(?:axis)?\s*(?:title|label|name)?|y label)(?:\s+is|\s+to)?[:\s]+(.+)$/i); if (yt && !/^\s*(-?\d|range|from|log|axis)/i.test(yt[1])) out.push({ kind: 'graph', label: `Y axis title “${yt[1]}”`, patch: { yTitle: yt[1] } });
   const xt = text.match(/^(?:x[\s-]?(?:axis)?\s*(?:title|label|name)?|x label)(?:\s+is|\s+to)?[:\s]+(.+)$/i); if (xt && !/^\s*(-?\d|range|from|log|axis)/i.test(xt[1])) out.push({ kind: 'graph', label: `X axis title “${xt[1]}”`, patch: { xTitle: xt[1] } });

@@ -16,7 +16,7 @@ describe('command bar', () => {
     ['no legend', /Hide the legend/], ['legend top left', /top left/], ['grid lines', /grid/], ['no grid', /No grid/], ['font size 12', /Font size: 12/],
     ['arial font', /Font: Arial/], ['black and white', /grey/], ['colour blind', /Okabe/], ['journal style', /Journal style/], ['show p values', /P values/],
     ['letters instead of brackets', /letters/], ['hide significance', /Hide significance/], ['show n', /Show n/], ['8 x 6 cm', /Graph size: 8 to 6/],
-    ['connect means', /Connect the means/], ['transparent bars', /transparent/], ['wider bars', /Wider bars/], ['title Social memory', /Graph title/],
+    ['connect means', /Connect the means/], ['transparent bars', /transparent/], ['wider bars', /Wider bars/], ['title Grip strength', /Graph title/],
     ['y label Time (s)', /Y axis title “Time \(s\)”/], ['remove title', /Remove the graph title/], ['one sample t test vs 0.5', /One sample t test vs 0.5/],
     ['normality', /Normality/], ['estimation plot', /Estimation/], ['thicker lines', /Thicker lines/], ['zero line', /Line at Y = 0/]
   ];

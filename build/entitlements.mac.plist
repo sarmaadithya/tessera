@@ -8,5 +8,7 @@
   <key>com.apple.security.cs.disable-library-validation</key><true/>
   <!-- R's start-up script sets library paths for the R engine -->
   <key>com.apple.security.cs.allow-dyld-environment-variables</key><true/>
+  <!-- voice control: the microphone, only after a click on Speak -->
+  <key>com.apple.security.device.audio-input</key><true/>
 </dict>
 </plist>

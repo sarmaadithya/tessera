@@ -153,7 +153,7 @@ function byGroup(sheet: Sheet): string | null {
     layers.push(`  geom_line(aes(group = row), colour = "grey60", linewidth = ${lw})   # joins each subject`, `  geom_point(shape = ${shape}, size = ${ptSize(g)}${pf ? `, fill = ${pf}` : ''})`);
     if (g.pairedMean && g.pairedMean !== 'none') {
       const shift = g.pairedMean === 'beside' ? `, position = position_nudge(x = c(${shown.map((_, i) => (i < shown.length / 2 ? -0.15 : 0.15)).join(', ')}))` : '';
-      layers.push(err.name ? `  stat_summary(fun.data = ${err.name}, geom = "errorbar", width = 0.08, linewidth = ${lw}${shift})` : null, `  stat_summary(fun = ${err.centre}, geom = "point", shape = ${shape}, size = ${ptSize(g, 1.8)}${shift})`);
+      layers.push(`  stat_summary(fun = ${err.centre}, geom = "point", shape = ${shape}, size = ${ptSize(g, 1.8)}${shift})`, err.name ? `  stat_summary(fun.data = ${err.name}, geom = "errorbar", width = 0.12, linewidth = ${lw}${shift})   # on top, so that a short error bar stays visible` : null);
     }
   } else if (aligned) {
     layers.push(`  stat_summary(aes(colour = group, group = group), fun = ${err.centre}, geom = "line", linewidth = ${lw})`, err1, `  stat_summary(fun = ${err.centre}, geom = "point", shape = ${shape}, size = ${ptSize(g, 1.3)})`);

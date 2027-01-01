@@ -240,7 +240,7 @@ export function MethodsDialog({ project, rVersion, onClose }: { project: Project
   return (
     <Modal title="Methods paragraph" onClose={onClose} wide>
       <p className="muted small">Written from the analyses in this project. Edit it here, then copy it into your manuscript.</p>
-      <textarea className="methods-text" value={text} onChange={(e) => setText(e.target.value)} rows={9} />
+      <textarea className="methods-text" aria-label="Methods paragraph" value={text} onChange={(e) => setText(e.target.value)} rows={9} />
       <div className="tool-actions">
         <button onClick={() => setText(methodsText(project, rVersion))}>Write again</button>
         <button className="primary" onClick={() => navigator.clipboard?.writeText(text)}>Copy</button>

@@ -84,6 +84,12 @@ export function darken(hex: string, f = 0.45): string {
   return '#' + ch.map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
+/** Mix a hex colour with white by a fraction (0..1). */
+export function lighten(hex: string, f = 0.5): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!m) return hex;
+  const n = parseInt(m[1], 16); return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (255 - v) * f).toString(16).padStart(2, '0')).join('');
+}
+
 export function isLight(hex: string): boolean {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex);
   if (!m) return false;

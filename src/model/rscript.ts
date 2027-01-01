@@ -180,7 +180,7 @@ ${edited.trim()}` : `## 3. The graph (ggplot2)${main ? '' : ', drawn as Tessera 
 ${graph.trim()}`;
   const out = `${base} (drawn by R)`; // never over the picture Tessera exported
   return `# ${opts.panel ? `Panel ${opts.panel}: ` : ''}${sheet.name} — ${view}
-# Reproducible R script exported from Tessera ${VERSION} on ${new Date().toISOString().slice(0, 10)}${opts.project ? ` (project: ${opts.project})` : ''}.
+# Reproducible R script exported from Tessera ${VERSION} on ${new Date().toLocaleDateString('sv')}${opts.project ? ` (project: ${opts.project})` : ''}.
 #
 # Run it in R 4.0 or later. It needs ggplot2 (install.packages("ggplot2")); the analyses may need the packages they load.
 # It reads the data from "${data}", which was saved with it: keep the two files together.
@@ -218,7 +218,7 @@ export function figureScripts(layout: FigureLayout, sheets: Sheet[], itemHeight:
   });
   const others = layout.items.filter((i) => i.type !== 'graph').length;
   files.unshift({
-    name: 'figure.R', content: `# ${layout.name} — reproducible R script exported from Tessera ${VERSION} on ${new Date().toISOString().slice(0, 10)}${project ? ` (project: ${project})` : ''}.
+    name: 'figure.R', content: `# ${layout.name} — reproducible R script exported from Tessera ${VERSION} on ${new Date().toLocaleDateString('sv')}${project ? ` (project: ${project})` : ''}.
 #
 # Each graph panel has its own script in this folder (statistics and ggplot2 code) and its own data file (.csv), which
 # the script reads. This script runs them

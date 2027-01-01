@@ -107,12 +107,12 @@ export default function SimulateDialog({ onCreate, onClose }: { onCreate: (name:
           <div className="fo-row"><span className="fo-q">X values</span>
             <label>from <NumInput className="fo-num" value={from} onChange={(e) => setFrom(Number(e.target.value))} /></label>
             <label>to <NumInput className="fo-num" value={to} onChange={(e) => setTo(Number(e.target.value))} /></label>
-            <label><NumInput className="fo-num" min={2} value={npts} onChange={(e) => setNpts(Math.max(2, Math.round(Number(e.target.value))))} style={{ width: 56 }} /> points</label>
+            <label><NumInput aria-label="Number of points" className="fo-num" min={2} value={npts} onChange={(e) => setNpts(Math.max(2, Math.round(Number(e.target.value))))} style={{ width: 56 }} /> points</label>
             <label className="check"><input type="checkbox" checked={logSp} onChange={(e) => setLogSp(e.target.checked)} /> evenly spaced on a log scale</label>
           </div>
           {isLogX && <p className="muted small">This equation uses log(X): the curve is computed at log10 of these X values, as when you fit it with “fit against log(X)”.</p>}
           <div className="fo-row"><span className="fo-q">Noise</span>
-            <label><NumInput className="fo-num" value={noise} onChange={(e) => setNoise(Number(e.target.value))} /> </label>
+            <label><NumInput aria-label="Noise" className="fo-num" value={noise} onChange={(e) => setNoise(Number(e.target.value))} /> </label>
             <select value={noiseKind} onChange={(e) => setNoiseKind(e.target.value as typeof noiseKind)}><option value="absolute">SD (in Y units)</option><option value="relative">% of Y</option></select>
             <label><NumInput className="fo-num" min={1} value={reps} onChange={(e) => setReps(Math.max(1, Math.round(Number(e.target.value))))} style={{ width: 56 }} /> replicates</label>
           </div>

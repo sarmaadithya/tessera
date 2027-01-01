@@ -116,6 +116,13 @@ const palettes = [
   { name: 'Vivid', credit: 'Sasha Trubetskoy, List of 20 Simple, Distinct Colors', url: 'https://sashamaps.net/docs/resources/20-colors/' },
   { name: 'ggprism palettes (only if the ggprism R package is installed on your computer)', credit: 'Dawson C. ggprism: A ggplot2 extension inspired by GraphPad Prism (GPL-3)', url: 'https://csdaw.github.io/ggprism/' },
 ];
+// the parts of voice control (scripts/get-voice.sh); their licence texts are in the app under voice/licences
+const voice = [
+  { name: 'Moonshine', credit: 'speech recognition model for English (base), Copyright (c) 2025 Useful Sensors, Inc. (dba Moonshine AI), MIT', url: 'https://github.com/moonshine-ai/moonshine' },
+  { name: 'sherpa-onnx 2.0.4', credit: 'runs the model, by the k2-fsa / Next-gen Kaldi project, Apache-2.0. Its library also contains espeak-ng (GPL-3.0-or-later) and other parts Tessera does not use', url: 'https://github.com/k2-fsa/sherpa-onnx' },
+  { name: 'ONNX Runtime', credit: 'Copyright (c) Microsoft Corporation, MIT', url: 'https://github.com/microsoft/onnxruntime' },
+  { name: 'Silero VAD', credit: 'finds where someone is speaking, Copyright (c) 2020-present Silero Team, MIT', url: 'https://github.com/snakers4/silero-vad' },
+];
 const methods = [
   'Aligned rank transform ANOVA: Wobbrock JO, Findlater L, Gergle D, Higgins JJ (2011). The Aligned Rank Transform for Nonparametric Factorial Analyses Using Only ANOVA Procedures. Proceedings of CHI 2011, 143–146. doi:10.1145/1978942.1978963. Results checked against Kay M, Wobbrock JO. ARTool: Aligned Rank Transform for Nonparametric Factorial ANOVAs. R package. doi:10.5281/zenodo.594511',
   'Mixed models, estimated marginal means and survival analysis use lme4, lmerTest, emmeans and survival: see the R packages for their citations.',
@@ -129,7 +136,7 @@ const data = { generated: new Date().toISOString().slice(0, 10), tessera: pkg.ve
   r: { version: rVersion, license: 'GPL-2 | GPL-3', authors: 'R Core Team', url: 'https://www.r-project.org',
        cite: `R Core Team (${rYear ?? new Date().getFullYear()}). R: A Language and Environment for Statistical Computing. R Foundation for Statistical Computing, Vienna, Austria. https://www.R-project.org/` },
   rPackages: rpkgs, electron: { version: ev, license: 'MIT', note: 'includes Chromium and Node.js; their licences ship with the app (LICENSES.chromium.html)' },
-  js, palettes, methods };
+  js, voice, palettes, methods };
 writeFileSync(path.join(root, 'THIRD_PARTY_LICENSES.txt'), [
   'Licence texts of the JavaScript libraries included in Tessera.',
   'R and the R packages carry their own licence files inside the app (R/COPYING, R/share/licenses, R/R-PACKAGE-LICENSES.txt and each package folder);',
@@ -159,6 +166,9 @@ md.push('# Acknowledgements', '',
   '| Library | Version | Copyright | Licence |', '|---|---|---|---|',
   ...js.map((p) => `| ${p.url ? `[${p.name}](${p.url})` : p.name} | ${p.version} | ${esc(p.copyright ?? p.authors ?? '')} | ${esc(p.license)} |`), '',
   'Development tools, not part of the installed app: ' + Object.keys(pkg.devDependencies).sort().join(', ') + '.', '',
+  '## Voice control (trial)', '',
+  'What listens when you click **Speak**. All of it runs on your computer. The full licence texts are in the app, in `voice/licences`.', '',
+  ...voice.map((p) => `- **${p.name}**: ${p.credit}. ${p.url}`), '',
   '## Colour palettes', '',
   ...palettes.map((p) => `- **${p.name}**: ${p.credit}${p.required ? ' _(attribution required by the ColorBrewer licence)_' : ''} ${p.url}`), '',
   '## Statistical methods', '',

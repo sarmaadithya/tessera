@@ -63,7 +63,7 @@ export default function CommandBar({ open, onClose, commands, dynamic, placehold
             );
           })}
         </div>
-        <div className="cmd-foot"><span>↑↓ to choose, ↵ to run</span><span>Try: “one sample t test vs 0”, “compare Control and KO”, “SEM”, “palette ocean”, “title Social memory”</span></div>
+        <div className="cmd-foot"><span>↑↓ to choose, ↵ to run</span><span>Try: “one sample t test vs 0”, “compare Control and KO”, “palette ocean”</span></div>
       </div>
     </div>
   );

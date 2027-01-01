@@ -27,7 +27,7 @@ describe('command bar intents', () => {
   it('graph changes', () => {
     expect(parseIntents('box plot', sheet).some((i) => i.kind === 'graph' && i.patch.type === 'box')).toBe(true);
     expect(parseIntents('mean with SEM', sheet).some((i) => i.kind === 'graph' && i.patch.errorBar === 'sem')).toBe(true);
-    expect(parseIntents('title Social memory', sheet).some((i) => i.kind === 'graph' && i.patch.title === 'Social memory')).toBe(true);
+    expect(parseIntents('title Grip strength', sheet).some((i) => i.kind === 'graph' && i.patch.title === 'Grip strength')).toBe(true);
   });
 });
 

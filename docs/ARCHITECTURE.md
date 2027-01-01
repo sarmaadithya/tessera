@@ -40,6 +40,17 @@
 - **Tools** are defined in `engine/agent-tools.cjs`: `list_experiments`, `get_data`, `get_results`, `view_graph`, `get_graph_settings`, `do`, `change_graph`, `set_analysis`, `run_r`, `create_experiment`, `set_data`, `select_experiment`, `export_graph`, `undo`. Each call goes to the window (`agent:call`), which carries it out with the same actions as the console and shows it in the console.
 - **Agents that start tools as a program** (such as Claude Desktop) run `engine/mcp-stdio.cjs` with Tessera's own executable in Node mode (`ELECTRON_RUN_AS_NODE=1`). It passes messages between standard input/output and the local server, and still answers (with "open Tessera") when the app isn't running. The Linux AppImage is unpacked to a different place each time, so there agents start the AppImage itself with `--tessera-mcp`.
 
+## Voice control (trial)
+
+- **Listening** happens in a process of its own (`electron/voice.cjs`): the window sends sound from the microphone, Silero VAD finds where someone speaks, and Moonshine (run by sherpa-onnx) writes it down. Nothing is saved.
+- **Understanding** uses no language model. `src/voice/hear.ts` puts misheard names right by how they sound (groups, tests, colours) and hands the sentence to the same rules as the command bar (`src/model/intent.ts`, `items.ts`, `settings.ts`). `src/voice/screen.ts` presses the buttons and fills the fields that are on the screen, by their names.
+- **`src/voice/VoiceBar.tsx`** is the button and the capsule. One sentence is one undo step.
+- The parts are in `resources/voice`, put there by `scripts/get-voice.sh`. If they are missing, there is no button.
+
+## The look
+
+`src/look.css` (loaded after `styles.css`) and `src/Look.tsx` hold the glass, the light under the cursor and the movements; `src/graph/morph.ts` lets a graph change shape on the screen, never in an export. `src/effects.ts` decides whether the effects are on: on Macs from the start, elsewhere when the user ticks **Visual effects**. The class `calm` on the page switches everything off. `tests/e2e/layout.cjs` goes to every screen and looks for words that are cut off, covered or hard to read.
+
 ## The interface
 
 | Folder | What lives there |

@@ -6,8 +6,8 @@ import { svgMarkup } from '../src/export';
 import { parseIntents } from '../src/model/intent';
 import { graphFiles } from '../src/model/rscript';
 
-const a = [0.29, 0.12, 0.27, 0.53, 0.38, 0.36, 0.06, 0.18, 0.38, 0.42, -0.04, 0.25], b = [0.47, 0.17, 0.23, 0.34, -0.18, 0.09, 0.15, 0.22, 0.32, 0.24, 0, 0.08];
-const make = (g: object) => { const s = newSheet('DI', { kind: 'column', groups: ['First', 'Second'], values: [a, b] }, 'Discrimination index'); return { ...s, graph: { ...s.graph, type: 'paired' as const, ...g } }; };
+const a = [0.29, 0.12, 0.27, 0.53, 0.38, 0.36, 0.06, 0.18, 0.38, 0.42, -0.04, 0.25], b = [0.47, 0.17, 0.23, 0.34, -0.18, 0.09, 0.15, 0.22, 0.32, 0.24, 0, 0.08]; // drawn at random
+const make = (g: object) => { const s = newSheet('Index', { kind: 'column', groups: ['First', 'Second'], values: [a, b] }, 'Index'); return { ...s, graph: { ...s.graph, type: 'paired' as const, ...g } }; };
 const circles = (svg: string) => (svg.match(/<circle/g) ?? []).length;
 
 describe('before-after with the group mean', () => {

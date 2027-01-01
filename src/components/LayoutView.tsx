@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { Selection, Sheet } from '../types';
 import { linedUp } from '../graph/arrange';
 import GraphSVG, { graphSize, type EditTarget } from '../graph/GraphSVG';
+import { HOW_TO_ZOOM, usePinchZoom, ZOOM_MAX } from '../pinch';
 import { MM, autoLetterOf, letterOf, newItem, presets, type FigureLayout, type LayoutItem, type LayoutItemType } from '../model/layout';
 import { exportMarkup, saveBinary, exportRCode, setExportRCode, saveScriptsBeside } from '../export';
 import { figureScripts, fileSafe } from '../model/rscript';
@@ -207,6 +208,15 @@ function preflight(layout: FigureLayout, sheets: Sheet[]) {
   return out;
 }
 
+/** The small drawings on the buttons of the figure editor, all in one line weight. */
+const FIGURE_ICONS: Record<string, string> = {
+  text: 'M3 4V2.8h10V4M8 2.8v10.4M6 13.2h4', rect: 'M2.5 3.5h11v9h-11z', ellipse: 'M8 3.2c3.3 0 5.7 2 5.7 4.8S11.3 12.8 8 12.8 2.3 10.800 2.3 8 4.700 3.2 8 3.2z', line: 'M3 13L13 3', arrow: 'M3 13L13 3M7.500 3H13v5.500', bracket: 'M2.500 11V6h11v5M8 2.200v2.200M7 2.700l2 1.200M9 2.700l-2 1.200',
+  image: 'M2.300 3h11.400v10H2.300zM2.500 11l3.300-3.400 2.500 2.500 1.900-1.900 3.300 3.200M10.600 5.800h.01', icons: 'M5 2.300l1.800 3.300H3.200zM10.800 2.300a1.700 1.700 0 110 3.400 1.700 1.700 0 010-3.400zM3.200 9.800h3.600v3.600H3.200zM10.800 9.500l2 1.900-2 2-2-2z',
+  al: 'M2.500 2v12M5 4.800h8M5 10.800h5', ac: 'M8 2v12M4 4.800h8M5.500 10.800h5', ar: 'M13.500 2v12M3 4.800h8M6 10.800h5', at: 'M2 2.500h12M4.800 5v8M10.800 5v5', am: 'M2 8h12M4.800 4v8M10.800 5.500v5', ab: 'M2 13.500h12M4.800 3v8M10.800 6v5', dh: 'M2 2.500v11M14 2.500v11M6.300 5h3.400v6H6.300z', dv: 'M2.500 2h11M2.500 14h11M5 6.300h6v3.400H5z',
+  front: 'M2.500 2.500h7v7h-7zM12 6.500h1.500v7h-7V12', back: 'M6.500 6.500h7v7h-7zM4 9.500H2.500v-7h7V4', copy: 'M5.500 5.500h8v8h-8zM3.500 10.500h-1v-8h8v1', group: 'M2.500 5V2.500H5M11 2.500h2.500V5M13.500 11v2.500H11M5 13.500H2.500V11M5.500 5.500h5v5h-5z', ungroup: 'M2.500 2.500h5v5h-5zM8.500 8.500h5v5h-5z', lock: 'M3.500 7.300h9v6.200h-9zM5.500 7.300V5a2.500 2.500 0 014.800-1', locked: 'M3.500 7.300h9v6.200h-9zM5.500 7.300V5a2.500 2.500 0 015 0v2.300', grid: 'M2.500 2.500h11v11h-11zM6.200 2.500v11M9.800 2.500v11M2.500 6.200h11M2.500 9.800h11', bin: 'M2.800 4.300h10.400M6 4.200V2.500h4v1.700M4.200 4.500l.6 9h6.400l.6-9M6.700 7v4M9.300 7v4'
+};
+const FI = ({ n }: { n: string }) => <svg className="fi" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={FIGURE_ICONS[n]} /></svg>;
+
 export default function LayoutView({ layout, sheets, onChange, notify, onSheet, onOpenSheet }: Props) {
   const [sel, setSel] = useState<string[]>([]);
   const [editId, setEditId] = useState<string | null>(null);
@@ -214,7 +224,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
   const [textEdit, setTextEdit] = useState<EditTarget | null>(null);
   const [gallery, setGallery] = useState(false);
   const [unify, setUnify] = useState({ pt: 7, line: 0.75, font: 'Arial, Helvetica, sans-serif' });
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(1), pageRef = useRef<HTMLDivElement>(null); usePinchZoom(pageRef, zoom, setZoom);
   const [drag, setDrag] = useState<{ ids: string[]; mode: 'move' | 'resize'; sx: number; sy: number; orig: LayoutItem[] } | null>(null);
   const [temp, setTemp] = useState<LayoutItem[] | null>(null);
   const [guides, setGuides] = useState<{ x?: number; y?: number }[]>([]);
@@ -233,7 +243,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
   };
   const graphs = useMemo(() => layout.items.filter((i) => i.type === 'graph'), [layout.items]);
   const [dropping, setDropping] = useState(false);
-  const [sideW, setSideW, resetSideW] = useStoredSize('tessera.figureSideW', 310, 240, 640);
+  const [sideW, setSideW, resetSideW] = useStoredSize('tessera.figureSideW2', 340, 280, 640);
 
   // ---- dragging with smart guides
   const onDown = (e: React.PointerEvent, it: LayoutItem, mode: 'move' | 'resize') => {
@@ -462,21 +472,22 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
     <div className="layout-view" tabIndex={0} ref={wrap}>
       <div className="canvas-col">
         <div className="canvas-toolbar ltools">
-          <select value="" onChange={(e) => { if (e.target.value) add('graph', { sheetId: e.target.value }); }}>
+          <select value="" aria-label="Add a graph" onChange={(e) => { if (e.target.value) add('graph', { sheetId: e.target.value }); }}>
             <option value="">＋ Graph…</option>{sheets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          <button onClick={() => add('text')} title="Text">T</button>
-          <button onClick={() => add('rect')} title="Rectangle">▭</button>
-          <button onClick={() => add('ellipse')} title="Ellipse">◯</button>
-          <button onClick={() => add('line')} title="Line">╱</button>
-          <button onClick={() => add('arrow')} title="Arrow">➚</button>
-          <button onClick={() => add('bracket', one?.type === 'graph' ? { attachTo: one.id, x: one.x + one.w * 0.3, y: one.y + 2 } : {})} title="Significance bracket">⊓</button>
-          <button onClick={() => fileRef.current?.click()} title="Image (microscopy, schematics…)">🖼</button>
+          <span className="fcap">
+          <button onClick={() => add('text')} title="Text"><FI n="text" /></button>
+          <button onClick={() => add('rect')} title="Rectangle"><FI n="rect" /></button>
+          <button onClick={() => add('ellipse')} title="Ellipse"><FI n="ellipse" /></button>
+          <button onClick={() => add('line')} title="Line"><FI n="line" /></button>
+          <button onClick={() => add('arrow')} title="Arrow"><FI n="arrow" /></button>
+          <button onClick={() => add('bracket', one?.type === 'graph' ? { attachTo: one.id, x: one.x + one.w * 0.3, y: one.y + 2 } : {})} title="Significance bracket"><FI n="bracket" /></button>
+          <button onClick={() => fileRef.current?.click()} title="Image (microscopy, schematics…)"><FI n="image" /></button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) addImageFile(f); e.target.value = ''; }} />
           <button onClick={() => svgRef.current?.click()} title="Import an SVG drawing (BioRender, Inkscape, Illustrator…)">SVG</button>
           <input ref={svgRef} type="file" accept=".svg,image/svg+xml" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) addImageFile(f); e.target.value = ''; }} />
           <div className="menuwrap">
-            <button onClick={() => setIconMenu((v) => !v)} title="Icon library">☺</button>
+            <button onClick={() => setIconMenu((v) => !v)} title="Icon library"><FI n="icons" /></button>
             {iconMenu && (
               <div className="dropmenu icon-menu" onMouseLeave={() => setIconMenu(false)}>
                 {ICONS.map((ic) => (
@@ -488,22 +499,24 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
               </div>
             )}
           </div>
-          <span className="sep" />
-          <span className="muted small">Align</span>
-          <button onClick={() => align('l')} title="Align left">⫷</button><button onClick={() => align('c')} title="Align centres">⦀</button><button onClick={() => align('r')} title="Align right">⫸</button>
-          <button onClick={() => align('t')} title="Align top">⊤</button><button onClick={() => align('m')} title="Align middles">⊝</button><button onClick={() => align('b')} title="Align bottom">⊥</button>
-          <button onClick={() => distribute('h')} title="Distribute horizontally">↔</button><button onClick={() => distribute('v')} title="Distribute vertically">↕</button>
-          <span className="sep" />
-          <button onClick={() => order(true)} title="Bring to front">⬒</button><button onClick={() => order(false)} title="Send to back">⬓</button>
-          <button onClick={duplicate} disabled={!sel.length} title="Duplicate (⌘D)">⧉</button>
-          <button onClick={groupSel} disabled={sel.length < 2} title="Group (move together)">⊞</button>
-          <button onClick={ungroupSel} disabled={!selItems.some((i) => i.group)} title="Ungroup">⊟</button>
-          <button onClick={() => lockSel(!selItems.every((i) => i.locked))} disabled={!sel.length} title="Lock / unlock">{selItems.length && selItems.every((i) => i.locked) ? '🔒' : '🔓'}</button>
-          <button className={layout.grid?.on ? 'on' : ''} onClick={() => set({ grid: { on: !layout.grid?.on, mm: layout.grid?.mm ?? 5 } })} title="Snap to grid (hold ⌥ to move freely)">#</button>
-          <button onClick={removeSel} disabled={!sel.length} title="Delete">🗑</button>
-          <div className="zoom"><button onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.25).toFixed(2)))}>−</button><span>{Math.round(zoom * 100)}%</span><button onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))}>＋</button></div>
+          </span>
+          <span className="fcap" role="group" aria-label="Align">
+          <button onClick={() => align('l')} title="Align left"><FI n="al" /></button><button onClick={() => align('c')} title="Align centres"><FI n="ac" /></button><button onClick={() => align('r')} title="Align right"><FI n="ar" /></button>
+          <button onClick={() => align('t')} title="Align top"><FI n="at" /></button><button onClick={() => align('m')} title="Align middles"><FI n="am" /></button><button onClick={() => align('b')} title="Align bottom"><FI n="ab" /></button>
+          <button onClick={() => distribute('h')} title="Distribute horizontally"><FI n="dh" /></button><button onClick={() => distribute('v')} title="Distribute vertically"><FI n="dv" /></button>
+          </span>
+          <span className="fcap">
+          <button onClick={() => order(true)} title="Bring to front"><FI n="front" /></button><button onClick={() => order(false)} title="Send to back"><FI n="back" /></button>
+          <button onClick={duplicate} disabled={!sel.length} title="Duplicate (⌘D)"><FI n="copy" /></button>
+          <button onClick={groupSel} disabled={sel.length < 2} title="Group (move together)"><FI n="group" /></button>
+          <button onClick={ungroupSel} disabled={!selItems.some((i) => i.group)} title="Ungroup"><FI n="ungroup" /></button>
+          <button onClick={() => lockSel(!selItems.every((i) => i.locked))} disabled={!sel.length} title="Lock / unlock"><FI n={selItems.length && selItems.every((i) => i.locked) ? 'locked' : 'lock'} /></button>
+          <button className={layout.grid?.on ? 'on' : ''} onClick={() => set({ grid: { on: !layout.grid?.on, mm: layout.grid?.mm ?? 5 } })} title="Snap to grid (hold ⌥ to move freely)"><FI n="grid" /></button>
+          <button onClick={removeSel} disabled={!sel.length} title="Delete"><FI n="bin" /></button>
+          </span>
+          <div className="zoom"><button aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.25).toFixed(2)))}>−</button><span title={HOW_TO_ZOOM}>{Math.round(zoom * 100)}%</span><button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(ZOOM_MAX, +(z + 0.25).toFixed(2)))}>＋</button></div>
         </div>
-        <div className={`canvas${dropping ? ' dropping' : ''}`} onPointerDown={() => { setSel([]); if (editId) { setEditId(null); setElSel(null); } }}
+        <div ref={pageRef} className={`canvas${dropping ? ' dropping' : ''}`} onPointerDown={() => { setSel([]); if (editId) { setEditId(null); setElSel(null); } }}
           onDragOver={(e) => { if (e.dataTransfer.types.includes('application/x-tessera-sheet')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true); } }}
           onDragLeave={() => setDropping(false)}
           onDrop={(e) => {
@@ -530,7 +543,7 @@ export default function LayoutView({ layout, sheets, onChange, notify, onSheet, 
       </div>
       <Splitter onDrag={resizer(() => sideW, setSideW, -1)} onReset={resetSideW} title="Drag to make this panel wider or narrower" />
       {editSheet ? (
-        <aside className="side-panel format-panel edit-panel" style={{ width: sideW }}>
+        <aside className="side-panel format-panel edit-panel" data-sheet={editSheet.id} style={{ width: sideW }}>
           <div className="inspector-head">
             <b>Editing “{editSheet.name}”</b>
             <button className="primary small" onClick={() => { setEditId(null); setElSel(null); setGallery(false); }}>Done</button>

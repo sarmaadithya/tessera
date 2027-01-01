@@ -73,10 +73,11 @@ const STEPS: Step[] = [
   { target: '[data-tour="results"]', place: 'left', title: 'Results in plain words', body: <>Click a suggested test to run it, or <b>Choose a test…</b> to pick from all of them. Tessera runs it in R. Open <b>Details & settings</b> to change the test, see the full tables, the assumptions and the R code. The <b>*</b> button sets how stars are drawn.</>, demo: Demo.results },
   { target: '[data-tour="code"]', place: 'below', title: 'See the R behind everything', body: <>Switch on <b>Code</b> to see the R code behind every graph and every result. You can copy it, edit and run it, or tick <b>Use R’s version of this graph</b> to let R draw the same picture.</> },
   { target: '[data-tour="console-button"]', place: 'below', title: 'The R console', body: <>Open the <b>Console</b> ({key('⇧⌘R')}) to type R code yourself. The experiment on screen is the data frame <b>d</b>, so <b>summary(d)</b> or any R package just works. Commands like <b>tessera_do("box plot")</b> or <b>tessera_analyse("anova1")</b> change Tessera itself, and {key('⌘Z')} undoes them.</>, demo: Demo.console },
-  { target: '[data-tour="console-button"]', place: 'below', title: 'Let an AI agent help, if you want', body: <>Tessera has no AI of its own. If you use an assistant such as Claude Desktop or the ChatGPT app, you can let it work in Tessera through the console: in the console choose <b>Connect an agent</b>. It is off until you switch it on, and everything the agent does shows up in the console.</> },
+  { target: '[data-tour="console-button"]', place: 'below', title: 'Let an AI agent help, if you want', body: <>If you use an assistant such as Claude Desktop or the ChatGPT app, you can let it work in Tessera through the console: in the console choose <b>Connect an agent</b>. It is off until you switch it on, and everything the agent does shows up in the console.</> },
   { target: '[data-tour="layout"]', place: 'below', title: 'Arrange the window', body: <>Show the table beside the graph, the graph <b>below</b> the table, or either one alone ({key('⌘1')}–{key('⌘4')}).</> },
   { target: '[data-tour="figure"]', place: 'below', title: 'Build a figure', body: <>Put graphs side by side in a multi-panel figure with panel letters, at journal sizes. You choose which figure each graph goes into.</> },
-  { target: '[data-tour="command"]', place: 'below', title: 'Or just ask', body: <>Type what you want, such as “log scale”, “paired t test” or “bar graph with SEM”, and Tessera does it ({key('⌘K')}). It works with built-in rules on your computer: no AI and nothing sent anywhere.</> },
+  { target: '[data-tour="command"]', place: 'below', title: 'Or just ask', body: <>Type what you want, such as “log scale”, “paired t test” or “bar graph with SEM”, and Tessera does it ({key('⌘K')}). It works with built-in rules on your computer, and nothing is sent anywhere.</> },
+  { target: '.voice-top', place: 'below', title: 'Or say it (a trial)', body: <>Click <b>Speak</b> ({/Mac/.test(navigator.platform) ? '⌥Space' : 'Ctrl+Space'}) and say what you want in English, such as “make the first bar white and the second yellow”. Your voice is understood on this computer; nothing is recorded or sent. You can hide the button in the <b>⋯</b> menu.</> },
   { title: 'That’s it', body: <>Two short videos show these steps with real data: <b>Help → Watch the Intro Video</b>, and <b>Help → Watch the R Code Video</b> for the R code and reproducible exports. <b>Help → User Guide</b> explains every graph, test and export step by step. Hover over any <b>?</b> for help where you are.</> }
 ];
 
@@ -118,9 +119,10 @@ export default function Tour({ onClose, onVideo }: { onClose: () => void; onVide
     <div className="tour" role="dialog" aria-label="Quick tour">
       <div className="tour-catch" onClick={next} />
       <div className="tour-hole" style={hole} />
-      <div className="tour-card" key={i} style={{ left, top, width: W }}
+      <div className="tour-card" style={{ left, top, width: W }}
         // the real height is only known once it is drawn: move it up if it would stick out below
-        ref={(e) => { if (e && top + e.offsetHeight > window.innerHeight - 12) e.style.top = `${Math.max(12, window.innerHeight - e.offsetHeight - 12)}px`; }}>
+        ref={(e) => { if (e && top + e.offsetHeight > window.innerHeight - 12) e.style.top = `${Math.max(12, window.innerHeight - e.offsetHeight - 12)}px`; else if (e) e.style.top = `${top}px`; }}>
+        <div className="tour-page" key={i}>
         <div className="tour-count">{i + 1} / {steps.length}</div>
         <h3>{step.title}</h3>
         {step.demo && <div className="tour-demo">{step.demo}</div>}
@@ -133,6 +135,7 @@ export default function Tour({ onClose, onVideo }: { onClose: () => void; onVide
             : <button className="primary" onClick={next} autoFocus>{i === 0 ? 'Show me' : 'Next'}</button>}
         </div>
         <div className="tour-dots">{steps.map((_, k) => <span key={k} className={k === i ? 'on' : ''} onClick={() => setI(k)} />)}</div>
+        </div>
       </div>
     </div>,
     document.body

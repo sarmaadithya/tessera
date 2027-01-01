@@ -225,6 +225,7 @@ export function newSheet(name: string, data: TableData, yTitle?: string, extra?:
   return { id: uid(), name, data, graph, analysis: defaultAnalysis(data.kind), result: null, resultError: null, notes: '', excluded: [], ...extra };
 }
 
+// Made-up numbers
 export function sampleProject(): Sheet[] {
   const a = newSheet('Dose response', sampleColumn(), 'Freezing (%)', { analysis: { test: 'anova1', posthoc: 'tukey', family: 'all' } });
   const b = newSheet('Water maze', sampleGrouped(), 'Escape latency (s)', { analysis: { test: 'anova2', posthoc: 'sidak', family: 'within_rows' } });
@@ -239,7 +240,7 @@ export function sampleProject(): Sheet[] {
   Object.assign(g.graph, { xTitle: 'Dose (mg/kg)', yTitle: 'Freezing (%)', mvX: 2, mvY: 3 });
   const h = newSheet('Spine density (nested)', sampleNested(), 'Spines per 10 µm');
   // two analyses of one table: each group against zero (marked #) and the groups against each other (marked *)
-  const di = newSheet('Discrimination index', { kind: 'column', groups: ['Control', 'Knockout'], values: [[0.33, 0.21, 0.53, 0.22, 0.6, 0.32, 0.29, 0.26, 0.22, 0.52], [-0.12, 0.19, -0.18, -0.1, 0, 0.07, 0.14, 0.17, 0.07, -0.18]] },
+  const di = newSheet('Discrimination index', { kind: 'column', groups: ['Control', 'Knockout'], values: [[0.29, 0.4, 0.39, 0.48, 0.52, 0.31, 0.34, 0.44, 0.59, 0.45, 0.35], [0.12, -0.04, -0.26, 0.14, 0.02, 0.32, 0.07, 0.08, -0.03, 0.04, 0.07, 0.18]] },
     'Discrimination index', { analysis: { test: 'unpaired_t', columns: [0, 1] } });
   di.extra = [{ id: uid(), analysis: { test: 'one_sample', mu: 0 }, result: null, resultError: null, mark: { show: true, symbol: '#' } }];
   return [a, b, c, d, e, f, g, h, di];

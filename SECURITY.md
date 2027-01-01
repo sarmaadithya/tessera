@@ -1,6 +1,6 @@
 # Security
 
-Tessera runs on your computer and does not send your data anywhere. It has no accounts, no telemetry, no built-in AI and no cloud features. Its R engine runs locally. See [PRIVACY.md](PRIVACY.md).
+Tessera runs on your computer and does not send your data anywhere. It has no accounts, no telemetry and no cloud features. Its R engine and its voice control run locally. See [PRIVACY.md](PRIVACY.md).
 
 **Opening projects from other people.** A `.tessera` file can carry model formulas and custom curve equations, which R evaluates. Tessera only lets these use arithmetic, model terms and maths functions (log, exp, sqrt, …), so a file cannot use them to run other code. R code saved in a project's code boxes only runs when you click **Run**. Read it first if the project isn't yours.
 

@@ -2,6 +2,35 @@
 
 All notable changes to Tessera are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0]
+
+**A new look**
+
+- Tessera has been redrawn in glass. The colours behind your work come from the graph you are looking at, windows grow out of the button that opened them, and a graph changes shape before your eyes when you choose another type. Your graphs and figures themselves, and everything you export, are the same as before.
+- On Mac this is on from the start. On Windows and Linux the effects are off at first, because they need a fast graphics card. Switch them on or off under **⋯**, **Visual effects**. If Tessera notices that it runs slowly on your Mac, it asks once whether to switch them off.
+
+**Say what you want (a trial)**
+
+- Click **Speak** beside the command field, or press ⌥Space (on Windows and Linux Ctrl+Space), and say in English what you want: “turn the points of the control group blue”, “compare all groups with a one-way ANOVA”, “make the first bar white and the second yellow”, “undo”.
+- It is understood on your own computer. Nothing is recorded, saved or sent, and it works without internet.
+- This is new and still being tried out, so check what it did. In a noisy room it also hears other people. You can hide the button under **⋯**, **Voice control**. Please [tell us](https://github.com/sarmaadithya/tessera/issues) how it goes.
+
+**Zoom**
+
+- Spread or pinch with two fingers on a graph or a figure page, or hold ⌘ (on Windows and Linux Ctrl) and turn the scroll wheel.
+
+**Better**
+
+- A symbol above one group, such as # after a one-sample test, can now be moved left and right as well as up and down.
+- You can type several things at once in the command field, such as “first bar white, second yellow, third violet”. One undo takes all of them back.
+- The Home screen has new examples, and its survival card shows curves.
+
+**Fixed**
+
+- In **Paired lines** with each group’s mean, a short error bar was hidden behind the mean. It is now drawn on top.
+- A bracket or symbol you drag now stays exactly where you let it go. Before, it fell back a little.
+- Many small things in the windows and panels: words that were cut off or on top of each other, and boxes that stayed light in dark mode.
+
 ## [1.3.7]
 
 **Important if you type or let an agent choose your test**

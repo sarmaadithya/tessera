@@ -428,7 +428,7 @@ export default function FormatPanel({ sheet, selection, onChange, onRenameGroup,
                   <p className="muted small">Drag any bracket or symbol on the graph up or down to place it exactly.</p>
                   <div className="row-btns">
                     {g.bracket && <button onClick={() => set('bracket', undefined)}>Reset bracket style</button>}
-                    {g.sigShift && Object.keys(g.sigShift).length > 0 && <button onClick={() => set('sigShift', undefined)}>Put moved brackets back</button>}
+                    {((g.sigShift && Object.keys(g.sigShift).length > 0) || (g.sigSide && Object.keys(g.sigSide).length > 0)) && <button onClick={() => onChange({ ...g, sigShift: undefined, sigSide: undefined })}>Put moved brackets back</button>}
                   </div>
                 </>
               )}
@@ -605,7 +605,7 @@ function StarScaleEditor({ onAddKey }: { onAddKey: () => void }) {
           <select value={sc.inclusive ? 'le' : 'lt'} onChange={(e) => setStarScale({ ...sc, inclusive: e.target.value === 'le' })} title="P at or below the cut-off (≤), or strictly below it (<)">
             <option value="le">≤</option><option value="lt">&lt;</option>
           </select>
-          <input defaultValue={String(c)} onBlur={(e) => setCut(i, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+          <input aria-label={`${['One', 'Two', 'Three', 'Four', 'Five', 'Six'][i]} star${i ? 's' : ''} below`} defaultValue={String(c)} onBlur={(e) => setCut(i, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
         </label>
       ))}
       <Row label="Multiple comparisons"><Seg value={sc.basis} options={[{ v: 'adjusted', label: 'Adjusted P' }, { v: 'unadjusted', label: 'Unadjusted P' }]} onChange={(v) => setStarScale({ ...sc, basis: v as 'adjusted' | 'unadjusted' })} /></Row>

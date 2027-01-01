@@ -24,4 +24,15 @@ The exact list of bundled packages, with versions and licences, is written to `R
 | SheetJS Community Edition (xlsx) | Apache-2.0 |
 | Electron (application shell, including Chromium and Node.js) | MIT, plus the licences listed in Electron's `LICENSES.chromium.html` (shipped with the app) |
 
+## Voice control (bundled in the installers)
+
+| Part | Licence |
+|---|---|
+| Moonshine, speech recognition model for English | MIT, Copyright (c) 2025 Useful Sensors, Inc. (dba Moonshine AI) |
+| sherpa-onnx | Apache-2.0; its library also contains espeak-ng (GPL-3.0-or-later) and other parts Tessera does not use |
+| ONNX Runtime | MIT, Copyright (c) Microsoft Corporation |
+| Silero VAD | MIT, Copyright (c) 2020-present Silero Team |
+
+The full licence texts are in the app under `voice/licences` and here in [scripts/voice-licences](scripts/voice-licences). Source code: https://github.com/k2-fsa/sherpa-onnx.
+
 Development tools (Vite, TypeScript, Vitest, electron-builder and others) are not part of the installed app. Their licences are in `node_modules` after `npm install`.

@@ -1,6 +1,6 @@
 {
  "generated": "2026-12-27",
- "tessera": "1.0.0",
+ "tessera": "1.4.0",
  "r": {
   "version": "4.6.2",
   "license": "GPL-2 | GPL-3",
@@ -1077,6 +1077,28 @@
    "copyright": "Copyright (c) 2014 Nathan Rajlich",
    "url": "https://github.com/TooTallNate/util-deprecate",
    "direct": false
+  }
+ ],
+ "voice": [
+  {
+   "name": "Moonshine",
+   "credit": "speech recognition model for English (base), Copyright (c) 2025 Useful Sensors, Inc. (dba Moonshine AI), MIT",
+   "url": "https://github.com/moonshine-ai/moonshine"
+  },
+  {
+   "name": "sherpa-onnx 2.0.4",
+   "credit": "runs the model, by the k2-fsa / Next-gen Kaldi project, Apache-2.0. Its library also contains espeak-ng (GPL-3.0-or-later) and other parts Tessera does not use",
+   "url": "https://github.com/k2-fsa/sherpa-onnx"
+  },
+  {
+   "name": "ONNX Runtime",
+   "credit": "Copyright (c) Microsoft Corporation, MIT",
+   "url": "https://github.com/microsoft/onnxruntime"
+  },
+  {
+   "name": "Silero VAD",
+   "credit": "finds where someone is speaking, Copyright (c) 2020-present Silero Team, MIT",
+   "url": "https://github.com/snakers4/silero-vad"
   }
  ],
  "palettes": [

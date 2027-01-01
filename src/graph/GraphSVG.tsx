@@ -2,7 +2,7 @@
 import { groupedAsColumns } from '../model/extract';
 import { useState, type ReactNode } from 'react';
 import type { ColumnData, Comparison, FillPattern, GraphSpec, GroupedData, NestedData, PointShape, Selection, Sheet } from '../types';
-import { darken, groupColor, isLight, paletteColors } from '../palettes';
+import { darken, groupColor, isLight, lighten, paletteColors } from '../palettes';
 import { comparisonP, starCount } from '../model/starScale';
 import { clean, formatP, kde, stars, summarize, summaryFromMean, type Summary } from '../model/stats';
 import { withEffectiveData } from '../model/extract';
@@ -35,7 +35,7 @@ interface Item {
   stackBase?: number;
 }
 interface Bracket { x1: number; x2: number; base: number; label: string; y?: number; key: string }
-interface ColMark { x: number; y: number; label: string; key: string }
+interface ColMark { x: number; /** the middle of its column and half the column's width */ cx: number; half: number; y: number; label: string; key: string }
 
 /** Centre and error-bar extent for the chosen error type. */
 export function centreAndError(s: Summary, kind: string): { c: number; e: [number, number] | null } {
@@ -222,7 +222,7 @@ function columnModel(sheet: Sheet) {
   if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
   if (!spec.yLog && (lo >= 0 || type === 'bar')) lo = Math.min(0, lo);
   if (hi === lo) hi = lo + 1;
-  const range0 = hi - lo;
+  const range0 = hi - lo, lo0 = lo;
 
   // ---- significance. Every analysis of the table can be marked, each with its own symbol:
   // comparisons between columns become brackets, comparisons with a hypothetical value (one-sample tests)
@@ -257,7 +257,7 @@ function columnModel(sheet: Sheet) {
         if (!match || !Number.isFinite(raised[i])) return;
         const key = `${l.id}:m:${it.name}`;
         const y = raised[i] + step * 0.75 * (spec.bracket?.markGap ?? 1) + (spec.sigShift?.[key] ?? 0) * range0;
-        marks.push({ x: it.cx, y, label: markLabel(row.p ?? null, l.mark.symbol, spec), key });
+        const half = it.width / 2; marks.push({ x: it.cx + Math.max(-1, Math.min(1, spec.sigSide?.[key] ?? 0)) * half, cx: it.cx, half, y, label: markLabel(row.p ?? null, l.mark.symbol, spec), key });
         raised[i] = y + step * 0.45;
         hi = Math.max(hi, raised[i]);
       });
@@ -302,7 +302,9 @@ function columnModel(sheet: Sheet) {
   const xAxis = { kind: 'cat' as const, labels };
   if (stack) legend = legend.map((l) => ({ ...l, kind: 'rect' }));
   const L = hz ? hframeLayout(spec, yAxis, xAxis, legend, plotW, plotH) : frameLayout(spec, yAxis, xAxis, legend);
-  return { spec, items, brackets, marks, letters, yAxis, xAxis, legend, L, iT, T, tops, hz, stack };
+  // how high the range of the data is as it is drawn: a dragged bracket is saved as a part of it, and stays where it was let go
+  const dragH = Math.abs(yAxis.scale(iT(lo0)) - yAxis.scale(iT(lo0 + range0)));
+  return { spec, items, brackets, marks, letters, yAxis, xAxis, legend, L, iT, T, tops, hz, stack, dragH: dragH > 1 && Number.isFinite(dragH) ? dragH : L.plotH };
 }
 
 function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, onNoteMove }: Props) {
@@ -314,19 +316,26 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
   // horizontal graphs are drawn upright and turned; text and symbols are turned back so they read normally
   const up = (x: number, y: number) => (hz ? `rotate(-90 ${x} ${y})` : undefined);
   const bs = spec.bracket ?? {};
-  // drag a bracket or symbol up or down; it is saved as a shift in sigShift (fraction of the plot height)
-  const [sigDrag, setSigDrag] = useState<{ key: string; dy: number } | null>(null);
-  const sigDragStart = (key: string) => (e: React.PointerEvent) => {
+  // drag a bracket or symbol up or down; it is saved as a shift in sigShift (fraction of the plot height). A symbol above one column also goes
+  // sideways, as far as the edges of its column (sigSide); near the middle it snaps back to it
+  const [sigDrag, setSigDrag] = useState<{ key: string; dy: number; dx: number } | null>(null);
+  const sigDragStart = (key: string, mark?: ColMark) => (e: React.PointerEvent) => {
     if (!interactive || !onNoteMove || e.button !== 0) return;
     e.stopPropagation();
     const svg = (e.currentTarget as SVGGraphicsElement).ownerSVGElement!;
     const m = svg.getScreenCTM()!.inverse();
     const p0 = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
-    let dy = 0;
-    const move = (ev: PointerEvent) => { const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m); dy = hz ? -(p.x - p0.x) : p.y - p0.y; setSigDrag({ key, dy }); };
+    let dy = 0, dx = 0;
+    const move = (ev: PointerEvent) => {
+      const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m); dy = hz ? -(p.x - p0.x) : p.y - p0.y;
+      if (mark) { const to = Math.max(-mark.half, Math.min(mark.half, mark.x - mark.cx + (hz ? p.y - p0.y : p.x - p0.x))); dx = (Math.abs(to) < 2.5 && !ev.altKey ? 0 : to) - (mark.x - mark.cx); }
+      setSigDrag({ key, dy, dx });
+    };
     follow(move, (cancelled) => {
       setSigDrag(null);
-      if (!cancelled && Math.abs(dy) > 1) onNoteMove(`__sig:${key}`, Math.round(((spec.sigShift?.[key] ?? 0) - dy / plotH) * 1000) / 1000, 0);
+      // a pull to one side only does not also shift it up by a pixel or two
+      if (Math.abs(dx) > 6 && Math.abs(dy) < 3) dy = 0;
+      if (!cancelled && (Math.abs(dy) > 1 || Math.abs(dx) > 0.5)) onNoteMove(`__sig:${key}`, Math.round(((spec.sigShift?.[key] ?? 0) - dy / M.dragH) * 1000) / 1000, mark && mark.half ? Math.round((mark.x + dx - mark.cx) / mark.half * 1000) / 1000 : 0);
     });
   };
   const lw = spec.lineWidth;
@@ -453,15 +462,19 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
       if (spec.type === 'paired' && showsPairedMean(spec) && Number.isFinite(centre) && (!spec.yLog || centre > 0)) {
         const col = isLight(color) ? INK : color, far = Math.max(it.size * 2, ...pairedDx(it, spec, Y).map((x) => Math.abs(x) + it.size * 1.6));
         const mx = spec.pairedMean === 'on' ? cx : cx + (i === 0 ? -1 : 1) * far;
-        const ec = bo.errorColor ?? own.errorColor ?? (spec.pairedMean === 'on' ? INK : col), cap = it.size * 1.1;
+        const mf = it.pointCol ?? col, r = it.size * 0.85, half = e ? Math.min(Math.abs(Y(centre) - Y(e[1])), Math.abs(Y(centre) - Y(e[0]))) : 0;
+        // a short error bar would disappear behind the big symbol: then the symbol is pale and the error bar lies on top of it, a little wider
+        const short = !!e && half < r + 2.5, ec = bo.errorColor ?? own.errorColor ?? (spec.pairedMean === 'on' ? INK : short ? darken(col, 0.4) : col), cap = short ? r * 2 + 5 : it.size * 1.1;
+        const err = e && <g key="e" stroke={ec} strokeWidth={lw * 1.15} fill="none">
+          <line x1={mx} x2={mx} y1={Y(spec.errorDirection === 'up' ? centre : e[0])} y2={Y(e[1])} />
+          <line x1={mx - cap / 2} x2={mx + cap / 2} y1={Y(e[1])} y2={Y(e[1])} />
+          {spec.errorDirection === 'both' && <line x1={mx - cap / 2} x2={mx + cap / 2} y1={Y(e[0])} y2={Y(e[0])} />}
+        </g>;
         parts.push(
           <g key="pmean">
-            {e && <g stroke={ec} strokeWidth={lw * 1.15} fill="none">
-              <line x1={mx} x2={mx} y1={Y(spec.errorDirection === 'up' ? centre : e[0])} y2={Y(e[1])} />
-              <line x1={mx - cap / 2} x2={mx + cap / 2} y1={Y(e[1])} y2={Y(e[1])} />
-              {spec.errorDirection === 'both' && <line x1={mx - cap / 2} x2={mx + cap / 2} y1={Y(e[0])} y2={Y(e[0])} />}
-            </g>}
-            <Point turn={up(mx, Y(centre))} x={mx} y={Y(centre)} size={it.size * 1.7} shape={it.shape} fill={it.pointCol ?? col} stroke={spec.pairedMean === 'on' ? INK : own.pointBorder ?? darken(col, 0.35)} />
+            {!short && err}
+            <Point turn={up(mx, Y(centre))} x={mx} y={Y(centre)} size={it.size * 1.7} shape={it.shape} fill={short ? lighten(mf, 0.55) : mf} stroke={spec.pairedMean === 'on' ? INK : own.pointBorder ?? darken(col, 0.35)} />
+            {short && err}
           </g>
         );
       }
@@ -551,7 +564,7 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
           const x1 = b.x1 + inset, x2 = b.x2 - inset;
           const tx = (b.x1 + b.x2) / 2, ty = by - (bs.labelGap ?? (isStars ? 1 : 4));
           return (
-            <g key={i} stroke={INK} strokeWidth={lw * 0.9 * (bs.width ?? 1)} fill="none" onPointerDown={sigDragStart(b.key)} style={interactive && onNoteMove ? { cursor: 'ns-resize' } : undefined}>
+            <g key={i} data-sig="" stroke={INK} strokeWidth={lw * 0.9 * (bs.width ?? 1)} fill="none" onPointerDown={sigDragStart(b.key)} style={interactive && onNoteMove ? { cursor: 'ns-resize' } : undefined}>
               {interactive && onNoteMove && <path d={`M${x1},${by}H${x2}`} stroke="transparent" strokeWidth={10} />}
               {x2 - x1 > 2 && <path d={`M${x1},${by + tip}V${by}H${x2}V${by + tip}`} />}
               <text x={tx} y={hz ? by - (bs.labelGap ?? 4) : ty} textAnchor={hz ? 'start' : 'middle'} dominantBaseline={hz ? 'middle' : undefined} stroke="none" fill={INK} fontSize={fsz} fontWeight={isStars ? 700 : 400} transform={up(tx, by - 4)}>{b.label}</text>
@@ -560,8 +573,8 @@ function ColumnGraph({ sheet, selection, onSelect, onEdit, forExport, zoom = 1, 
         })}
         {M.marks.map((m, i) => {
           const sym = isSymbolic(m.label);
-          const my = Y(M.iT(m.y)) + (sigDrag?.key === m.key ? sigDrag.dy : 0);
-          return <text key={`m${i}`} onPointerDown={sigDragStart(m.key)} style={interactive && onNoteMove ? { cursor: 'ns-resize' } : undefined} x={m.x} y={my} textAnchor={hz ? 'start' : 'middle'} dominantBaseline="middle" fill={INK} fontSize={(sym ? spec.fontSize * 1.1 : spec.fontSize * 0.85) * (bs.font ?? 1)} fontWeight={sym ? 700 : 400} transform={up(m.x, my)}>{m.label}</text>;
+          const my = Y(M.iT(m.y)) + (sigDrag?.key === m.key ? sigDrag.dy : 0), mx = m.x + (sigDrag?.key === m.key ? sigDrag.dx : 0);
+          return <text key={`m${i}`} data-mark={m.key} onPointerDown={sigDragStart(m.key, m)} style={interactive && onNoteMove ? { cursor: 'move' } : undefined} x={mx} y={my} textAnchor={hz ? 'start' : 'middle'} dominantBaseline="middle" fill={INK} fontSize={(sym ? spec.fontSize * 1.1 : spec.fontSize * 0.85) * (bs.font ?? 1)} fontWeight={sym ? 700 : 400} transform={up(mx, my)}>{m.label}</text>;
         })}
       </g>
     </Frame>

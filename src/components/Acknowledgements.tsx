@@ -47,7 +47,7 @@ export default function Acknowledgements({ onClose }: { onClose: () => void }) {
         </div>
         <div className="ack-body">
           <p>
-            Tessera is made by Adithya Sarma, with Claude (Anthropic’s AI model) as a contributor to the code. The app itself contains no AI. It is free software (GPL-3.0-or-later) and stands on the work of many people. Every analysis runs in{' '}
+            Tessera is made by Adithya Sarma, with Claude (Anthropic’s AI model) as a contributor to the code. It is free software (GPL-3.0-or-later) and stands on the work of many people. Every analysis runs in{' '}
             <a href={data.r.url} onClick={(e) => { e.preventDefault(); open(data.r.url); }}>R</a>{rv ? ` ${rv}` : ''} ({data.r.authors}, {data.r.license}),
             with the R packages below. The app is built with Electron {data.electron.version} ({data.electron.license}; {data.electron.note}). Thank you to all of them.
           </p>
@@ -61,6 +61,8 @@ export default function Acknowledgements({ onClose }: { onClose: () => void }) {
           <Table rows={js} who={(e) => e.copyright ?? e.authors ?? ''} />
 
           {!q && (<>
+            <h4>Voice control (trial)</h4>
+            <ul className="ack-list">{data.voice.map((p) => <li key={p.name}><b>{p.name}</b>: {p.credit} <a href={p.url} onClick={(e) => { e.preventDefault(); open(p.url); }}>{p.url.replace(/^https?:\/\//, '')}</a></li>)}</ul>
             <h4>Colour palettes</h4>
             <ul className="ack-list">{data.palettes.map((p) => <li key={p.name}><b>{p.name}</b>: {p.credit}{(p as any).required ? ' (attribution required by the ColorBrewer licence)' : ''} <a href={p.url} onClick={(e) => { e.preventDefault(); open(p.url); }}>{p.url.replace(/^https?:\/\//, '')}</a></li>)}</ul>
             <h4>Statistical methods</h4>

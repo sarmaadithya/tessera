@@ -576,7 +576,7 @@ button:active:not(:disabled) { transform: scale(0.96); }
 .app { position: relative; z-index: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
 .dropmenu, .modal, .gallery { background: linear-gradient(180deg, rgba(252, 252, 255, 0.97), rgba(246, 247, 252, 0.95)); }
 .toolbar { z-index: 30; }
@@ -1617,3 +1617,22 @@ html[data-theme=dark] .look-name { background: #3a3a40; } html[data-theme=dark] 
 .tool-form input:not([type=checkbox]):not([type=radio]), .tool-form select { box-sizing: border-box; min-width: 0; max-width: 100%; }
 html[data-theme=dark] .look-chips button.on, html[data-theme=dark] .who-chips button.on { background: #0a5fd0; border-color: #0a5fd0; color: #fff; }
 @container (max-width: 700px) { .graph-view .canvas-toolbar { gap: 2px; } .graph-view .canvas-toolbar .zoom span { display: none; } .graph-view .canvas-toolbar button.ghost { padding-left: 5px; padding-right: 5px; } }
+
+/* speaking to Tessera (trial): a round glass button that opens into a capsule */
+.voice-fab, .voice-cap { --spring: linear(0.000,0.046,0.156,0.295,0.441,0.578,0.698,0.798,0.876,0.935,0.976,1.004,1.020,1.029,1.031,1.030,1.027,1.023,1.018,1.014,1.010,1.007,1.004,1.002,1.001,1.000,0.999,0.999,0.999,0.999,0.999,0.999,0.999,1.000,1.000,1.000,1.000,1.000,1.000,1.000,1.000); position: fixed; left: 50%; bottom: 22px; z-index: 60; background: rgba(255, 255, 255, 0.78); backdrop-filter: blur(18px) saturate(1.7); -webkit-backdrop-filter: blur(18px) saturate(1.7); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.35), 0 0 0 0.5px rgba(20, 24, 40, 0.12), 0 16px 38px -12px rgba(26, 32, 56, 0.32); color: var(--ink); }
+.voice-fab { left: auto; right: 24px; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; transition: transform 700ms var(--spring), opacity 180ms ease; }
+.voice-fab:hover:not(:disabled) { background: rgba(255, 255, 255, 0.86); transform: scale(1.06); } .voice-fab:active { transform: scale(0.94); }
+.voice-fab.away { opacity: 0; pointer-events: none; transform: scale(0.7); }
+.voice-fab:focus-visible, .voice-cap button:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.voice-cap { width: 660px; max-width: calc(100vw - 40px); transform: translateX(-50%) scale(0.12, 0.6); opacity: 0; pointer-events: none; border-radius: 40px; transition: transform 760ms var(--spring), opacity 180ms ease; }
+.voice-cap.open { transform: translateX(-50%); opacity: 1; pointer-events: auto; }
+.voice-row { display: flex; align-items: center; gap: 18px; min-height: 80px; padding: 10px 14px 10px 24px; }
+.voice-bars { display: flex; align-items: center; gap: 4px; height: 36px; flex: none; } .voice-bars i { width: 4px; height: 36px; border-radius: 4px; background: #2f6fae; transform: scaleY(0.12); } .voice-bars i:nth-child(3n+2) { background: #d9a036; } .voice-bars i:nth-child(3n) { background: #c07ba6; }
+.voice-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .voice-text b { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; } .voice-text span { font-size: 13px; color: #50545f; }
+.voice-cap button { border: 0; border-radius: 999px; background: rgba(20, 24, 40, 0.07); color: var(--ink); transition: transform 500ms var(--spring), background 160ms ease; } .voice-cap button:hover { background: rgba(20, 24, 40, 0.13); } .voice-cap button:active { transform: scale(0.94); }
+.voice-undo { height: 36px; padding: 0 16px; font-weight: 600; flex: none; } .voice-x { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; flex: none; }
+.voice-ask { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 18px 24px; } .voice-ask button { height: 36px; padding: 0 16px; font-weight: 600; }
+:root[data-theme='dark'] .voice-fab, :root[data-theme='dark'] .voice-cap { background: rgba(36, 38, 47, 0.86); color: #f3f4f7; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 16px 38px -12px rgba(0, 0, 0, 0.7); }
+:root[data-theme='dark'] .voice-text span { color: #b9bdc8; } :root[data-theme='dark'] .voice-cap button { background: rgba(255, 255, 255, 0.12); color: #f3f4f7; }
+@media (prefers-reduced-motion: reduce) { .voice-fab, .voice-cap, .voice-cap button { transition: none; } }
+html.calm .voice-fab, html.calm .voice-cap { background: #fbfbfd; } html.calm[data-theme=dark] .voice-fab, html.calm[data-theme=dark] .voice-cap { background: #2a2c35; }

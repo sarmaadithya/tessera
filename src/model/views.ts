@@ -39,7 +39,7 @@ export function renameView(s: Sheet, name: string): Partial<Sheet> {
 
 /** Settings that belong to one particular table (titles, text, ranges, order) and are not copied with the formatting. */
 const OWN: (keyof GraphSpec)[] = ['title', 'xTitle', 'yTitle', 'y2Title', 'notes', 'seriesOrder', 'xRows', 'gapsAfter', 'pointOverrides', 'yMin', 'yMax', 'yTick', 'xMin', 'xMax', 'xTick',
-  'beforeJournal', 'sigShift', 'legendItems', 'legendPos', 'rightSeries', 'y2Min', 'y2Max', 'mvX', 'mvY', 'yBreak'];
+  'beforeJournal', 'sigShift', 'sigSide', 'legendItems', 'legendPos', 'rightSeries', 'y2Min', 'y2Max', 'mvX', 'mvY', 'yBreak'];
 
 export function formatOf(g: GraphSpec): Partial<GraphSpec> {
   const out: Partial<GraphSpec> = { ...g };
@@ -68,7 +68,7 @@ export function pasteFormat(target: Sheet, f: Partial<GraphSpec>): GraphSpec {
 /** A note or the legend dragged on a graph. */
 export function moveOnGraph(g: GraphSpec, id: string, x: number, y: number): GraphSpec {
   if (id === '__legend') return { ...g, legendPos: { x, y } };
-  if (id.startsWith('__sig:')) return { ...g, sigShift: { ...(g.sigShift ?? {}), [id.slice(6)]: x } };
+  if (id.startsWith('__sig:')) return { ...g, sigShift: { ...(g.sigShift ?? {}), [id.slice(6)]: x }, ...(y || g.sigSide?.[id.slice(6)] ? { sigSide: { ...(g.sigSide ?? {}), [id.slice(6)]: y } } : {}) };
   if (id.startsWith('__legend:')) return { ...g, legendItems: { ...(g.legendItems ?? {}), [id.slice(9)]: { x, y } } };
   return { ...g, notes: (g.notes ?? []).map((n) => (n.id === id ? { ...n, x, y } : n)) };
 }

@@ -22,7 +22,7 @@ On Windows and Linux, use **Ctrl** where this guide says **⌘**, **Shift** for 
 12. [The R code behind everything](#12-the-r-code-behind-everything)
 13. [The R console](#13-the-r-console)
 14. [Connecting an AI agent](#14-connecting-an-ai-agent-optional)
-15. [Typing what you want](#15-typing-what-you-want)
+15. [Typing or saying what you want](#15-typing-or-saying-what-you-want)
 16. [Keyboard shortcuts](#16-keyboard-shortcuts)
 17. [Updates, appearance and privacy](#17-updates-appearance-and-privacy)
 18. [When something doesn't work](#18-when-something-doesnt-work)
@@ -56,6 +56,8 @@ You can also take the **Quick Tour** (in the **Help** menu; on Windows, click **
 **Layout.** The buttons at the top right (⌘1 to ⌘4) show the table beside the graph, only the table, only the graph and results, or the graph below the table. Until you choose one, Tessera puts the table beside the graph in a wide window, and above it in a narrow one. Drag the dividers between the parts to change their size, and double-click a divider for the usual size.
 
 **Menus.** On a Mac, the menus are at the top of the screen. On Windows, click **☰** at the top left or press **Alt**. On Linux, they are at the top of the window.
+
+**Zoom.** Spread or pinch with two fingers on the graph or on a figure page, or hold ⌘ (Ctrl on Windows and Linux) and turn the scroll wheel. **Fit** shows the whole graph again. This only changes what you see, never the size of the exported graph.
 
 **Notes** (⇧⌘N) keeps a lab-notebook text with each experiment.
 
@@ -513,6 +515,7 @@ Stars on the graph come from the analyses, so they change when your data changes
 - **Show ns** also marks comparisons that are not significant.
 - **Letters instead of brackets.** Groups that share a letter do not differ. This keeps graphs with many groups readable.
 - **Bracket style.** Click a bracket to set the length of its tips, line thickness, spacing and label size. Drag a bracket up or down to move it.
+- **A symbol above one group** (such as # after a one-sample test) can also be dragged left and right, within its column. Near the middle it snaps into place.
 - **Add the key to the graph** places a text that says what each symbol means.
 
 ## 9. Changing and checking your data
@@ -734,7 +737,7 @@ tessera_new(sim, "Simulated", type = "column")
 
 ## 14. Connecting an AI agent (optional)
 
-Tessera has no AI in it. If you already use an AI assistant on your computer, you can let it work in Tessera: it can read your experiments and results, enter data, choose analyses, change graphs, run R and save figures, while you watch. It is off until you switch it on.
+If you already use an AI assistant on your computer, you can let it work in Tessera: it can read your experiments and results, enter data, choose analyses, change graphs, run R and save figures, while you watch. It is off until you switch it on.
 
 > **Your data.** Whatever the agent reads, including your data, goes to the company that runs the agent. Don't connect one if your data may not leave your computer, for example patient data.
 
@@ -779,7 +782,9 @@ Agents make mistakes. Check the test it chose, the data it used and what it says
 
 See [PRIVACY.md](../PRIVACY.md).
 
-## 15. Typing what you want
+## 15. Typing or saying what you want
+
+### 15.1 Typing
 
 Press ⌘K, or click **Tell Tessera what to do…**, and type. Tessera lists what it understood, and you click to apply it. You can combine several things with commas.
 
@@ -790,10 +795,34 @@ Press ⌘K, or click **Tell Tessera what to do…**, and type. Tessera lists wha
 | axes | `log scale`, `y axis 0 to 100`, `ticks every 20`, `labels at 45` |
 | colours | `KO red`, `black points`, `palette viridis` |
 | style and size | `journal style`, `bigger text`, `8 x 6 cm`, `no legend` |
-| titles | `y label Freezing (%)`, `title Social memory` |
+| titles | `y label Freezing (%)`, `title Grip strength` |
 | statistics | `two-way RM ANOVA`, `one sample t test vs 0.5`, `show p values` |
 
-This works with fixed rules on your computer, without AI and without internet.
+This works with fixed rules on your computer, without internet.
+
+### 15.2 Saying it (trial)
+
+Click **Speak** beside **Tell Tessera what to do…**, or press ⌥Space (Ctrl+Space on Windows and Linux), and say in English what you want. A capsule at the bottom shows what Tessera heard and what it did, with an **Undo** button. The first time, your computer asks whether Tessera may use the microphone.
+
+![Tessera listening](images/voice.png)
+
+| You want | Say, for example |
+|---|---|
+| a graph | “make it a box plot”, “bars with SEM and hide the points” |
+| colours and shapes | “make the first bar white, the second yellow and the third violet”, “turn the points of the control group blue” |
+| statistics | “compare all groups with a one-way ANOVA and Tukey” |
+| data | “set row 3 of vehicle to 5.2”, “leave out row 4 of control” |
+| the window | “dark mode”, “zoom in”, “open the format panel”, “press Export” |
+| to go back | “undo”, or “no, I meant the second bar” |
+
+- **Several things in one sentence** are done together, and one **Undo** takes all of them back.
+- **Any button** on the screen can be pressed by saying its name.
+- If Tessera isn't sure, it asks **Did you mean one of these?** Click one, or say “the first one”. A plain “t test” always asks which one you mean.
+- **To stop**, say “stop”, press Esc, or click the red button. After a minute without a word it stops by itself.
+
+**This is a trial.** It is new, it understands English only, and it sometimes gets a sentence wrong, so look at what it did. A quiet room and a microphone close to you help: while it listens, it also hears other people and may take their words for a request. To hide the button, use **⋯**, **Voice control**.
+
+Your voice stays on your computer. A small speech model inside Tessera turns it into words, without internet, and neither the sound nor the words are saved.
 
 ## 16. Keyboard shortcuts
 
@@ -807,6 +836,8 @@ This works with fixed rules on your computer, without AI and without internet.
 | ⌘V, ⇧⌘V | paste, paste transposed |
 | ⌘E | exclude or include the selected values |
 | ⌘K | type what you want |
+| ⌥Space (Ctrl+Space on Windows and Linux) | speak: say what you want, press again to stop |
+| ⌘ and the scroll wheel, or two fingers | zoom the graph or the figure |
 | ⇧⌘C | copy the graph as a picture |
 | ⌘1, ⌘2, ⌘3, ⌘4 | table and graph, table only, graph and results only, graph below the table |
 | ⇧⌘R | R console |
@@ -823,11 +854,11 @@ After an update, **What’s new** opens once. To read it again, choose **Help**,
 
 **Text size.** Use **View**, **Larger Text and Buttons** (⌘ and + on a Mac, Ctrl and + on Windows and Linux) to make the whole window larger, and **Usual Size** to go back. The size of your graphs in exports stays the same.
 
-**When Tessera feels slow.** Choose **⋯**, **Appearance**, **Fewer effects (faster)**. Panels become solid instead of blurred glass, which helps on computers without a graphics card and over a remote connection. Tessera does this by itself when it finds no graphics card. Your graphs and exports stay the same.
+**When Tessera feels slow.** Choose **⋯**, **Appearance** and untick **Visual effects**. That switches off the glass, the light under the cursor and all movement. When Tessera notices that it draws slowly on your computer, it asks whether you want this. On Windows and Linux they are off at first, and you can tick the same box to switch them on. Your graphs and exports stay the same.
 
 ![Dark mode](images/dark-mode.png)
 
-**Privacy.** We collect nothing, and everything Tessera does happens on your computer. It has no built-in AI, no accounts and no tracking. If you connect an AI agent, what that agent reads goes to the company that runs it (see [section 14](#14-connecting-an-ai-agent-optional)). The only network request is the check for updates, which you can switch off. See [PRIVACY.md](../PRIVACY.md).
+**Privacy.** We collect nothing, and everything Tessera does happens on your computer. It has no accounts and no tracking. If you connect an AI agent, what that agent reads goes to the company that runs it (see [section 14](#14-connecting-an-ai-agent-optional)). The only network request is the check for updates, which you can switch off. See [PRIVACY.md](../PRIVACY.md).
 
 ## 18. When something doesn't work
 
@@ -842,6 +873,8 @@ After an update, **What’s new** opens once. To read it again, choose **Help**,
 | **The exported R script can't find the data** | Keep the CSV file beside the script and set the working directory to that folder. |
 | **The agent can't reach Tessera** | Keep Tessera open, check that the box in **Connect an AI agent…** is ticked, and restart the agent completely. If you made a new key, set the agent up again. |
 | **The console is stuck** | Click **Stop**, or **Restart R**. Your experiments are not affected. |
+| **Tessera doesn't hear me** | Allow the microphone for Tessera in the settings of your computer, under **Privacy**, **Microphone**. Check that the right microphone is chosen in the sound settings. |
+| **Tessera feels slow or the movement stutters** | Untick **Visual effects** in **⋯**, **Appearance**. |
 | **Windows warns when installing** | Choose **More info**, then **Run anyway**. |
 | **The AppImage doesn't open (Linux)** | Allow it to run first: right-click the file, **Properties**, **Permissions**, or `chmod +x` in a terminal. On Ubuntu and Debian the .deb package is easier. |
 | **An update asks for my password (Linux)** | The .deb package is installed for the whole computer, so the system asks before replacing it. The AppImage does not ask. |

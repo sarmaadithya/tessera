@@ -153,7 +153,7 @@ export interface GraphSpec {
   boldTitles: boolean;
   axisStyle: 'offset' | 'standard';
   xLabelAngle: 0 | 45 | 90;
-  /** extra rows of labels under the X axis, e.g. { label: 'Drug', values: { WT: '−', KOd: '+' } } (keyed by column name) */
+  /** extra rows of labels under the X axis, e.g. { label: 'Drug', values: { Vehicle: '−', Treated: '+' } } (keyed by column name) */
   xRows?: { label: string; values: Record<string, string> }[];
   /** column graphs: a wider gap after these positions (0-based, left to right), to group columns in pairs */
   gapsAfter?: number[];
@@ -255,6 +255,8 @@ export interface GraphSpec {
   };
   /** brackets and symbols the user dragged up or down: key → shift as a fraction of the plot height (up is positive) */
   sigShift?: Record<string, number>;
+  /** symbols above one column (one-sample tests) that were dragged sideways: key → place between the left (−1) and the right edge (1) of the column */
+  sigSide?: Record<string, number>;
   /** join the means of neighbouring columns (column graphs) or of the same data set across rows (grouped graphs) */
   connectMeans?: boolean;
   /** the user ticked or unticked Connect means themselves */

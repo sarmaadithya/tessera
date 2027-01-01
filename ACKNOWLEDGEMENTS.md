@@ -176,6 +176,15 @@ Libraries the app uses, with everything they depend on (49):
 
 Development tools, not part of the installed app: @types/d3-scale, @types/react, @types/react-dom, @vitejs/plugin-react, concurrently, cross-env, electron, electron-builder, jsdom, typescript, vite, vitest, wait-on.
 
+## Voice control (trial)
+
+What listens when you click **Speak**. All of it runs on your computer. The full licence texts are in the app, in `voice/licences`.
+
+- **Moonshine**: speech recognition model for English (base), Copyright (c) 2025 Useful Sensors, Inc. (dba Moonshine AI), MIT. https://github.com/moonshine-ai/moonshine
+- **sherpa-onnx 2.0.4**: runs the model, by the k2-fsa / Next-gen Kaldi project, Apache-2.0. Its library also contains espeak-ng (GPL-3.0-or-later) and other parts Tessera does not use. https://github.com/k2-fsa/sherpa-onnx
+- **ONNX Runtime**: Copyright (c) Microsoft Corporation, MIT. https://github.com/microsoft/onnxruntime
+- **Silero VAD**: finds where someone is speaking, Copyright (c) 2020-present Silero Team, MIT. https://github.com/snakers4/silero-vad
+
 ## Colour palettes
 
 - **Blues, Reds, Greens, Purples, Pastel**: This product includes color specifications and designs developed by Cynthia Brewer (http://colorbrewer.org/). _(attribution required by the ColorBrewer licence)_ https://colorbrewer2.org

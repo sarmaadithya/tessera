@@ -3,10 +3,14 @@ const { _electron } = require('playwright-core'); const fs = require('fs'), path
 // TESSERA_EXE: an installed or packed Tessera; otherwise this checkout (after npx vite build) with Electron from node_modules
 const os = require('os'), ROOT = path.resolve(__dirname, '..', '..'), EXE = process.env.TESSERA_EXE;
 const TMP = exports.TMP = path.join(process.env.TESSERA_TEST_OUT || path.join(os.tmpdir(), 'tessera-e2e')).replace(/\\/g, '/') + '/'; fs.mkdirSync(TMP, { recursive: true });
+// a test never listens to the room: a file with nothing in it stands in for the microphone
+const silence = () => { const f = require('path').join(require('os').tmpdir(), 'tessera-silence.wav'), n = 32000, b = Buffer.alloc(44 + n); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n, 40); require('fs').writeFileSync(f, b); return f; };
 exports.launch = async ({ file, w = 1440, h = 900, real = false, args = [], home: keep } = {}) => {
   const home = keep ?? fs.mkdtempSync(path.join(os.tmpdir(), 'tessera-home-')); if (!keep) fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify({ checkUpdates: false }));
-  const app = await _electron.launch({ executablePath: EXE || require('electron'), args: [...(process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu'] : []), '--user-data-dir=' + home, ...args, ...(EXE ? [] : [ROOT]), ...(file ? [file] : [])], env: { ...process.env, ...(process.platform === 'linux' ? { HOME: home } : {}), ELECTRON_DISABLE_SECURITY_WARNINGS: '1' } });
+  const app = await _electron.launch({ executablePath: EXE || require('electron'), args: [...(process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu'] : []), '--user-data-dir=' + home, ...(args.some((a) => a.includes('fake-audio')) ? [] : ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + silence()]), ...args, ...(EXE ? [] : [ROOT]), ...(file ? [file] : [])], env: { ...process.env, ...(process.platform === 'linux' ? { HOME: home } : {}), ELECTRON_DISABLE_SECURITY_WARNINGS: '1' } });
   const page = await app.firstWindow(); const errs = [];
+  // right after the start the main process can be too busy to answer: ask again
+  const ask = app.evaluate.bind(app); app.evaluate = async (...a) => { for (let k = 0; ; k++) { try { return await ask(...a); } catch (e) { if (k > 4 || !/garbage collected/.test(String(e))) throw e; await new Promise((r) => setTimeout(r, 500)); } } };
   page.on('pageerror', (e) => errs.push('PAGEERROR ' + (e.stack || e).toString().slice(0, 400)));
   page.on('console', (m) => { if (m.type() === 'error' || /Warning:/.test(m.text())) errs.push('CONSOLE ' + m.text().slice(0, 300)); });
   await app.evaluate(({ dialog, BrowserWindow }, s) => { BrowserWindow.getAllWindows()[0].setSize(s.w, s.h); if (s.real) return;
@@ -15,6 +19,9 @@ exports.launch = async ({ file, w = 1440, h = 900, real = false, args = [], home
     dialog.showOpenDialog = async () => { globalThis.dlg.push(['open', globalThis.openFrom]); return globalThis.openFrom ? { canceled: false, filePaths: [globalThis.openFrom] } : { canceled: true, filePaths: [] }; };
     dialog.showMessageBox = async (...a) => { globalThis.dlg.push(['msg', a[a.length - 1].message]); return { response: globalThis.msgAnswer ?? 0 }; }; dialog.showMessageBoxSync = (...a) => { globalThis.dlg.push(['msgs', a[a.length - 1].message]); return globalThis.msgAnswer ?? 2; };
   }, { w, h, real });
+  // what shrinks away after closing is only a picture (data-ghost, src/Look.tsx): the tests look at what is really there
+  const noGhosts = () => { const go = () => { const sweep = () => document.querySelectorAll('[data-ghost]').forEach((x) => x.remove()); new MutationObserver(sweep).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-ghost'] }); }; if (document.documentElement) go(); else document.addEventListener('DOMContentLoaded', go); };
+  await page.addInitScript(noGhosts); await page.evaluate(noGhosts).catch(() => {});
   await page.addInitScript(() => { window.__tesseraTest = {};
     // Tessera's own questions are answered by the tests: window.__ask is 'go', 'cancel' or 'leave' (someone else answers)
     window.__ask ??= 'go'; const see = () => { const m = document.querySelector('.modal.ask'); if (!m || m.dataset.seen) return; m.dataset.seen = '1'; if (window.__ask === 'leave') return; window.__said?.(m.innerText); const b = [...m.querySelectorAll('button')].find((x) => (window.__ask === 'cancel' ? /^Cancel$/ : /^(Delete|Continue without saving)$/).test(x.textContent)); setTimeout(() => b?.click(), 30); };

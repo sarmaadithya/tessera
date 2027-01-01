@@ -65,12 +65,20 @@ npm run dist:linux       # release/Tessera-<version>-linux-x64.AppImage and .deb
 
 Runs on Linux, and needs `curl` and `squashfs-tools`. The app starts through `scripts/linux-start.sh`, which switches Chromium's sandbox off only where the system doesn't allow an AppImage to use it (Ubuntu 24.04, for example). The .deb sets the sandbox up when it is installed. The packages pass automatic tests on several distributions, but haven't been tested on a real Linux desktop yet.
 
+## Voice control
+
+```bash
+bash scripts/get-voice.sh mac     # or win, or linux: fills build/voice-<system>
+```
+
+Voice control needs a speech model and a small program that runs it (about 170 MB together). The script downloads them from npm and from the sherpa-onnx releases and checks every file against a known checksum. Run it once for each system before building its installer. Without them Tessera works as usual, only without the **Speak** button. To try voice in a development checkout, set `TESSERA_VOICE` to the folder. With `TESSERA_VOICE_TEST=1`, the tests in `tests/e2e/voice*.cjs` use a sound file instead of the microphone.
+
 ## Releasing
 
 1. Update `version` in `package.json` and add the changes to `CHANGELOG.md`.
 2. Regenerate the acknowledgements after bundling R: `npm run acknowledgements` (updates `ACKNOWLEDGEMENTS.md` and the list shown in the app).
 3. Run `npm test`.
-4. Build: `npm run dist:mac:signed` (on a Mac), `npm run dist:win` (on a Mac or Linux) and `npm run dist:linux` (on Linux). Each needs its bundled R in `build/` first (`bundle-r`, `bundle-r-win`, `bundle-r-linux`).
+4. Build: `npm run dist:mac:signed` (on a Mac), `npm run dist:win` (on a Mac or Linux) and `npm run dist:linux` (on Linux). Each needs its bundled R (`bundle-r`, `bundle-r-win`, `bundle-r-linux`) and its voice parts (`scripts/get-voice.sh`) in `build/` first.
 5. Create a GitHub release tagged `v<version>` and attach, from `release/`: the `.dmg`, the Mac `.zip`, the `.exe`, the `.AppImage`, the `.deb`, the `.blockmap` files, and `latest-mac.yml`, `latest.yml` and `latest-linux.yml`. Installed copies read the `.yml` files to find updates, so publish the release only when all files are there.
 
 ## Project layout
@@ -84,6 +92,6 @@ src/        the interface (React + TypeScript)
   components/  panels, dialogs and views
 tests/      vitest tests and the R engine checks
 scripts/    bundling R, signing, checks
-build/      icons, licence text and entitlements used by electron-builder (build/R, build/R-win and build/R-linux are generated)
+build/      icons, licence text and entitlements used by electron-builder (build/R, build/R-win, build/R-linux and build/voice-* are generated)
 docs/       this documentation
 ```

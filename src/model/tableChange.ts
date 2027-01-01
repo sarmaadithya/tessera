@@ -28,7 +28,7 @@ const renameKey = <T,>(o: Record<string, T> | undefined, from: string, to: strin
 
 function changeGraph(g: GraphSpec, d: TableData, set: Map1, row: Map1, structural: boolean): GraphSpec {
   if (!structural) return g;
-  const out: GraphSpec = { ...g, pointOverrides: mapKeys(g.pointOverrides, set, row), barOverrides: mapKeys(g.barOverrides, set, d.kind === 'grouped' ? row : same), sigShift: undefined };
+  const out: GraphSpec = { ...g, pointOverrides: mapKeys(g.pointOverrides, set, row), barOverrides: mapKeys(g.barOverrides, set, d.kind === 'grouped' ? row : same), sigShift: undefined, sigSide: undefined };
   if (d.kind === 'multivar') { out.mvX = set(g.mvX) ?? 0; out.mvY = set(g.mvY) ?? 1; if (g.mvSize !== undefined) out.mvSize = set(g.mvSize) ?? undefined; }
   if (g.gapsAfter) out.gapsAfter = g.gapsAfter.map(set).filter((x): x is number => x !== null);
   return out;
@@ -53,7 +53,8 @@ export function renameGraph(g: GraphSpec, from: string, to: string): GraphSpec {
   return {
     ...g, colorOverrides: renameKey(g.colorOverrides, from, to) ?? {}, seriesStyle: renameKey(g.seriesStyle, from, to) ?? {}, seriesOrder: names(g.seriesOrder) ?? null,
     rightSeries: names(g.rightSeries) ?? undefined, legendItems: renameKey(g.legendItems, from, to), xRows: g.xRows?.map((r) => ({ ...r, values: renameKey(r.values, from, to)! })),
-    sigShift: g.sigShift && Object.fromEntries(Object.entries(g.sigShift).map(([k, v]) => [k.split(from).join(to), v]))
+    sigShift: g.sigShift && Object.fromEntries(Object.entries(g.sigShift).map(([k, v]) => [k.split(from).join(to), v])),
+    sigSide: g.sigSide && Object.fromEntries(Object.entries(g.sigSide).map(([k, v]) => [k.split(from).join(to), v]))
   };
 }
 function renameAnalysis(a: AnalysisRequest, from: string, to: string): AnalysisRequest {

@@ -36,6 +36,9 @@ jobs:
           Get-ChildItem "$([Environment]::GetFolderPath('Desktop'))\*.lnk", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\*.lnk" -ErrorAction SilentlyContinue | Select-Object FullName
       - run: npm run build
       - run: node scripts/fix-installer.cjs
+      - name: What voice control needs
+        shell: bash
+        run: bash scripts/get-voice.sh win
       - run: npx electron-builder --win nsis --x64 --publish never
       - shell: pwsh
         run: tar -czf app.tgz -C release win-unpacked; tar -czf old.tgz -C "$env:RUNNER_TEMP" old; Copy-Item release\Tessera-Setup-*.exe setup.exe; Copy-Item old.exe released.exe
@@ -66,7 +69,8 @@ jobs:
           - { name: last, run: "last" }
           - { name: choose, run: "choose-test" }
           - { name: many, run: "export-many" }
-          - { name: commands, run: "commands" }
+          - { name: commands, run: "commands;effects;zoom" }
+          - { name: voice, voice: "1", run: "voice;voice-screen" }
           - { name: real, run: "win-real" }
           - { name: speed, run: "speed" }
           - { name: window, run: "win-window" }
@@ -98,8 +102,20 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           mkdir C:\t; tar -xzf app.tgz -C C:\t; tar -xzf old.tgz -C C:\t
           npm i --no-save --ignore-scripts --prefix tests/e2e playwright-core@1.66.1 https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
+      - name: A voice for the pretended microphone
+        if: matrix.job.voice
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Rate = -1
+          $f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
+          $s.SetOutputToWaveFile('C:\t\say.wav', $f); $b = New-Object System.Speech.Synthesis.PromptBuilder; $b.AppendBreak([TimeSpan]::FromSeconds(4))
+          foreach ($x in 'Make it a box plot and compare all groups with a one way ANOVA.', 'Show a violin plot.', 'Run a paired t test.', 'Undo.', 'Bar graph with standard error.', 'Check if the data are normal.') { $b.AppendText($x); $b.AppendBreak([TimeSpan]::FromSeconds(6)) }
+          $s.Speak($b); $s.Dispose(); Get-Item C:\t\say.wav
       - run: node tests/e2e/run.cjs
         env:
+          TESSERA_VOICE_TEST: ${{ matrix.job.voice }}
+          TESSERA_SAY: C:\t\say.wav
           JOBS: ${{ matrix.job.run }}
           OLD: ${{ matrix.job.old }}
           TESSERA_EXE: ${{ matrix.job.old && 'C:\t\old\Tessera.exe' || 'C:\t\win-unpacked\Tessera.exe' }}

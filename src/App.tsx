@@ -35,6 +35,8 @@ import { testTitle } from './components/ResultsView';
 import { shareHTML } from './model/share';
 import { tableFromLinked } from './components/ImportDialog';
 import { parseIntents } from './model/intent';
+import VoiceBar from './voice/VoiceBar';
+import { Ground, openInto, useGlassCursor, useSpringCards } from './Look';
 import { templates } from './model/templates';
 import { allPalettes } from './palettes';
 import { exportPDF, exportPNG, exportSheetTIFF, exportSVG } from './export';
@@ -60,7 +62,7 @@ import { partsResult } from './components/ResultsMore';
 import { fileProblem, openProject, saveProject } from './export';
 import { clearCopy, takeOver, writeCopy } from './recovery';
 import type { FigureLayout } from './model/layout';
-import { newItem, newLayout } from './model/layout';
+import { autoLetterOf, newItem, newLayout } from './model/layout';
 import { CodeModeContext, useCodeModeState } from './components/CodeBox';
 
 const GUIDE_URL = 'https://github.com/sarmaadithya/tessera/blob/main/docs/USER_GUIDE.md';
@@ -120,10 +122,16 @@ export default function App() {
   const setPaneExact = (p: 'split' | 'stack') => { try { localStorage.setItem('tessera.pane', p); localStorage.setItem('tessera.paneChosen', '1'); } catch { /* ignore */ } setPaneRaw(p); };
   const [cardOpen, setCardOpen] = useState<string | null>(null);
   const [sidebar, setSidebar] = useState(true);
+  useGlassCursor();
+  const sideList = useRef<HTMLDivElement>(null); useSpringCards(sideList, project.sheets.map((x) => x.id).join());
+  const [voiceHere, setVoiceHere] = useState(false), [voiceOn, setVoiceOnState] = useState(() => { try { return localStorage.getItem('tessera.voice') !== '0'; } catch { return true; } });
+  useEffect(() => { void (window as any).tessera?.voiceHere?.().then((x: boolean) => setVoiceHere(!!x)); }, []);
+  const setVoiceOn = (v: boolean) => { setVoiceOnState(v); try { localStorage.setItem('tessera.voice', v ? '1' : '0'); } catch { /* this time only */ } };
+  const [voiceSpot, setVoiceSpot] = useState<HTMLElement | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [more, setMore] = useState(false);
   useMenuClose(more, () => setMore(false));
-  const [lessEffects, setLessEffects] = useEffects();
+  const effects = useEffects(), lessEffects = effects.less; const setLessEffects = (v: boolean) => { effects.set(v); notify(v ? 'All visual effects are off. Switch them on again under ⋯, Appearance.' : 'Visual effects are on'); };
   /** a project has been on screen, so Home offers the way back to it */
   const [opened, setOpened] = useState(false);
   useEffect(() => { if (screen === 'project') setOpened(true); }, [screen]);
@@ -228,7 +236,7 @@ export default function App() {
   const updateLayout = (l: FigureLayout, history = true) => commit((p) => ({ ...p, layouts: (p.layouts ?? []).map((x) => (x.id === l.id ? l : x)) }), history);
 
   // ---- a copy of unsaved work (recovery.ts), written at most every 15 s; what was left unsaved is offered on the Home screen
-  const projectText = (p: Project) => JSON.stringify({ time: new Date().toLocaleString(), name: fileName, project: serializeProject({ ...p, palettes: usedPalettes(p) }) });
+  const projectText = (p: Project) => JSON.stringify({ time: new Date().toISOString(), name: fileName, project: serializeProject({ ...p, palettes: usedPalettes(p) }) });
   const copyReady = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     copyReady.current = takeOver().then((raw) => {
@@ -258,7 +266,7 @@ export default function App() {
     if (a === null) return false;
     if (a === 'save') return doSave();
     const p = latest.current, text = projectText(p);
-    setRecovery({ time: new Date().toLocaleString(), project: p });
+    setRecovery({ time: new Date().toISOString(), project: p });
     copyReady.current = copyReady.current.then(() => writeCopy('previous', text)).catch(() => {});
     return true;
   };
@@ -358,7 +366,7 @@ export default function App() {
     const s = newSheet(name, data, sheet.graph.yTitle);
     // the same look, without what belongs to the old numbers: axis ranges, dragged brackets, single points and bars, own R picture
     if (data.kind === sheet.data.kind) s.graph = { ...sheet.graph, yMin: null, yMax: null, yTick: null, yBreak: null, xMin: null, xMax: null, xTick: null, y2Min: null, y2Max: null, histBin: null, histStart: null,
-      rPlot: undefined, pointOverrides: undefined, barOverrides: undefined, sigShift: undefined, notes: undefined, gapsAfter: undefined };
+      rPlot: undefined, pointOverrides: undefined, barOverrides: undefined, sigShift: undefined, sigSide: undefined, notes: undefined, gapsAfter: undefined };
     commit((p) => ({ ...p, sheets: [...p.sheets, s] }));
     go(s.id, 'data');
     notify(`Created “${name}”`);
@@ -498,14 +506,19 @@ export default function App() {
       { label: 'New figure', onClick: () => { const l = newLayout(`Figure ${layouts.length + 1}`); const it = newItem('graph', 6, 6, { sheetId: sheet.id, w: 80 }); const next = { ...l, items: [it] }; commit((p) => ({ ...p, layouts: [...(p.layouts ?? []), next] })); setLayoutId(next.id); setView('layout'); setScreen('project'); notify(`Added “${sheet.name}” to ${next.name}`); } }
     ]);
   };
-  const startTemplate = async (s: Sheet, fresh: boolean) => {
+  const startTemplate = async (s: Sheet, fresh: boolean, from: Element | null = null) => {
     if (fresh) {
       if (!await mayLeave('Start a new project')) return;
       past.current = []; future.current = []; lastRun.current = {};
-      setProject({ format: 'tessera', version: 1, sheets: [s], layouts: [] }); setFilePath(null); setFileName('Untitled.tessera'); setDirty(false);
-    } else commit((p) => withSheets(p, [s]));
-    setCurrentId(s.id); setLayoutId(null); setScreen('project'); setPane('split'); setCardOpen(null); setTplOpen(false);
+    }
+    // the card grows into its experiment
+    openInto(from, () => {
+      if (fresh) { setProject({ format: 'tessera', version: 1, sheets: [s], layouts: [] }); setFilePath(null); setFileName('Untitled.tessera'); setDirty(false); }
+      else commit((p) => withSheets(p, [s]));
+      setCurrentId(s.id); setLayoutId(null); setScreen('project'); setPane('split'); setCardOpen(null); setTplOpen(false);
+    });
   };
+  const goHome = () => openInto(null, () => setScreen('home'), true);
   const openRecent = async (path: string) => {
     try {
       const f = await desktop()?.recentOpen?.(path);
@@ -609,13 +622,14 @@ export default function App() {
     switch (a) {
       case 'new': setTplOpen(true); break;
       case 'simulate': setSimOpen(true); break;
-      case 'home': setScreen('home'); break;
+      case 'home': goHome(); break;
       case 'command': setCmdOpen(true); break;
       case 'sidebar': setSidebar((v) => !v); break;
       case 'view-split': setPaneExact('split'); setLayoutId(null); break;
       case 'view-stack': setPaneExact('stack'); setLayoutId(null); break;
       case 'paste-transposed': pasteAt(null, true).then((ok) => { if (!ok) { if (inField) document.execCommand('paste'); else notify('Click the cell where the pasted block should start, then choose Paste Transposed (⇧⌘V)'); } }); break;
       case 'tour': setTourOn(true); break;
+      case 'effects': setLessEffects(!lessEffects); break;
       case 'video': setVideoOpen('intro'); break;
       case 'video-r': setVideoOpen('r'); break;
       case 'open': doOpen(); break;
@@ -732,7 +746,7 @@ export default function App() {
     f.then((r) => r && notify(`${fmt.toUpperCase()} saved`)).catch((e) => notify(`Export failed: ${fileProblem(e)}.`));
   };
   const commands: Command[] = [
-    { id: 'home', group: 'Go to', title: 'Home', keywords: 'start recent templates', run: () => setScreen('home') },
+    { id: 'home', group: 'Go to', title: 'Home', keywords: 'start recent templates', run: goHome },
     ...project.sheets.map((s) => ({ id: `go-${s.id}`, group: 'Go to', title: s.name, hint: 'experiment', keywords: 'open experiment table', run: () => go(s.id, 'graph') })),
     ...layouts.map((l) => ({ id: `fig-${l.id}`, group: 'Go to', title: l.name, hint: 'figure', keywords: 'figure layout', run: () => { setLayoutId(l.id); setView('layout'); setScreen('project'); } })),
     { id: 'to-analysis', group: 'Analyze', title: 'Show the analysis', keywords: 'results scroll down statistics analyze', run: () => { if (pane === 'data') setPane('split'); setTimeout(showAnalysis, 60); } },
@@ -746,7 +760,7 @@ export default function App() {
     { id: 'outliers', group: 'Analyze', title: 'Identify outliers…', keywords: 'remove find grubbs rout exclude', run: () => setProcess('outliers') },
     { id: 'power', group: 'Analyze', title: 'Power and sample size…', keywords: 'how many animals n sample size power calculation', run: () => setTool('power') },
     { id: 'adjust', group: 'Analyze', title: 'Correct P values across analyses…', keywords: 'holm bonferroni benjamini fdr multiple family', run: () => setTool('adjust') },
-    { id: 'effects', group: 'View', title: lessEffects ? 'Show all visual effects' : 'Fewer visual effects (faster)', keywords: 'blur glass slow speed fast remote performance graphics animation', run: () => setLessEffects(!lessEffects) },
+    { id: 'effects-off', group: 'View', title: 'Switch off all visual effects (faster)', keywords: 'blur glass slow speed fast remote performance graphics animation fewer', run: () => setLessEffects(true) }, { id: 'effects-on', group: 'View', title: 'Switch on visual effects', keywords: 'blur glass animation show all', run: () => setLessEffects(false) },
     { id: 'whats-new', group: 'Help', title: 'What’s new in Tessera', keywords: 'release notes changes changelog version update history', run: () => setNews({ from: null, all: true }) },
     { id: 'acknowledgements', group: 'Help', title: 'Acknowledgements', keywords: 'credits licences open source packages thanks about', run: () => setAckOpen(true) },
     { id: 'methods', group: 'Analyze', title: 'Write the methods paragraph', keywords: 'statistics section manuscript text', run: () => setTool('methods') },
@@ -789,7 +803,7 @@ export default function App() {
     { id: 'undo', group: 'Edit', title: 'Undo', run: undo }, { id: 'redo', group: 'Edit', title: 'Redo', run: redo }
   ];
   const dynamic = (q: string): Command[] => {
-    const its = parseIntents(q, sheet);
+    const its = parseIntents(q, sheet, project.sheets.map((x) => x.name));
     const graphs = its.filter((it): it is Extract<typeof it, { kind: 'graph' }> => it.kind === 'graph');
     // several graph changes in one request ("hide the points, triangles, mean and SD"): one choice does them all
     const all: Command[] = graphs.length > 1 ? [{ id: 'ig-all', group: `Do this on “${sheet.name}”`, title: `Do all of these: ${graphs.map((g) => g.label.toLowerCase()).join(', ')}`, hint: 'graph', run: () => applyGraph(Object.assign({}, ...graphs.map((g) => g.patch)), `${graphs.length} changes made`) }] : [];
@@ -798,7 +812,9 @@ export default function App() {
   const dynamicOne = (its: ReturnType<typeof parseIntents>): Command[] => its.flatMap((it, i) => it.kind === 'analysis'
     ? [{ id: `ia-${i}`, group: `Do this on “${sheet.name}”`, title: `Add: ${it.label}`, hint: 'new analysis', run: () => { addSlot(it.analysis, true); notify(`Added ${it.label}`); } },
        ...(sheet.analysis ? [{ id: `ir-${i}`, group: `Do this on “${sheet.name}”`, title: `Use instead of ${sheet.result?.test_label ?? 'the main analysis'}: ${it.label}`, run: () => { changeSlot(MAIN, it.analysis); notify(`Main analysis: ${it.label}`); } }] : [])]
-    : [{ id: `ig-${i}`, group: `Do this on “${sheet.name}”`, title: it.label, hint: 'graph', run: () => applyGraph(it.patch, it.label) }]);
+    : it.kind === 'graph' ? [{ id: `ig-${i}`, group: `Do this on “${sheet.name}”`, title: it.label, hint: 'graph', run: () => applyGraph(it.patch, it.label) }]
+    : it.kind === 'sheet' ? [{ id: `is-${i}`, group: `Do this on “${sheet.name}”`, title: it.label, run: () => { updateSheet(sheet.id, it.change); notify(it.label); } }]
+    : it.kind === 'action' ? [{ id: `id-${i}`, group: `Do this on “${sheet.name}”`, title: it.label, run: () => { void applyActions([it.action]).then((n) => notify(n[0] ?? it.label)); } }] : []);
 
   // ---- R console and agents (model/control.ts): both end in the same actions, applied like any other edit
   const commandsRef = useRef<Command[]>([]); commandsRef.current = commands;
@@ -817,17 +833,20 @@ export default function App() {
   const addEntries = (list: Omit<ConsoleEntry, 'id'>[]) => setConEntries((es) => [...es, ...list.map((e) => ({ ...e, id: ++conSeq.current }))].slice(-600));
   const tick = () => new Promise((r) => setTimeout(r, 30));
 
+  const wordsDone = useRef<Promise<void>>(Promise.resolve()); // the last wish that takes a moment (new row, figure…)
+  const voiceTest = useRef(false); // a test was already asked for in this spoken sentence
   /** Graph change, analysis or command typed in words ("box plot, log scale"), as in the command bar. */
-  const doInWords = (s: Sheet, text: string): string => {
-    const its = parseIntents(text, s);
+  const doInWords = (s: Sheet, text: string, later = false): string => {
+    const its = parseIntents(text, s, projectRef.current.sheets.map((x) => x.name));
     const graphs = its.filter((it): it is Extract<typeof it, { kind: 'graph' }> => it.kind === 'graph');
-    const an = its.find((it): it is Extract<typeof it, { kind: 'analysis' }> => it.kind === 'analysis');
+    const tests = its.filter((it): it is Extract<typeof it, { kind: 'analysis' }> => it.kind === 'analysis'), an = later && s.analysis && voiceTest.current ? undefined : tests[0], more = tests.filter((x) => x !== an); voiceTest.current = (later && voiceTest.current) || tests.length > 0;
+    const no = its.find((i) => i.kind === 'sorry'); if (no && its.length === 1) throw new Error(no.label);
+    its.forEach((it) => { if (it.kind === 'sheet') updateSheet(s.id, it.change); else if (it.kind === 'action') wordsDone.current = applyActions([it.action]).then((n) => { if (n.length) notify(n[0].replace(/^Error: /, '')); }); });
     if (graphs.length) updateSheet(s.id, (cur) => ({ graph: { ...cur.graph, ...Object.assign({}, ...graphs.map((g) => g.patch)) } }));
-    if (an) {
-      if (s.analysis) updateSheet(s.id, { analysis: an.analysis });
-      else updateSheet(s.id, { analysis: an.analysis });
-    }
-    const done = [...graphs.map((g) => g.label), ...(an ? [an.label] : [])];
+    if (an) updateSheet(s.id, { analysis: an.analysis });
+    // "a one-way ANOVA and check normality": the others are added below the first
+    if (more.length) updateSheet(s.id, (cur) => ({ extra: [...(cur.extra ?? []), ...more.map((m) => newSlot(m.analysis))] }));
+    const done = its.map((i) => i.label);
     if (done.length) return `Done on “${s.name}”: ${done.join(', ')}`;
     // otherwise one of the fixed commands, by its name
     const q = text.toLowerCase().trim();
@@ -1105,11 +1124,12 @@ export default function App() {
 
   return (
     <CodeModeContext.Provider value={codeMode}>
-    <div className={`app${isMac ? ' mac' : isWin ? ' win' : ''}${sidebar ? '' : ' no-sidebar'}${codeMode.on ? ' code-mode' : ''}`}>
+    <div className={`app${isMac ? ' mac' : isWin ? ' win' : ''}${sidebar ? '' : ' no-sidebar'}${codeMode.on ? ' code-mode' : ''}`} style={{ ['--side-w' as string]: `${sideW}px` } as React.CSSProperties}>
+      <Ground sheet={screen === 'home' ? null : sheet} />
       {screen === 'home' ? (
         <>
           <div className="home-drag" />{menuButton}
-          <Home onAcknowledgements={() => setAckOpen(true)} onVideo={() => setVideoOpen('intro')} onTemplate={(s) => startTemplate(s, true)} onBlank={() => { freshNext.current = true; setNewOpen(true); }}
+          <Home onAcknowledgements={() => setAckOpen(true)} onVideo={() => setVideoOpen('intro')} onTemplate={(s, from) => startTemplate(s, true, from)} onBlank={() => { freshNext.current = true; setNewOpen(true); }}
             onImport={() => { freshNext.current = true; setImportOpen(true); }} onOpen={doOpen} onOpenRecent={openRecent} onDropFile={(f) => void openDropped(f, true)}
             onExample={async () => { if (!await mayLeave('Open the example project')) return; past.current = []; future.current = []; lastRun.current = {}; const p = blankProject(); setProject(p); setCurrentId(p.sheets[0].id); setFilePath(null); setFileName('Example.tessera'); setDirty(false); setScreen('project'); }}
             recovery={recovery} onRecover={async () => { const rec = recovery; if (rec && await mayLeave('Open the unsaved work')) { loadProject(rec.project, 'Recovered.tessera'); setDirty(true); if (!dirty) { setRecovery(null); copyReady.current = copyReady.current.then(() => clearCopy('previous')).catch(() => {}); } } }}
@@ -1120,13 +1140,14 @@ export default function App() {
           <header className="toolbar">
             {menuButton}
             <button className="tb-icon" onClick={() => setSidebar((v) => !v)} title="Show or hide the sidebar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="2" y="3" width="12" height="10" rx="2" /><path d="M6 3v10" /></svg></button>
-            <button className="tb-icon" onClick={() => setScreen('home')} title="Home (⇧⌘H)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"><path d="M2.5 7.5L8 3l5.5 4.5V13h-3.5V9.5h-4V13H2.5z" /></svg></button>
+            <button className="tb-icon" onClick={goHome} title="Home (⇧⌘H)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"><path d="M2.5 7.5L8 3l5.5 4.5V13h-3.5V9.5h-4V13H2.5z" /></svg></button>
             <div className="tb-title"><span className="logo">{logo}</span><div><div className="app-name">{fileName.replace(/\.tessera$/, '')}</div><div className="file">{dirty ? 'Edited' : !filePath && fileName === 'Untitled.tessera' ? 'Not saved yet' : 'Saved'}{anyRunning ? ', running R…' : ''}</div></div></div>
             <div className="tb-spacer" />
             <button className="cmd-launch" data-tour="command" onClick={() => setCmdOpen(true)}>
               <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" strokeLinecap="round" /></svg>
               <span>Tell Tessera what to do…</span><kbd>⌘K</kbd>
             </button>
+            <span className="voice-spot" ref={setVoiceSpot} />
             <div className="tb-spacer" />
             <div className="capsule">
               <button onClick={undo} disabled={!past.current.length} title="Undo (⌘Z)"><Icon name="undo" /></button>
@@ -1175,7 +1196,11 @@ export default function App() {
                   </>}
                   <div className="dm-sec">Appearance</div>
                   <div className="dm-row">{(['light', 'dark', 'auto'] as const).map((t) => <button key={t} className={theme === t ? 'on' : ''} onClick={() => { setTheme(t); setMore(false); }}>{t === 'auto' ? (isMac ? 'Match Mac' : 'Match system') : t === 'dark' ? 'Dark' : 'Light'}</button>)}</div>
-                  <label className="dm-check" title="Solid panels instead of blurred glass. Faster on computers without a graphics card and over a remote connection. Tessera switches this on by itself when it finds no graphics card."><input type="checkbox" checked={lessEffects} onChange={(e) => setLessEffects(e.target.checked)} /> Fewer effects (faster)</label>
+                  <label className="dm-check" title="The glass, the light under the cursor and all movement. They need a fast graphics card: switch them off when Tessera feels slow, for example over a remote connection. Your graphs stay the same."><input type="checkbox" checked={!lessEffects} onChange={(e) => setLessEffects(!e.target.checked)} /> Visual effects</label>
+                  {voiceHere && <>
+                    <div className="dm-sec">Voice control <em className="trial">Trial</em></div>
+                    <label className="dm-check" title="Shows the Speak button. The microphone is only on after you click it. A small speech model on this computer writes down what you say; nothing is saved or sent."><input type="checkbox" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} /> Show the Speak button</label>
+                  </>}
                 </div>
               )}
             </div>
@@ -1192,7 +1217,7 @@ export default function App() {
             {sidebar && (
               <nav className="sidebar" data-tour="experiments" style={{ width: sideW }} tabIndex={-1}
                 onKeyDown={(e) => { if (document.querySelector('.modal-bg')) return; if ((e.key === 'Backspace' || e.key === 'Delete') && picked.length && !(e.target as HTMLElement).closest('input,textarea')) { e.preventDefault(); deleteSheets(picked); } if (e.key === 'Escape') setPicked([]); if ((e.metaKey || e.ctrlKey) && e.key === 'a' && !(e.target as HTMLElement).closest('input,textarea')) { e.preventDefault(); setPicked(project.sheets.map((x) => x.id)); } }}>
-                <div className="nav-scroll">
+                <div className="nav-scroll" ref={sideList}>
                   <div className="side-head"><span>Experiments</span><button className="side-add side-export" title="Export experiments: graphs, data tables and R code (⇧⌘E)" aria-label="Export experiments" onClick={() => openExport(picked.length > 1 ? picked : undefined)}><Icon name="import" size={12} /></button><button className="side-add" title="New experiment (⌘N)" onClick={() => setTplOpen(true)}><Icon name="plus" size={12} /></button></div>
                   {picked.length > 1 && (
                     <div className="pick-bar">
@@ -1206,7 +1231,7 @@ export default function App() {
                     </div>
                   )}
                   {project.sheets.map((s) => (
-                    <div key={s.id} className={`exp-item${s.id === currentId && !layout ? ' current' : ''}${picked.includes(s.id) ? ' picked' : ''}${dropAt?.id === s.id ? (dropAt.after ? ' drop-after' : ' drop-before') : ''}`} onClick={(e) => { if (!pickSheet(e, s.id)) go(s.id, 'graph'); }} onContextMenu={(e) => { if ((e.target as HTMLElement).closest('input')) return; e.preventDefault(); const many = picked.length > 1 && picked.includes(s.id), ids = many ? picked : [s.id]; openContextMenu(e.clientX, e.clientY, [
+                    <div key={s.id} data-card={s.id} className={`exp-item${s.id === currentId && !layout ? ' current' : ''}${picked.includes(s.id) ? ' picked' : ''}${dropAt?.id === s.id ? (dropAt.after ? ' drop-after' : ' drop-before') : ''}`} onClick={(e) => { if (!pickSheet(e, s.id)) go(s.id, 'graph'); }} onContextMenu={(e) => { if ((e.target as HTMLElement).closest('input')) return; e.preventDefault(); const many = picked.length > 1 && picked.includes(s.id), ids = many ? picked : [s.id]; openContextMenu(e.clientX, e.clientY, [
                         ...(many ? [{ heading: `${ids.length} experiments` }] : [{ label: 'Rename', onClick: () => setRenaming(s.id) }, { label: 'Duplicate', onClick: () => duplicateSheet(s) }]),
                         { label: 'Add to figure', onClick: () => { addSheetToFigure(ids); setPicked([]); } }, { label: many ? `Export ${ids.length} experiments…` : 'Export…', onClick: () => openExport(ids) }, ...(project.sheets.length > 1 && ids.length < project.sheets.length ? [{ label: 'Select all experiments', onClick: () => setPicked(project.sheets.map((x) => x.id)) }] : []), 'sep', { label: many ? `Delete ${ids.length} experiments` : 'Delete', danger: true, onClick: () => { void deleteSheets(ids); } }]); }} onDoubleClick={() => setRenaming(s.id)}
                       draggable onDragStart={(e) => { e.dataTransfer.setData('application/x-tessera-sheet', s.id); e.dataTransfer.effectAllowed = 'copyMove'; dragSheet.current = s.id; }}
@@ -1317,6 +1342,20 @@ export default function App() {
       {news && <WhatsNew {...news} onGuide={() => window.open(GUIDE_URL, '_blank')} onClose={() => setNews(null)} />}
       {tourOn && <Tour onClose={() => { setTourOn(false); markTourSeen(); }} onVideo={() => setVideoOpen('intro')} />}
       {videoOpen && <VideoDialog which={videoOpen} onClose={() => setVideoOpen(false)} />}
+      {/* on Home, a spoken request goes to the experiment that was open last */}
+      <VoiceBar sheet={sheet} experiments={project.sheets.map((x) => ({ id: x.id, name: x.name }))} undo={undo} place={voiceSpot} hidden={!voiceOn} run={async (st, later) => {
+        await tick(); lastPush.current = later ? Date.now() : 0; // one sentence is one step for Undo
+        if (st.kind === 'command') { const c = commandsRef.current.find((x) => x.id === st.id); if (!c) throw new Error('That is not possible here'); c.run(); }
+        else {           // in a figure: the graph that is being edited there, or "the bars of panel B"; the figure stays open
+          const fig = layoutId ? (projectRef.current.layouts ?? []).find((l) => l.id === layoutId) : undefined, letter = /\b(?:(?:in|of|on|for) )?(?:the )?panel ([a-h])\b/i.exec(st.text), editing = document.querySelector<HTMLElement>('.edit-panel')?.dataset.sheet;
+          const item = fig && letter ? fig.items.find((i) => i.type === 'graph' && (i.label ?? autoLetterOf(fig, i)).toLowerCase() === letter[1].toLowerCase()) : undefined, inFigure = item?.sheetId ?? (fig ? editing : undefined);
+          if (letter && fig && !item) throw new Error(`There is no panel ${letter[1].toUpperCase()} in this figure`);
+          const s = projectRef.current.sheets.find((x) => x.id === (inFigure ?? currentRef.current)) ?? projectRef.current.sheets[0];
+          if (!inFigure) { setScreen('project'); setLayoutId(null); if (pane === 'data') setPane('split'); }
+          doInWords(s, letter && item ? st.text.replace(letter[0], ' ') : st.text, later); await wordsDone.current;
+        }
+        await tick(); lastPush.current = Date.now(); // the result of a test that arrives now belongs to this step
+      }} />
       <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)} commands={commands} dynamic={dynamic} />
       {tplOpen && (
         <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) setTplOpen(false); }}>
@@ -1339,6 +1378,7 @@ export default function App() {
       {simOpen && <SimulateDialog onCreate={addSimulated} onClose={() => setSimOpen(false)} />}
       {process && <ProcessDialog kind={process} sheet={sheet} onCreate={addDerived} onExclude={(keys) => { updateSheet(sheet.id, { excluded: Array.from(new Set([...(sheet.excluded ?? []), ...keys])) }); notify(`${keys.length} value(s) excluded`); }} onClose={() => setProcess(null)} />}
       {ackOpen && <Acknowledgements onClose={() => setAckOpen(false)} />}
+      {effects.ask && <div className="slow-ask" role="alertdialog" aria-label="Tessera is running slowly"><div><b>Tessera is running slowly on this computer</b><span>Switching off the visual effects makes it faster. Your graphs and results stay the same.</span></div><button onClick={() => effects.set(false)}>Keep effects</button><button className="primary" onClick={() => setLessEffects(true)}>Switch off</button></div>}
       {toast && <div className="toast">{toast}{toastAct && <button className="toast-act" onClick={() => { setToast(null); toastAct.run(); }}>{toastAct.label}</button>}</div>}
     </div>
     </CodeModeContext.Provider>

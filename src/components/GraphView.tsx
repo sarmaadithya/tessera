@@ -1,6 +1,6 @@
 // The graph canvas. Formatting lives in a floating glass inspector that slides in when you click part of the
 // graph (or press Format), and export options sit in a menu until needed.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMenuClose } from './menuClose';
 import { createPortal } from 'react-dom';
 import { openContextMenu, key, type MenuItem } from './ContextMenu';
@@ -14,6 +14,8 @@ import { Splitter, resizer, useStoredSize } from './Splitter';
 import GraphSVG, { graphSize, type EditTarget } from '../graph/GraphSVG';
 import FormatPanel, { newNote } from './FormatPanel';
 import LookPanel from './LookPanel';
+import { HOW_TO_ZOOM, usePinchZoom, ZOOM_MAX } from '../pinch';
+import { after, before, drawBrackets, type Before } from '../graph/morph';
 import Icon from './Icon';
 import type { GraphSpec, Selection, Sheet } from '../types';
 import { copyGraph, fileProblem, exportPDF, exportPNG, exportSheetTIFF, exportSVG, exportRCode, setExportRCode, saveScriptsBeside } from '../export';
@@ -52,6 +54,14 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   const [selection, setSelection] = useState<Selection>(null);
   const [zoom, setZoom] = useState(1.1);
   const canvasRef = useRef<HTMLDivElement>(null);
+  // another type of graph: the old shapes stretch into the new ones (graph/morph.ts). The old graph is read here, while it still stands on the canvas.
+  const live = () => canvasRef.current?.querySelector<SVGSVGElement>('.paper > svg:not([data-ghost])');
+  const g0 = sheet.graph, kindOf = [g0.type, g0.showPoints, g0.stack, g0.horizontal, g0.pairedMean, g0.mvPlot, g0.donut, g0.stacked, g0.percent].join(), whose = `${sheet.id}:${sheet.viewIndex ?? 0}`;
+  const shape = useRef<{ whose: string; kind: string; old: Before | null; brackets: number }>({ whose, kind: kindOf, old: null, brackets: -1 });
+  if (shape.current.whose !== whose) shape.current = { whose, kind: kindOf, old: null, brackets: -1 };
+  else if (shape.current.kind !== kindOf) shape.current = { ...shape.current, kind: kindOf, old: before(live()) };
+  useLayoutEffect(() => { const s = shape.current; if (s.old) { after(live(), s.old); s.old = null; } }, [kindOf, whose]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { const s = shape.current, n = live()?.querySelectorAll('[data-sig]').length ?? 0; if (s.brackets === 0 && n > 0) drawBrackets(live()); s.brackets = n; });
   const manualZoom = useRef(false);
   const fit = () => {
     const c = canvasRef.current; if (!c) return;
@@ -68,6 +78,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
   const openLooks = () => { window.clearTimeout(opening.current); setSelection(null); setGallery(true); };
   const beside = inspector || gallery;
   const [inspW, setInspW, resetInspW] = useStoredSize('tessera.inspectorW', 330, 270, 620);
+  usePinchZoom(canvasRef, zoom, setZoom, () => { manualZoom.current = true; });
   // keep the graph fitted when the space around it changes (panels resized), unless the user zoomed by hand
   useEffect(() => {
     const c = canvasRef.current; if (!c || typeof ResizeObserver === 'undefined') return;
@@ -402,9 +413,9 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
       <div className="canvas-col">
         <div className="canvas-toolbar" data-tour="graph-tools">
           <div className="zoom">
-            <button onClick={() => { manualZoom.current = true; setZoom((z) => Math.max(0.3, +(z - 0.25).toFixed(2))); }}>−</button>
-            <span>{Math.round(zoom * 100)}%</span>
-            <button onClick={() => { manualZoom.current = true; setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2))); }}>＋</button>
+            <button aria-label="Zoom out" onClick={() => { manualZoom.current = true; setZoom((z) => Math.max(0.3, +(z - 0.25).toFixed(2))); }}>−</button>
+            <span title={HOW_TO_ZOOM}>{Math.round(zoom * 100)}%</span>
+            <button aria-label="Zoom in" onClick={() => { manualZoom.current = true; setZoom((z) => Math.min(ZOOM_MAX, +(z + 0.25).toFixed(2))); }}>＋</button>
             <button onClick={() => { manualZoom.current = false; fit(); }} title="Fit the graph in the window">Fit</button>
           </div>
           <div className="viewtabs" data-tour="graphs">
@@ -441,7 +452,7 @@ export default function GraphView({ sheet, onGraph, onSheet, onRenameGroup, noti
           </div>
           <button className={`ghost${inspector && !gallery ? ' on' : ''}`} onClick={() => setInspector((v) => gallery || !v)} title="Show formatting options"><Icon name="palette" size={14} /> Format</button>
           {onAnalyze && <button className="ghost" data-tour="analyze" onClick={onAnalyze} title="Go down to the statistics of this table"><Icon name="sigma" size={14} /> Analyze</button>}
-          <span className="muted small hint-1">Click any part to format it, or right-click for more</span>
+          <span className="muted small hint-1">{codeMode.on ? 'Click any part to format it' : 'Click any part to format it, or right-click for more'}</span>
         </div>
         <div className="canvas" data-tour="graph" ref={canvasRef} onClick={() => setSelection(null)} onContextMenu={onContextMenu}>
           <div className="paper">

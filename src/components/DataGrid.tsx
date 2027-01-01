@@ -517,7 +517,7 @@ function XYGrid({ data, onChange, ex, mode }: { data: XYData; onChange: (d: XYDa
   const xFmt = useCallback((v: Cell) => formatX(v, data), [data]);
   const setXFormat = (f: XFormat) => {
     // keep what each X cell shows meaningful: dates start counting from the first date (or today)
-    const origin = f === 'date' ? data.xOrigin ?? new Date().toISOString().slice(0, 10) : data.xOrigin;
+    const origin = f === 'date' ? data.xOrigin ?? new Date().toLocaleDateString('sv') : data.xOrigin;
     onChange({ ...data, xFormat: f, xOrigin: origin });
   };
   const setReps = (n: number) => {

@@ -4,7 +4,14 @@ Tessera is private by design. We collect nothing, and your data stays on your co
 
 **No data collection.** Tessera has no accounts, no analytics, no telemetry and no crash reporting. It doesn't record what you do in the app, and it never uploads your tables, graphs, figures, notes or files.
 
-**No built-in AI.** Tessera doesn't use AI or machine learning, and it doesn't send anything to an AI service. Statistics are computed by R, running inside the app on your computer. The command bar ("Tell Tessera what to do…") works with a fixed set of written rules that run in the app, so what you type is matched locally and goes nowhere.
+**No AI service.** Tessera doesn't send anything to an AI service. Statistics are computed by R, running inside the app on your computer. The command bar ("Tell Tessera what to do…") works with a fixed set of written rules that run in the app, so what you type is matched locally and goes nowhere.
+
+**Voice control (a trial).** You can speak to Tessera instead of typing. This uses a small speech recognition model, which is a form of AI, that ships inside the app and runs on your computer.
+
+- The microphone is only on after you click **Speak** or press its shortcut. The button is red while Tessera listens. It switches off when you say "stop", press Esc, or haven't spoken for a minute.
+- The sound is turned into words in the computer's memory and then dropped. Neither the sound nor the words are saved or sent anywhere. Voice control works without internet.
+- While it listens, it hears everyone in the room. Only use it where that is all right.
+- You can hide the button in the ⋯ menu under **Voice control**, and refuse the microphone in the settings of your computer.
 
 **The optional agent connection.** You can let an AI assistant that you already use on your computer (for example Claude Desktop or the ChatGPT desktop app) work in Tessera. This is off until you switch it on (**Connect an agent**, in the console or the ⋯ menu), and you can switch it off again at any time. While it is on:
 
@@ -23,4 +30,4 @@ The R console itself is part of Tessera and runs on your computer; what you type
 
 **Your files.** Projects are saved as `.tessera` files wherever you choose. Autosave and settings are kept in the app's own folder on your computer. Nothing is stored anywhere else.
 
-You can check all of this: Tessera is open source. The code that makes the update check is in [`electron/main.cjs`](electron/main.cjs), and the agent connection is in [`electron/agent.cjs`](electron/agent.cjs). For security questions, see [SECURITY.md](SECURITY.md).
+You can check all of this: Tessera is open source. The code that makes the update check is in [`electron/main.cjs`](electron/main.cjs), voice control is in [`electron/voice.cjs`](electron/voice.cjs) and [`src/voice`](src/voice), and the agent connection is in [`electron/agent.cjs`](electron/agent.cjs). For security questions, see [SECURITY.md](SECURITY.md).

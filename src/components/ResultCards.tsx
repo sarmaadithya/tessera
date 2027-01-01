@@ -9,6 +9,7 @@ import { plainSummary } from '../model/plain';
 import ResultsView, { testTitle } from './ResultsView';
 import Icon from './Icon';
 import { openContextMenu } from './ContextMenu';
+import { useSpringCards } from '../Look';
 import { PBadge, splitLine, StatText } from './StatText';
 
 /** Scrolls to the results, or to “Add an analysis” when there are none, and lets the card light up for a moment. */
@@ -77,17 +78,18 @@ export default function ResultCards({ sheet, running, open, setOpen, onChangeAna
   // a new analysis: first the test, then its settings, and only then Run
   const [draft, setDraft] = useState<AnalysisRequest | null>(null);
   const addCard = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null); useSpringCards(list);
   useEffect(() => { setDraft(null); if (choosing) requestAnimationFrame(() => addCard.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); }, [choosing, sheet.id]);
 
   return (
-    <div className="cards" data-tour="results">
+    <div className="cards" data-tour="results" ref={list}>
       {slots.map((l, i) => {
         const view = slotSheet(sheet, l.id);
         const busy = running[`${sheet.id}:${l.id}`] || (!view.result && !view.resultError);
         const pl = !hasValues(view.data) ? { headline: 'Waiting for your data', lines: ['Type or paste values into the table and this analysis runs by itself.'], tone: 'info' as const } : plainSummary(view.result, view.resultError);
         const isOpen = open === l.id;
         return (
-          <div key={l.id} className={`card tone-${busy ? 'info' : pl.tone}${isOpen ? ' open' : ''}${dragId === l.id ? ' dragging' : ''}${overId === l.id && dragId && dragId !== l.id ? ' drop-here' : ''}`} style={{ animationDelay: `${i * 60}ms` }}
+          <div key={l.id} data-card={l.id} className={`card tone-${busy ? 'info' : pl.tone}${isOpen ? ' open' : ''}${dragId === l.id ? ' dragging' : ''}${overId === l.id && dragId && dragId !== l.id ? ' drop-here' : ''}`} style={{ animationDelay: `${i * 60}ms` }}
             onContextMenu={(e) => cardMenu(e, l.id, i)}
             onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverId(l.id); } }}
             onDragLeave={() => setOverId((o) => (o === l.id ? null : o))}
@@ -133,7 +135,7 @@ export default function ResultCards({ sheet, running, open, setOpen, onChangeAna
           </div>
         );
       })}
-      <div className={`card add-card${choosing ? ' choosing' : ''}`} ref={addCard}>
+      <div className={`card add-card${choosing ? ' choosing' : ''}`} data-card="add" ref={addCard}>
         <div className="card-top">
           <span className="card-test">{!choosing && <Icon name="plus" size={12} />} {!choosing ? 'Add an analysis' : draft ? 'New analysis' : 'Choose a test'}</span>
           {choosing && <><span style={{ flex: 1 }} /><button className="ghost small" onClick={() => setChoosing(false)}>Cancel</button></>}

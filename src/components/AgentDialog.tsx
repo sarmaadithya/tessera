@@ -1,4 +1,4 @@
-// Connect an AI agent: off unless switched on here. Tessera has no AI of its own; this lets an assistant the user
+// Connect an AI agent: off unless switched on here. This lets an assistant the user
 // already runs on this computer (Claude Desktop, Claude Code, Cursor…) work in Tessera through a local connection.
 import { useState } from 'react';
 import { desktop, type AgentState } from '../engine';
@@ -33,7 +33,7 @@ export default function AgentDialog({ state, onChange, onClose }: { state: Agent
     <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal agent-dialog" onClick={(e) => e.stopPropagation()}>
         <h3>Connect an AI agent</h3>
-        <p>Tessera has no AI in it. If you already use an AI assistant on this computer, such as Claude Desktop, ChatGPT or Cursor, you can let it work in Tessera for you: read your experiments, run R in the console, choose analyses, change graphs and save figures.</p>
+        <p>If you already use an AI assistant on this computer, such as Claude Desktop, ChatGPT or Cursor, you can let it work in Tessera for you: read your experiments, run R in the console, choose analyses, change graphs and save figures.</p>
         <div className="agent-privacy">
           <b>Before you switch this on</b>
           <p>Whatever the agent reads, including your data and results, goes to the company that runs the agent. Tessera itself still sends nothing anywhere.</p>
